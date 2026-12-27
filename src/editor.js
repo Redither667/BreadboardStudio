@@ -381,6 +381,7 @@ function action(cmd){
   case 'resetlabel':change(()=>delete p.offset);break;
   case 'title':editName(tr('图纸名称'),projectTitle(D),t=>change(()=>{D.title=t;D.defaultTitle=false}),64);break;
   case 'open':$('import').click();break;
+  case 'examples':examplesDialog();break;
   case 'new':newDialog();break;
   case 'save':download(JSON.stringify(D,null,2),'application/json','.breadboard.json');break;
   case 'help':helpDialog();break;
@@ -741,8 +742,68 @@ function editName(label,initial,commit,max){
 function loadDrawing(d){
  resetTool();change(()=>D=d,true);closePanels();toast(formatText(tr('已打开「{0}」，可撤销返回原图'),projectTitle(D)));
 }
+// Preview factory drawings without replacing the canvas, its history or a saved example.
+function examplesDialog(initial=linkedExample?.id){
+ const groups=[['书中实验',[...bookExamples].reverse()],['基础示例',basicExamples]];
+ const drawings=new Map();
+ let list='',options='',view='board';
+ for(const [heading,examples] of groups){
+  list+='<h3>'+tr(heading)+'</h3>';
+  options+='<optgroup label="'+tr(heading)+'">';
+  for(const e of examples){
+   const d=e.create(),name=esc(projectTitle(d));
+   drawings.set(e.id,{e,d});
+   list+='<button data-preview="'+e.id+'"><span aria-hidden="true">'+svgText(d,false,'mini-'+e.id)+'</span>'+
+    '<span>'+name+(e.book?'<small>'+e.book+'</small>':'')+'</span></button>';
+   options+='<option value="'+e.id+'">'+name+'</option>';
+  }
+  options+='</optgroup>';
+ }
+ const modes=drawingViews.map(([key,text])=>'<button data-preview-mode="'+key+'">'+icon(key)+tr(text)+'</button>').join('');
+ const edit=tr('在新标签页编辑');
+ dialog(tr('查看示例'),'<section class="gallery"><div class="gallery-list scroll">'+list+'</div>'+
+  '<div class="gallery-main"><select id="galleryMenu" aria-label="'+tr('选择示例')+'">'+options+'</select>'+
+  '<div class="gallery-actions"><div class="seg">'+modes+'</div>'+
+  '<a id="galleryEdit" target="_blank" rel="noopener" aria-label="'+edit+'" title="'+edit+'"><span>'+edit+'</span><span>'+tr('编辑')+'</span>'+icon('launch')+'</a></div>'+
+  '<div id="galleryPicture"></div><div id="galleryCaption" aria-live="polite"></div></div></section>','',el=>{
+   if(el.dataset.preview)pick(el.dataset.preview);
+   if(el.dataset.previewMode)show(el.dataset.previewMode);
+  });
+ const menu=$('galleryMenu'),picture=$('galleryPicture');
+ function show(mode){
+  view=mode;
+  const {d}=drawings.get(menu.value);
+  picture.style.background=paperColor(d);
+  picture.innerHTML=svgText({...d,view},false,'gallery');
+  for(const b of $dialog.querySelectorAll('[data-preview-mode]')){
+   const active=b.dataset.previewMode===view;
+   b.classList.toggle('active',active);b.setAttribute('aria-pressed',active);
+  }
+ }
+ function pick(id){
+  menu.value=id;
+  const {e,d}=drawings.get(id);
+  for(const b of $dialog.querySelectorAll('[data-preview]'))b.setAttribute('aria-pressed',b.dataset.preview===id);
+  const info=e.book?e.book+' · '+tr(e.source):tr(d.ed===2?'第二版':'第三版')+' · '+wireCount(d.items.filter(p=>p.type==='wire').length);
+  $('galleryCaption').innerHTML='<strong>'+esc(projectTitle(d))+'</strong><small>'+info+'</small>'+(e.hint?'<p>'+tr(e.hint)+'</p>':'');
+  $('galleryEdit').href='?example='+id+'&lang='+language;
+  show(view);
+ }
+ menu.onchange=()=>pick(menu.value);
+ pick(drawings.has(initial)?initial:menu.value);
+ $dialog.querySelector('[data-preview][aria-pressed=true]').scrollIntoView({block:'nearest'});
+ $dialog.onkeydown=event=>{
+  if(event.target!==menu&&!event.altKey&&!event.metaKey&&!event.ctrlKey&&['1','2','3'].includes(event.key)){
+   event.preventDefault();show(drawingViews[Number(event.key)-1][0]);
+  }
+ };
+ // Do not keep eight SVG thumbnails and their event handlers in a hidden dialog.
+ $dialog.addEventListener('close',()=>{
+  if(!$dialog.open){$dialog.replaceChildren();$dialog.onclick=$dialog.onkeydown=null}
+ },{once:true});
+}
 function newDialog(){
- const options=[blank(),sample(1),sample(2),sample(3),unoExample(),externalExample()];
+ const options=[blank(),...basicExamples.map(e=>e.create())];
  Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows,bg:D.bg});
  const preview=(d,i)=>svgText(d,false,'tpl'+i)+'<span>'+esc(projectTitle(d))+'</span>';
  const basics=options.map((d,i)=>'<button class="template" data-template="'+i+'">'+preview(d,i)+'</button>').join('');
@@ -861,8 +922,9 @@ function helpDialog(){
  };
 }
 initArtwork();
-const libraryParam=new URL(location.href).searchParams.get('library');
+const libraryParam=queryParams.get('library');
 if(['more','models'].includes(libraryParam))$('category').value=libraryParam;
 initLanguage();
 redraw(true);
 if(!storageOK)toast(tr('浏览器草稿不可用，请用「保存」下载工程'),4500);
+if(queryParams.has('examples'))examplesDialog(queryParams.get('examples'));

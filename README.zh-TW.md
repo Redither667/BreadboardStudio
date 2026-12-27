@@ -4,6 +4,8 @@
 
 在瀏覽器繪製麵包板接線圖。首次開啟會顯示可編輯的 555 雙燈範例，按「新增」可以選擇空白畫板或其他範例。下載 [docs/index.html](docs/index.html) 後可直接離線使用。
 
+按上方的[檢視範例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-TW)，可預覽 3 個書中實驗和 5 個基礎範例。按 **1**、**2**、**3** 切換接線圖、透視圖和取值圖。選擇「在新分頁編輯」會開啟該範例的獨立草稿，並保留原本的畫布和復原紀錄。
+
 首次使用時會依照瀏覽器偏好選擇語言。右上角可切換繁體中文、簡體中文與英文，並保留畫布、復原紀錄和自訂文字。網址指定的語言優先。
 
 ## 書中實驗
@@ -59,7 +61,7 @@
 
 選擇「繪圖樣式 → 元件外觀 → 匯入外觀…」可載入本機外觀 JSON。專案與外觀都在瀏覽器內處理。JSON 專案不包含外觀包，匯出的 SVG 則包含已繪製的圖形及專案資料。
 
-執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs`、`node tests/assemblies.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/boards.cjs`）另需 Playwright 與 Chrome。
+執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs`、`node tests/assemblies.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
 
 執行 `node tests/performance.cjs` 可量測拖曳效能並檢查 SVG 元素是否重複使用。也可在指令後加上舊版 HTML 的路徑來比較。
 

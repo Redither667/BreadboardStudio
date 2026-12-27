@@ -1,5 +1,12 @@
 // Editable builds based on Charles Platt's circuits. The layout uses the
 // same socket coordinates and part data as a drawing made in the editor.
+const basicExamples=[
+ {id:'flasher',create:()=>sample(1)},
+ {id:'transistors',create:()=>sample(2)},
+ {id:'button',create:()=>sample(3)},
+ {id:'uno',create:unoExample},
+ {id:'external',create:externalExample}
+];
 const bookExamples=[
  {id:'delay',book:'Make: Electronics',source:'第三版 · 实验 10 · 图 10-21',create:relayDelay,
   hint:'用透视图追踪电位器的滑动端，看看它怎样接到三极管基极。'},

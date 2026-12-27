@@ -252,6 +252,54 @@ header,main,footer,#hint,.document,#nameBtn{min-width:0}
 @media(max-width:490px){header{padding:0 8px}.document{gap:0}#name{max-width:100%}#nameBtn{width:100%;justify-content:flex-start}#tools{gap:1px}}
 @media(max-width:350px){nav button.primary{font-size:0;gap:0;padding:0 8px}nav button{width:30px}}
 
+/* Read-only previews, independent of the editing canvas. */
+nav .examples-btn{background:#eff8f5;border:1px solid #cce4db;color:var(--green);font-weight:550;margin-right:5px}
+nav .examples-btn:hover{background:var(--mint);border-color:#91bfb3}
+nav button.examples-btn span{display:inline}
+dialog:has(.gallery){width:min(910px,96vw);padding:18px 20px 20px;max-height:95dvh}
+.gallery{height:clamp(410px,calc(94dvh - 82px),716px);display:grid;grid-template-columns:242px minmax(0,1fr);gap:20px}
+.gallery-list{border-right:1px solid var(--border);padding:2px 14px 2px 2px}
+.gallery-list h3{margin:0 0 6px 5px;font-size:13px;font-weight:600;color:#506865}
+.gallery-list h3:not(:first-child){margin-top:15px}
+.gallery-list button{width:100%;height:auto;min-height:56px;text-align:left;justify-content:start;gap:11px;padding:6px 7px;white-space:normal;font-size:13px;font-weight:550;border:1px solid transparent}
+.gallery-list button[aria-pressed=true]{color:var(--green);background:var(--mint);border-color:#a2ccc0}
+.gallery-list svg{width:44px;height:43px;display:block}
+.gallery-list small{display:block;color:#57716d;font-size:11.5px;font-weight:400}
+.gallery-main{display:flex;flex-direction:column;min-width:0;min-height:0;gap:12px}
+#galleryMenu,#galleryEdit span:nth-child(2){display:none}
+.gallery-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gallery-actions .seg button{font-size:13px;height:30px;padding:0 12px;gap:6px}
+.gallery-actions .icon{width:16px;height:16px}
+#galleryEdit{display:inline-flex;align-items:center;gap:6px;background:var(--green);color:white;border-radius:7px;font-size:13px;font-weight:550;text-decoration:none;padding:0 13px;height:36px;white-space:nowrap}
+#galleryEdit:hover{background:#0d564c}
+#galleryPicture{flex:1;min-height:0;border-radius:9px;overflow:hidden}
+#galleryPicture svg{width:100%;height:100%;display:block}
+#galleryCaption{min-height:58px;line-height:1.6}
+#galleryCaption strong{font-weight:650;font-size:15px;margin-right:10px}
+#galleryCaption small{color:var(--green);font-size:12px;display:inline-block}
+#galleryCaption p{font-size:13px;color:#536361;margin-top:4px}
+@media(max-width:870px){
+ .gallery-actions .seg button{padding:0 7px}
+ .gallery-actions .seg .icon{display:none}
+}
+@media(max-width:740px){
+ dialog:has(.gallery){padding:14px}
+ .gallery{grid-template-columns:minmax(0,1fr);height:clamp(414px,calc(94dvh - 72px),720px)}
+ .gallery-list,#galleryCaption strong{display:none}
+ #galleryMenu{display:block;width:100%;font-weight:550}
+ .gallery-main{gap:9px}
+ #galleryCaption{min-height:0}
+ #galleryCaption p{font-size:12px;line-height:1.45}
+}
+@media(max-width:570px){
+ nav button.examples-btn{font-size:12px;width:auto;padding:0 6px;height:32px;margin-right:2px}
+ nav .examples-btn i,#galleryEdit span:first-child{display:none}
+ #galleryEdit span:nth-child(2){display:inline}
+ #galleryEdit{padding:0 9px;height:33px}
+ .gallery-actions .seg button{font-size:12px;padding:0 8px}
+}
+@media(max-width:430px){.brand{display:none}}
+
 /* Board palette and mechanical seams */
 #addBoard{flex-shrink:0;margin:10px 15px 0;background:#eff8f5;border:1px solid #cce4db;color:var(--green);font-weight:550;justify-content:flex-start;font-size:13px}
 #addBoard:hover{background:#def2eb}
@@ -295,6 +343,7 @@ header,main,footer,#hint,.document,#nameBtn{min-width:0}
     <option lang="en" value="en">English</option>
    </select>
   </label>
+  <button class="examples-btn" data-cmd="examples" title="查看示例" aria-haspopup="dialog"><i data-icon="book"></i><span>查看示例</span></button>
   <button data-cmd="new" title="新建或载入示例"><i data-icon="addfile"></i><span>新建</span></button>
   <button data-cmd="open" title="打开工程或本工具导出的 SVG"><i data-icon="open"></i><span>打开</span></button>
   <button data-cmd="save" title="保存工程  ⌘S / Ctrl+S"><i data-icon="save"></i><span>保存</span></button>
@@ -440,6 +489,11 @@ const messages={
  "右＋": ["右＋","R+"],
  "右−": ["右−","R−"],
  "未命名电路": ["未命名電路","Untitled circuit"],
+ "查看示例": ["檢視範例","Examples"],
+ "基础示例": ["基礎範例","Basic examples"],
+ "选择示例": ["選擇範例","Select an example"],
+ "在新标签页编辑": ["在新分頁編輯","Edit in new tab"],
+ "编辑": ["編輯","Edit"],
  "书中实验": ["書中實驗","Book experiments"],
  "可调延时灯": ["可調延時燈","Adjustable delay light"],
  "光控变调器": ["光控變調器","Light-controlled tone"],
@@ -743,7 +797,7 @@ function initLanguage(){
   $('tiles').dataset.ed='';
   $('toast').classList.remove('show');
  }
- applyLanguage(initialLanguage());
+ applyLanguage(language);
  select.addEventListener('change',()=>{
   applyLanguage(select.value);
   try{localStorage.setItem(localeKey,language)}catch{}
@@ -2621,6 +2675,13 @@ function externalArt(d,p,hit){
 
 // Editable builds based on Charles Platt's circuits. The layout uses the
 // same socket coordinates and part data as a drawing made in the editor.
+const basicExamples=[
+ {id:'flasher',create:()=>sample(1)},
+ {id:'transistors',create:()=>sample(2)},
+ {id:'button',create:()=>sample(3)},
+ {id:'uno',create:unoExample},
+ {id:'external',create:externalExample}
+];
 const bookExamples=[
  {id:'delay',book:'Make: Electronics',source:'第三版 · 实验 10 · 图 10-21',create:relayDelay,
   hint:'用透视图追踪电位器的滑动端，看看它怎样接到三极管基极。'},
@@ -2734,6 +2795,8 @@ function audioAmplifier(){
 
 const $=id=>document.getElementById(id);
 const icons={
+ book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',
+ launch:'M14 4h6v6M20 4L10 14M10 5H5q-1 0-1 1v13q0 1 1 1h13q1 0 1-1v-5',
  pencil:'M14 5l5 5M4 16l12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1z',
  addfile:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 14h8m-4-4v8',
  open:'M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 20l2.4-9H22l-2.4 9z',
@@ -2767,10 +2830,13 @@ const activate=b=>b?' active':'';
 const divider='<span class="sep"></span>';
 const $tools=$('tools'),$stage=$('stage'),$sheet=$('sheet'),$dialog=$('modal');
 // An example opened by link has its own draft, separate from the main drawing.
-const exampleId=new URL(location.href).searchParams.get('example');
-const linkedExample=bookExamples.find(e=>e.id===exampleId);
+const queryParams=new URL(location.href).searchParams;
+const linkedExample=[...bookExamples,...basicExamples].find(e=>e.id===queryParams.get('example'));
 const KEY='breadboard-studio.project.v1'+(linkedExample?'.'+linkedExample.id:'');
 const startingDrawing=()=>linkedExample?linkedExample.create():sample(1);
+// Factory drawings can include localized callout text before the first render.
+language=initialLanguage();
+const drawingViews=[['board','接线图'],['xray','透视图'],['parts','取值图']];
 let D, selected=null, tool='select',placingModel='',wireColor='green',wireStyle='direct',placingRot=0;
 let undoStack=[],redoStack=[],zoom=1,pan=[0,0],drag=null,wireStart=null,waypoints=[],space=false;
 let storageOK=true,bodyOnly=false;
@@ -2851,7 +2917,7 @@ function refreshTools(){
   b.disabled=act==='undo'?!undoStack.length:act==='redo'?!redoStack.length:act==='rotate'?(!current()&&!types[tool]):act==='trash'?!boardSelection&&!current():act==='copy'&&!current();
  });
  $('tiles').querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',tileActive(b.dataset.kind,b.dataset.model)));
- $('views').innerHTML=[['board',tr('接线图')],['xray',tr('透视图')],['parts',tr('取值图')]].map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+s+'</button>').join('');
+ $('views').innerHTML=drawingViews.map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+tr(s)+'</button>').join('');
  $('name').textContent=projectTitle(D);document.title=projectTitle(D)+' · '+tr('面包板工坊');
  $('saved').innerHTML=storageOK?icon('cloud')+tr(linkedExample?'示例草稿':'本机草稿'):tr('请保存工程');
  $('saved').title=tr('此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。');
@@ -3785,6 +3851,7 @@ function action(cmd){
   case 'resetlabel':change(()=>delete p.offset);break;
   case 'title':editName(tr('图纸名称'),projectTitle(D),t=>change(()=>{D.title=t;D.defaultTitle=false}),64);break;
   case 'open':$('import').click();break;
+  case 'examples':examplesDialog();break;
   case 'new':newDialog();break;
   case 'save':download(JSON.stringify(D,null,2),'application/json','.breadboard.json');break;
   case 'help':helpDialog();break;
@@ -4145,8 +4212,68 @@ function editName(label,initial,commit,max){
 function loadDrawing(d){
  resetTool();change(()=>D=d,true);closePanels();toast(formatText(tr('已打开「{0}」，可撤销返回原图'),projectTitle(D)));
 }
+// Preview factory drawings without replacing the canvas, its history or a saved example.
+function examplesDialog(initial=linkedExample?.id){
+ const groups=[['书中实验',[...bookExamples].reverse()],['基础示例',basicExamples]];
+ const drawings=new Map();
+ let list='',options='',view='board';
+ for(const [heading,examples] of groups){
+  list+='<h3>'+tr(heading)+'</h3>';
+  options+='<optgroup label="'+tr(heading)+'">';
+  for(const e of examples){
+   const d=e.create(),name=esc(projectTitle(d));
+   drawings.set(e.id,{e,d});
+   list+='<button data-preview="'+e.id+'"><span aria-hidden="true">'+svgText(d,false,'mini-'+e.id)+'</span>'+
+    '<span>'+name+(e.book?'<small>'+e.book+'</small>':'')+'</span></button>';
+   options+='<option value="'+e.id+'">'+name+'</option>';
+  }
+  options+='</optgroup>';
+ }
+ const modes=drawingViews.map(([key,text])=>'<button data-preview-mode="'+key+'">'+icon(key)+tr(text)+'</button>').join('');
+ const edit=tr('在新标签页编辑');
+ dialog(tr('查看示例'),'<section class="gallery"><div class="gallery-list scroll">'+list+'</div>'+
+  '<div class="gallery-main"><select id="galleryMenu" aria-label="'+tr('选择示例')+'">'+options+'</select>'+
+  '<div class="gallery-actions"><div class="seg">'+modes+'</div>'+
+  '<a id="galleryEdit" target="_blank" rel="noopener" aria-label="'+edit+'" title="'+edit+'"><span>'+edit+'</span><span>'+tr('编辑')+'</span>'+icon('launch')+'</a></div>'+
+  '<div id="galleryPicture"></div><div id="galleryCaption" aria-live="polite"></div></div></section>','',el=>{
+   if(el.dataset.preview)pick(el.dataset.preview);
+   if(el.dataset.previewMode)show(el.dataset.previewMode);
+  });
+ const menu=$('galleryMenu'),picture=$('galleryPicture');
+ function show(mode){
+  view=mode;
+  const {d}=drawings.get(menu.value);
+  picture.style.background=paperColor(d);
+  picture.innerHTML=svgText({...d,view},false,'gallery');
+  for(const b of $dialog.querySelectorAll('[data-preview-mode]')){
+   const active=b.dataset.previewMode===view;
+   b.classList.toggle('active',active);b.setAttribute('aria-pressed',active);
+  }
+ }
+ function pick(id){
+  menu.value=id;
+  const {e,d}=drawings.get(id);
+  for(const b of $dialog.querySelectorAll('[data-preview]'))b.setAttribute('aria-pressed',b.dataset.preview===id);
+  const info=e.book?e.book+' · '+tr(e.source):tr(d.ed===2?'第二版':'第三版')+' · '+wireCount(d.items.filter(p=>p.type==='wire').length);
+  $('galleryCaption').innerHTML='<strong>'+esc(projectTitle(d))+'</strong><small>'+info+'</small>'+(e.hint?'<p>'+tr(e.hint)+'</p>':'');
+  $('galleryEdit').href='?example='+id+'&lang='+language;
+  show(view);
+ }
+ menu.onchange=()=>pick(menu.value);
+ pick(drawings.has(initial)?initial:menu.value);
+ $dialog.querySelector('[data-preview][aria-pressed=true]').scrollIntoView({block:'nearest'});
+ $dialog.onkeydown=event=>{
+  if(event.target!==menu&&!event.altKey&&!event.metaKey&&!event.ctrlKey&&['1','2','3'].includes(event.key)){
+   event.preventDefault();show(drawingViews[Number(event.key)-1][0]);
+  }
+ };
+ // Do not keep eight SVG thumbnails and their event handlers in a hidden dialog.
+ $dialog.addEventListener('close',()=>{
+  if(!$dialog.open){$dialog.replaceChildren();$dialog.onclick=$dialog.onkeydown=null}
+ },{once:true});
+}
 function newDialog(){
- const options=[blank(),sample(1),sample(2),sample(3),unoExample(),externalExample()];
+ const options=[blank(),...basicExamples.map(e=>e.create())];
  Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows,bg:D.bg});
  const preview=(d,i)=>svgText(d,false,'tpl'+i)+'<span>'+esc(projectTitle(d))+'</span>';
  const basics=options.map((d,i)=>'<button class="template" data-template="'+i+'">'+preview(d,i)+'</button>').join('');
@@ -4265,11 +4392,12 @@ function helpDialog(){
  };
 }
 initArtwork();
-const libraryParam=new URL(location.href).searchParams.get('library');
+const libraryParam=queryParams.get('library');
 if(['more','models'].includes(libraryParam))$('category').value=libraryParam;
 initLanguage();
 redraw(true);
 if(!storageOK)toast(tr('浏览器草稿不可用，请用「保存」下载工程'),4500);
+if(queryParams.has('examples'))examplesDialog(queryParams.get('examples'));
 
 })();
 </script>

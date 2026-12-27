@@ -96,6 +96,11 @@ const messages={
  "右＋": ["右＋","R+"],
  "右−": ["右−","R−"],
  "未命名电路": ["未命名電路","Untitled circuit"],
+ "查看示例": ["檢視範例","Examples"],
+ "基础示例": ["基礎範例","Basic examples"],
+ "选择示例": ["選擇範例","Select an example"],
+ "在新标签页编辑": ["在新分頁編輯","Edit in new tab"],
+ "编辑": ["編輯","Edit"],
  "书中实验": ["書中實驗","Book experiments"],
  "可调延时灯": ["可調延時燈","Adjustable delay light"],
  "光控变调器": ["光控變調器","Light-controlled tone"],
@@ -399,7 +404,7 @@ function initLanguage(){
   $('tiles').dataset.ed='';
   $('toast').classList.remove('show');
  }
- applyLanguage(initialLanguage());
+ applyLanguage(language);
  select.addEventListener('change',()=>{
   applyLanguage(select.value);
   try{localStorage.setItem(localeKey,language)}catch{}

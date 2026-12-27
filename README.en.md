@@ -4,6 +4,8 @@
 
 Draw solderless breadboard layouts in your browser. Start with the editable 555 LED flasher or choose **New** for a blank board or another example. For offline use, download [docs/index.html](docs/index.html) and open it in a browser.
 
+Select [Examples](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=en) in the top bar to preview three book experiments and five basic circuits. Press **1**, **2** or **3** for wiring, X-ray or values. **Edit in new tab** opens the example’s own draft and leaves the current drawing and undo history intact.
+
 The editor starts in the first supported browser language. Switch between English, Simplified Chinese and Traditional Chinese using the menu in the top right. Your drawing, custom labels and undo history stay in place. A language specified in the URL takes priority.
 
 ## Book experiments
@@ -59,7 +61,7 @@ The two built-in styles are drawn in code and inspired by Charles Platt’s *Mak
 
 Import an optional local artwork JSON file via **Drawing style → Part artwork → Import**. Projects and artwork are processed in the browser. The JSON project does not include the artwork pack. Exported SVGs include the rendered shapes and project metadata.
 
-Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs`, `node tests/assemblies.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/browser.cjs`, `tests/boards.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
+Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs`, `node tests/assemblies.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/browser.cjs`, `tests/boards.cjs`, `tests/gallery.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
 
 Run `node tests/performance.cjs` to measure drag performance and verify that the editor reuses SVG elements. Pass a previous HTML build as the first argument for comparison.
 

@@ -1,5 +1,7 @@
 const $=id=>document.getElementById(id);
 const icons={
+ book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',
+ launch:'M14 4h6v6M20 4L10 14M10 5H5q-1 0-1 1v13q0 1 1 1h13q1 0 1-1v-5',
  pencil:'M14 5l5 5M4 16l12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1z',
  addfile:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 14h8m-4-4v8',
  open:'M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 20l2.4-9H22l-2.4 9z',
@@ -33,10 +35,13 @@ const activate=b=>b?' active':'';
 const divider='<span class="sep"></span>';
 const $tools=$('tools'),$stage=$('stage'),$sheet=$('sheet'),$dialog=$('modal');
 // An example opened by link has its own draft, separate from the main drawing.
-const exampleId=new URL(location.href).searchParams.get('example');
-const linkedExample=bookExamples.find(e=>e.id===exampleId);
+const queryParams=new URL(location.href).searchParams;
+const linkedExample=[...bookExamples,...basicExamples].find(e=>e.id===queryParams.get('example'));
 const KEY='breadboard-studio.project.v1'+(linkedExample?'.'+linkedExample.id:'');
 const startingDrawing=()=>linkedExample?linkedExample.create():sample(1);
+// Factory drawings can include localized callout text before the first render.
+language=initialLanguage();
+const drawingViews=[['board','接线图'],['xray','透视图'],['parts','取值图']];
 let D, selected=null, tool='select',placingModel='',wireColor='green',wireStyle='direct',placingRot=0;
 let undoStack=[],redoStack=[],zoom=1,pan=[0,0],drag=null,wireStart=null,waypoints=[],space=false;
 let storageOK=true,bodyOnly=false;
@@ -117,7 +122,7 @@ function refreshTools(){
   b.disabled=act==='undo'?!undoStack.length:act==='redo'?!redoStack.length:act==='rotate'?(!current()&&!types[tool]):act==='trash'?!boardSelection&&!current():act==='copy'&&!current();
  });
  $('tiles').querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',tileActive(b.dataset.kind,b.dataset.model)));
- $('views').innerHTML=[['board',tr('接线图')],['xray',tr('透视图')],['parts',tr('取值图')]].map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+s+'</button>').join('');
+ $('views').innerHTML=drawingViews.map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+tr(s)+'</button>').join('');
  $('name').textContent=projectTitle(D);document.title=projectTitle(D)+' · '+tr('面包板工坊');
  $('saved').innerHTML=storageOK?icon('cloud')+tr(linkedExample?'示例草稿':'本机草稿'):tr('请保存工程');
  $('saved').title=tr('此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。');

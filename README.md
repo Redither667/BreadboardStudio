@@ -4,6 +4,8 @@
 
 面包板工坊是一个离线可用的面包板插图编辑器。打开网站即可编辑 555 双灯示例，或通过「新建」选择空白画板和其他示例。离线使用时下载 [docs/index.html](docs/index.html) 并用浏览器打开即可，无需安装依赖。
 
+点击顶部的[查看示例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-CN)，可以预览 3 个书中实验和 5 个基础示例。按 **1**、**2**、**3** 切换接线图、透视图和取值图。选择「在新标签页编辑」会打开该示例的独立草稿，当前画布和撤销记录都会保留。
+
 右上角可切换简体中文、繁体中文和英文。首次访问按浏览器偏好选择，之后记住你的选择。切换语言会保留画布、撤销记录和自定义文字。可用链接直接指定 [简体中文](https://redither667.github.io/BreadboardStudio/?lang=zh-CN)、[繁體中文](https://redither667.github.io/BreadboardStudio/?lang=zh-TW) 或 [English](https://redither667.github.io/BreadboardStudio/?lang=en)。
 
 [四种版式](四种版式.svg)　[元件对照](元件对照.svg)　[短引脚](引脚对照.svg)　[主体位置](主体位置.svg)　[芯片缺口](芯片缺口.svg)
@@ -118,6 +120,7 @@ node tests/more.cjs
 node tests/more-ui.cjs
 node tests/browser.cjs
 node tests/boards.cjs
+node tests/gallery.cjs
 node tests/navigation.cjs
 node tests/locales.cjs
 node tests/performance.cjs
@@ -127,4 +130,4 @@ node tests/performance.cjs
 
 GitHub Pages 从 main 分支的 docs 目录发布。构建时会更新 docs/index.html、对照图和本地的面包板工坊.html。若根目录有 artwork.local.json，只有本地 HTML 会内嵌该文件。请保持本地文件处于 Git 忽略列表内。
 
-[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[experiments.js](src/experiments.js) 定义书中实验，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。
+[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[experiments.js](src/experiments.js) 定义基础示例和书中实验，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。

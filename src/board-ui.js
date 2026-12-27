@@ -17,7 +17,7 @@ function boardDialog(){
  const prior=workspace(D),ref=byId(prior,boardSelection);
  const rows=ref&&ref.kind!=='uno'?ref.rows:D.rows;
  dialog(tr('添加板件'),'<div class="grid modules">'+moduleChoices.map(([k,v,n])=>boardButton(k,v,n,rows)).join('')+'</div>'+
-  '<p class="note">'+tr('新板默认无接头。等长板件可沿长边或短边对齐拼接，公母接头可在板件属性中开启。')+'</p>'+
+  '<p class="note">'+tr('新板默认无接头。只要有一侧无接头，长短不同的板件也能错开拼接。可在板件属性中开启公母接头。')+'</p>'+
   '<label class="fresh"><input id="freshBoard" type="checkbox">'+tr('用所选板件新建图纸')+'</label>','',el=>{
    if(!el.dataset.module)return;
    const replace=$('freshBoard').checked;
@@ -87,10 +87,13 @@ function boardInspector(){
  const others=d.boards.filter(n=>!ids.has(n.id)&&n.kind!=='uno');
  const directions=[['left','←','左侧'],['right','→','右侧'],['top','↑','上方'],['bottom','↓','下方']];
  const eligible=others.filter(n=>directions.some(([side])=>canMate(m,n,side)));
- const [w,h]=dimensions(m);
- const pins=socketsOf(m).length;
+ const mounted=m.kind==='core'&&m.standard?linked.filter(n=>isStrip(n)&&n.standard&&sameLength(m,n)&&
+   localNormal(m,touchingSide(n,m))[0]&&seam(m,n)):[];
+ const whole=mounted.length===2?[m,...mounted]:[m];
+ const {w,h}=extent(whole),mm=value=>Math.round(value*pitchMM*100)/100;
+ const pins=whole.reduce((sum,n)=>sum+socketsOf(n).length,0);
  let s='<section class="block assembly">'+configHead(tr('板件'),btn('select',tr('取消选择'),'close'))+boardChooser(d,id)+
- '<p class="note">'+pins+' '+tr(m.kind==='uno'?'接点':'孔')+' · '+round(w*2.54)+' × '+round(h*2.54)+' mm</p>'+
+ '<p class="note">'+pins+' '+tr(m.kind==='uno'?'接点':'孔')+' · '+mm(w)+' × '+mm(h)+' mm</p>'+
  row(tr('朝向'),choices('boardRot',m.rot||0,[0,1,2,3].map(i=>[i,i*90+'°']),'board-angles'));
  if(ids.size>1)s+='<p class="note">'+tr('已拼接的板件一起旋转。')+'</p>';
  if(m.kind!=='uno')s+=row(tr('公母接头'),sw('connectors',!!m.connectors,tr('公母接头')));
@@ -108,7 +111,7 @@ function boardInspector(){
  }else if(m.kind!=='uno'&&others.length){
   const compatible=others.some(n=>directions.some(([side])=>edgesFit(m,n,side)));
   const hint=compatible?'卡扣方向不匹配，请旋转板件或关闭公母接头。':
-   others.some(n=>sameLength(m,n))?'请旋转板件，让两条拼接边等长。':'板件长度不同，无法拼接。';
+   others.some(n=>sameLength(m,n))?'请旋转板件，让两条拼接边等长。':'板件长度不同，可关闭公母接头后拼接。';
   s+='<p class="note">'+tr(hint)+'</p>';
  }
  if(linked.length){
@@ -130,7 +133,7 @@ function moduleOption(key,v){
  if(key==='boardRot'){turnSelection(Number(v)-(byId(d,id).rot||0));return}
  if(key==='connectors'){
   const next=setConnectors(d,id,v==='true');
-  if(!next){toast(tr('接头方向冲突，请先拆开接缝。'));return}
+  if(!next){toast(tr('现有接缝不适合安装接头，请先拆开。'));return}
   setBoards(next,id,!D.boards);return;
  }
  if(key==='assemblyRails'){
@@ -157,10 +160,6 @@ function moduleOption(key,v){
   const match=m=>m.id===id||unit.kind==='core'&&isStrip(m)&&!m.standard&&sameLength(unit,m)&&
     d.joints.some(j=>j.includes(id)&&j.includes(m.id))&&boardLocal(unit,boardCorner(m))[1]===0;
   modules=d.boards.map(m=>match(m)?anchorModule({...m,rows},[0,0],boardCorner(m)):m);
-  const resized={...d,boards:modules};
-  if(d.joints.some(pair=>pair.some(n=>match(byId(d,n)))&&!seam(...pair.map(n=>byId(resized,n))))){
-   toast(tr('行数会影响接缝或已连接的引脚'));inspect();return;
-  }
  }
  if(modules){
   const next={...d,boards:modules};

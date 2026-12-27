@@ -4,6 +4,8 @@ const source=['locale','model','boards','artwork','profiles','render','more','pa
 const {blank,sample,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,
  socket,layout,relocate,release,dock,slide,groupOf,readProject,svgText,makePart,contacts,fits,shifted,
  center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails,nearestSocket,rotateBoard,boardLocal,boardPoint,hasTab,dockDelta,seam,edges,boardVector,setConnectors,connectorEdges}=Function(source+'\nreturn {blank,sample,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,socket,layout,relocate,release,dock,slide,groupOf,readProject,svgText,makePart,contacts,fits,shifted,center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails,nearestSocket,rotateBoard,boardLocal,boardPoint,hasTab,dockDelta,seam,edges,boardVector,setConnectors,connectorEdges}')();
+const near=(a,b,tol=.0001)=>assert(Math.abs(a-b)<tol,a+' expected '+b);
+const railGap=2.781;
 const verify=d=>{
  assert.deepEqual(readProject(clone(d)),d);
  assert.equal(layout(d).points.length,layout(d).index.size);
@@ -43,8 +45,8 @@ for(const [key,count] of [['mini',170],['half',400],['full',830],['uno',48]]){
  }
  if(key==='half'||key==='full'){
   const [field,left,right]=d.boards.map(socketsOf);
-  assert.equal(field[0].at[0]-left.at(-1).at[0],3);
-  assert.equal(right[0].at[0]-field.at(-1).at[0],3);
+  near(field[0].at[0]-left.at(-1).at[0],railGap);
+  near(right[0].at[0]-field.at(-1).at[0],railGap);
   d.items.push(makePart(d,'wire',field[2].at,left[2].at));
   const separated=release(d,2,1).next;
   assert.deepEqual(separated.items[0].a,d.items[0].a);
@@ -118,9 +120,9 @@ bare.items.push(makePart(bare,'wire',socketsOf(bare.boards[1])[2].at,socketsOf(b
 const flipped=dock(bare,2,1,'right');
 assert.equal(flipped.boards[1].right,true);
 assert.deepEqual(terminalMap(flipped),terminalMap(bare));
-assert.equal(flipped.items[0].a[0]-socketsOf(flipped.boards[0]).at(-1).at[0],3);
+near(flipped.items[0].a[0]-socketsOf(flipped.boards[0]).at(-1).at[0],railGap);
 verify(flipped);
-const mix=freshBoard('core',17);createBoard(mix,'mini',18,0);createBoard(mix,'rail',40,0);
+const mix=freshBoard('core');createBoard(mix,'mini',18,0);createBoard(mix,'rail',40,0);
 const chain=dock(dock(mix,2,1,'right'),3,2,'right');
 assert.equal(groupOf(chain,1).size,3);
 const split=release(chain,2,1).next;
@@ -132,8 +134,9 @@ console.log('OK rail reconfiguration, mirrored rail pin spacing, multi-board gro
 
 // The outer shoulder becomes an inner one when two boards share a bus strip.
 for(const side of ['left','right'])for(const kind of ['core','mini']){
- const d=freshBoard('core',kind==='mini'?17:12),sign=side==='right'?1:-1;
+ const d=freshBoard('core',12),sign=side==='right'?1:-1;
  createBoard(d,'rail',24,0);createBoard(d,kind,40,0);
+ delete d.boards[1].profile; // Original 3.5-pitch rail and asymmetric shoulders
  const a=dock(d,2,1,side);
  const mounted=socketsOf(a.boards[1]).map(p=>p.at);
  const legacy=clone(a);
@@ -171,13 +174,18 @@ for(const size of ['half','full']){
  const d=freshBoard(size);
  const other=clone(d);
  createBoard(other,'mini',35,0);
- assert.equal(dock(other,4,3,'right'),null,'A mini must not attach to a longer rail');
+ const keyed=setConnectors(setConnectors(other,1,true),4,true);
+ assert.equal(dock(keyed,4,3,'right'),null,'Two keyed boards must have the same length');
+ const mini=dock(other,4,3,'right');
+ assert.deepEqual(mini.boards[2],d.boards[2]);
+ assert.deepEqual(release(mini,4,3).next.boards.slice(0,3),d.boards);
+ verify(mini);
  createBoard(d,'core',35,0,d.boards[0].rows,true);
  const joined=dock(d,4,3,'right');
  const [core,left,right,neighbor]=joined.boards.map(socketsOf);
- assert.equal(core[0].at[0]-left.at(-1).at[0],3);
- assert.equal(right[0].at[0]-core.at(-1).at[0],3);
- assert.equal(neighbor[0].at[0]-right.at(-1).at[0],3);
+ near(core[0].at[0]-left.at(-1).at[0],railGap);
+ near(right[0].at[0]-core.at(-1).at[0],railGap);
+ near(neighbor[0].at[0]-right.at(-1).at[0],railGap);
  assert.deepEqual(release(joined,4,3).next.boards.slice(0,3),d.boards.slice(0,3));
  verify(joined);
 }
@@ -185,7 +193,7 @@ console.log('OK symmetric shared rails on both sides, legacy wiring, snap, detac
 const separatedAll=release(half,1).next;
 assert.equal(separatedAll.joints.length,0);
 assert.equal(separatedAll.boards[1].x,-4);
-assert.equal(separatedAll.boards[2].x,21.5);
+near(separatedAll.boards[2].x,half.boards[2].x+4);
 for(const [name,fn] of [['uno',unoExample],['external',externalExample]]){
  const exported=fs.readFileSync(path.join(__dirname,'../docs/examples/',name+'.svg'),'utf8');
  assert.equal(exported,svgText(fn(),true,'',24));
@@ -246,7 +254,7 @@ for(const config of [0,1,2,3])for(const i of turns)for(const j of turns){
   assert(hasTab(fixed,west[i])&&hasTab(fixed,west[(i+1)%4]));
   assert(!hasTab(fixed,east[i])&&!hasTab(fixed,east[(i+1)%4]));
  }
- const fits=i%2===j%2&&(config!==3||i===j);
+ const fits=config!==3||i===j;
  for(const side of Object.keys(edges)){
   const snapped=slide(pair,2,dockDelta(moving,fixed,side)),joined=dock(pair,2,1,side);
   assert.equal(!!joined,fits,[config,i,j,side].join());
@@ -256,7 +264,7 @@ for(const config of [0,1,2,3])for(const i of turns)for(const j of turns){
    assert.deepEqual(readProject(clone(joined)),joined);
    if(config===1||config===2){
     const hasConnector=joined.boards[config-1];
-    assert.equal(connectorEdges(joined,hasConnector).length,3);
+    assert.equal(connectorEdges(joined,hasConnector).length,6);
     const both=setConnectors(joined,config===1?2:1,true);
     assert.equal(!!both,i===j);
     if(i!==j)assert.throws(()=>readProject({...joined,boards:joined.boards.map(m=>({...m,connectors:true}))}));
@@ -272,7 +280,8 @@ assert.throws(()=>readProject({...uno,boards:[{...uno.boards[0],connectors:true}
 const dual=setConnectors(half,1,true);
 assert(dual.boards.every(m=>m.connectors));verify(dual);
 assert.deepEqual(setConnectors(dual,1,false),half);
-const mismatch=(d,id=2)=>{
+const mismatch=(plain,id=2)=>{
+ const d=setConnectors(setConnectors(plain,1,true),id,true);
  for(const side of Object.keys(edges)){
   assert.equal(dock(d,id,1,side),null);
   const next=slide(d,id,dockDelta(d.boards[id-1],d.boards[0],side));
@@ -281,13 +290,48 @@ const mismatch=(d,id=2)=>{
 };
 const legacyJoint=freshBoard('core',20);createBoard(legacyJoint,'mini',14,0);
 mismatch(legacyJoint);
+const attached=dock(legacyJoint,2,1,'right');
+assert.deepEqual(attached.boards,legacyJoint.boards);
 legacyJoint.joints.push([1,2]);verify(legacyJoint);
+assert.deepEqual(dock(release(legacyJoint,2,1).next,2,1,'right').boards,legacyJoint.boards);
+assert.equal(setConnectors(setConnectors(legacyJoint,1,true),2,true),null);
 mismatch(release(legacyJoint,2,1).next);
 const mixed=freshBoard('half');createBoard(mixed,'full',60,0);mismatch(mixed,4);
 const shell=freshBoard('core',30);createBoard(shell,'rail',48,0,30,true);mismatch(shell);
 const widths=freshBoard('core',17);createBoard(widths,'rail',38,0);createBoard(widths,'mini',60,0);
-assert(!dock(widths,2,1,'top'));assert(dock(widths,3,1,'bottom'));
-assert.equal(slide(widths,3,[-46,3]).joints.length,0);
+assert(dock(widths,2,1,'top'));assert(dock(widths,3,1,'bottom'));
+const both=setConnectors(setConnectors(setConnectors(widths,1,true),2,true),3,true);
+assert(!dock(both,2,1,'top'));assert(dock(both,3,1,'bottom'));
+assert.equal(slide(both,3,[-46,3]).joints.length,0);
+assert.equal(slide(widths,3,[-46,3]).joints.length,1);
+
+for(const flags of [0,1,2,3]){
+ let pair=freshBoard('core',30);createBoard(pair,'mini',40,0);
+ if(flags&1)pair=setConnectors(pair,1,true);
+ if(flags&2)pair=setConnectors(pair,2,true);
+ for(const side of Object.keys(edges)){
+  const joined=dock(pair,2,1,side);
+  assert.equal(!!joined,flags!==3);
+  if(joined)verify(joined);
+ }
+ const partial=slide(pair,2,[-25.5,7.5]);
+ assert.equal(partial.joints.length,flags===3?0:1);
+ if(flags===3)continue;
+ assert.equal(partial.boards[1].x,14);assert.equal(partial.boards[1].y,7.5);
+ assert.equal(slide(pair,2,[-25.5,29]).joints.length,0,'Do not snap a corner');
+ assert.equal(slide(pair,2,[-26,7.5],false).joints.length,0);
+ assert.equal(slide(pair,2,[-26,12.5]).boards[1].y,13,'Align bottom edges');
+ const across=makePart(partial,'wire',socketsOf(partial.boards[0])[2].at,socketsOf(partial.boards[1])[4].at);
+ partial.items.push(across);
+ for(const i of turns){
+  const turned=rotateBoard(partial,2,i);
+  verify(turned);assert.deepEqual(terminalMap(turned),terminalMap(partial));
+  const apart=release(turned,2,1).next;
+  assert.equal(apart.joints.length,0);
+  assert.deepEqual(terminalMap(apart),terminalMap(partial));
+ }
+}
+console.log('OK unequal lengths, partial seams, mixed connector settings, corner clearance and offsets');
 console.log('OK four orientations, complementary connectors, full-length seams, incompatible and legacy boards');
 
 for(const i of turns){
@@ -301,7 +345,7 @@ for(const i of turns){
  const parts=freshBoard('core',12);createBoard(parts,'rail',30,0);createBoard(parts,'core',60,0);
  const mounted=rotateBoard(rotateBoard(dock(parts,2,1,'right'),1,i),3,i);
  const shared=dock(mounted,3,2,east[i]);
- assert(shared.boards[1].shared);
+ assert.deepEqual(shared.boards[1],mounted.boards[1]);
  assert.deepEqual(shifted(socketsOf(shared.boards[1]).find(pin=>pin.bus==='P1').at,boardVector(shared.boards[1],[3,0])),
   socketsOf(shared.boards[2])[0].at);
  assert.deepEqual(release(shared,3,2).next.boards.slice(0,2),mounted.boards.slice(0,2));
@@ -333,3 +377,53 @@ assert.deepEqual(spun.items[2].body,[-.25,-.5]);
 assert.deepEqual(spun.items[2].offset,[0,-1.48]);
 assert.deepEqual(rotateBoard(spun,1,-1),body);
 console.log('OK rotated rails, cross-board connections, text, body and label offsets, USB clearance');
+
+// The outside dimensions vary slightly. The molded center and both strip
+// axes must nevertheless align across mixed, end-to-end assemblies.
+for(const [key,width,length,start,count] of [['half',54.3,84,2.535,25],['full',54.6,165.1,3.5,50]]){
+ const base=freshBoard(key),[c,l,r]=base.boards;
+ near((dimensions(c)[0]+dimensions(l)[0]*2)*2.54,width,.005);
+ near(dimensions(c)[1]*2.54,length,.005);
+ for(const strip of [l,r]){
+  const pins=socketsOf(strip);
+  assert.equal(pins.length,count*2);
+  near(pins[0].local[1],start);
+  near(dimensions(strip)[1]-pins.at(-1).local[1],start);
+  near(pins[0].local[0]+pins.at(-1).local[0],dimensions(strip)[0]);
+  near(pins.at(-1).local[0]-pins[0].local[0],1);
+  near(pins[5].local[1]-pins[4].local[1],2);
+ }
+ const pair=clone(base);createBoard(pair,key==='half'?'full':'half',50,0);
+ for(const [moving,target] of [[4,1],[5,2],[6,3],[6,2],[5,3]]){
+  const stacked=dock(pair,moving,target,'bottom');
+  const delta=dockDelta(pair.boards[moving-1],pair.boards[target-1],'bottom');
+  const snapped=slide(pair,moving,delta.map(x=>Math.round(x*2)/2));
+  assert.deepEqual(snapped.boards,stacked.boards);
+  const strips=moving===4?[[5,2],[6,3]]:[[moving,target]];
+  for(const i of turns){
+   const rotated=rotateBoard(stacked,target,i);
+   assert(rotated,[key,moving,target,i].join());
+   for(const [a,b] of strips){
+    const axis=i%2;
+    for(const col of ['P0','P1']){
+     const location=id=>socketsOf(rotated.boards[id-1]).find(p=>p.bus===col).at[axis];
+     near(location(a),location(b));
+    }
+   }
+   assert.deepEqual(readProject(clone(rotated)),rotated);
+  }
+ }
+}
+const oldStack=freshBoard('half');
+createBoard(oldStack,'full',40,0);
+for(const [i,m] of oldStack.boards.entries()){
+ delete m.profile;
+ m.x=[3.5,0,17.5,-14,-17.5,0][i];m.y=i<3?0:33;
+}
+oldStack.joints.push([2,6]);
+oldStack.items.push(makePart(oldStack,'wire',[1,30.5],[1.5,36.5]));
+const aligned=readProject(clone(oldStack));
+assert.deepEqual(terminalMap(aligned),terminalMap(oldStack));
+assert.deepEqual(aligned.items[0].a,[1.25,30.5]);
+assert.deepEqual(aligned.items[0].b,[1.25,36.5]);verify(aligned);
+console.log('OK BB400 / BB830 envelopes, rail pitch, terminal alignment and wired legacy stack');

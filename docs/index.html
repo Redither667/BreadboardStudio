@@ -405,8 +405,8 @@ const messages={
  "公母接头": ["公母接頭", "Tabs and slots"],
  "卡扣方向不匹配，请旋转板件或关闭公母接头。": ["卡扣方向不符，請旋轉板件或關閉公母接頭。", "Rotate the board or turn off tabs and slots."],
  "请旋转板件，让两条拼接边等长。": ["請旋轉板件，讓兩條拼接邊等長。", "Rotate the board to align edges of equal length."],
- "接头方向冲突，请先拆开接缝。": ["接頭方向衝突，請先拆開接縫。", "Detach the mismatched edges before enabling tabs and slots."],
- "板件长度不同，无法拼接。": ["板件長度不同，無法拼接。", "Boards of different lengths cannot be joined."],
+ "现有接缝不适合安装接头，请先拆开。": ["現有接縫不適合安裝接頭，請先拆開。", "Detach the mismatched edges before enabling tabs and slots."],
+ "板件长度不同，可关闭公母接头后拼接。": ["板件長度不同，可關閉公母接頭後拼接。", "Turn off tabs and slots to join boards of different lengths."],
  "已拼接的板件一起旋转。": ["已拼接的板件會一起旋轉。", "Joined boards rotate together."],
  "旋转空间不足，请先移开相邻板件": ["旋轉空間不足，請先移開相鄰板件", "Move the boards apart to allow room for rotation."],
  "添加板件": ["加入板件","Add board"],
@@ -429,7 +429,7 @@ const messages={
  "拖动两个白点，可分别接到不同的板件。": ["拖曳兩個白點，可分別接到不同的板件。","Drag the two white dots to connect to different boards."],
  "Arduino 与小型面包板": ["Arduino 與迷你麵包板","Uno and mini breadboard"],
  "跨板外接元件": ["跨板外接元件","External part across boards"],
- "新板默认无接头。等长板件可沿长边或短边对齐拼接，公母接头可在板件属性中开启。": ["新板預設無接頭。等長板件可沿長邊或短邊對齊拼接，公母接頭可在板件屬性中開啟。", "New boards have flat edges. Align the long or short edges of equal-length boards to join them. Turn on tabs and slots in board settings."],
+ "新板默认无接头。只要有一侧无接头，长短不同的板件也能错开拼接。可在板件属性中开启公母接头。": ["新板預設無接頭。只要有一側無接頭，長短不同的板件也能錯開拼接。可在板件屬性中開啟公母接頭。", "New boards have flat edges. If either board has no connectors, you can join unequal lengths or offset the edges. Enable tabs and slots in board settings."],
  "点选排针接线，悬停可查看针脚名。": ["點選排針接線，停留可查看腳位名稱。", "Click a header pin to wire it or hover to see its name."],
  "拼接到": ["拼接到","Join to"],
  "上方": ["上方","Top"],
@@ -445,7 +445,7 @@ const messages={
  "已拆开，接线保留": ["已拆開，接線保留","Detached. Wiring preserved."],
  "拖动方框可单独移动，双击编辑文字，竖线可换行。": ["拖曳方框可單獨移動，雙擊編輯文字，直線可換行。","Drag the box to move it independently. Double-click to edit. Use | for a new line."],
  "按 R 旋转板件。拖动可移动整组，按住 Alt 可关闭吸附。": ["按 R 旋轉板件。拖曳可移動整組，按住 Alt 可關閉吸附。", "Press R to rotate. Drag to move the group. Hold Alt to bypass snapping."],
- "选中板件按 R 顺时针旋转 90°，也可直接选择朝向。等长板件整边对齐即可拼接。只有双方都开启接头时才需要公榫对准母槽。拼接不连通铜条。": ["選取板件按 R 順時針旋轉 90°，也可直接選擇朝向。等長板件整邊對齊即可拼接。只有雙方都開啟接頭時才需要公榫對準母槽。拼接不連通銅條。", "Select a board and press R to rotate it 90° clockwise, or choose an angle. Align the full edges of equal-length boards. Tabs must match slots only when both boards have connectors. Copper strips stay electrically separate."],
+ "选中板件按 R 顺时针旋转 90°，也可直接选择朝向。双方都开启接头时，板件须等长，整边对齐且公榫对准母槽。拼接不连通铜条。": ["選取板件按 R 順時針旋轉 90°，也可直接選擇朝向。雙方都開啟接頭時，板件須等長，整邊對齊且公榫對準母槽。拼接不連通銅條。", "Select a board and press R to rotate it 90° clockwise, or choose an angle. If both boards have connectors, they must be the same length with full edges aligned and tabs facing slots. Copper strips stay electrically separate."],
  "独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。": ["獨立板件之間可連接跳線、揚聲器、蜂鳴器、電池和外接元件。小型元件僅可裝在同一塊板或已拼接的板上。","Jumpers, speakers, buzzers, batteries and external parts can bridge separate boards. Small parts must stay on one board or a joined assembly."],
  "小型元件不能跨接独立的板件": ["小型元件不能跨接獨立的板件","Small parts can only span joined boards."],
  "无法连接": ["無法連接","Cannot connect"],
@@ -1103,8 +1103,8 @@ function readProject(obj){
 }
 
 // The unit is 2.54 mm. Top-left module origins can lie between grid lines.
-// An outer strip has a 1.5-pitch shoulder towards the field and a 1-pitch
-// lip on the outside. A shared strip needs the full shoulder on both sides.
+// Rail contacts are centered on their housing. Older drawings with different
+// left and right shoulders are read using their original contact coordinates.
 const bridgeTypes=['wire','speaker','external','battery','buzzer'];
 const boardKinds=['core','single','mini','rail','uno'];
 const maxModules=72;
@@ -1116,10 +1116,27 @@ const boardRef=m=>({uno:'UNO',mini:'M',core:'B',single:'B',rail:'P'})[m.kind]+m.
 const isStrip=m=>m.kind==='rail';
 const bareField=m=>m.kind==='core'||m.kind==='mini';
 const hasField=m=>['core','single','mini'].includes(m.kind);
+// Nominal envelopes from the BB400 and BB830 data sheets. One drawing unit
+// is a hole pitch. Use even thousandths so a half width survives a turn.
+const pitchMM=2.54;
+const spanMM=mm=>Math.round(mm*500/pitchMM)/500;
+// The drawing doesn't specify the gauge between rail-pair centerlines.
+// Average the two estimates from the outer and terminal-strip widths so
+// the 30- and 63-row modules share one contact pattern at their ends.
+const railGauge=spanMM(((54.3+34.54)/2+(54.6+35)/2)/2);
+function boardSpec(width,length){
+ const rail=round(spanMM(width)-railGauge);
+ return {rail,core:round(railGauge-rail),length:spanMM(length)};
+}
+const boardSpecs={30:boardSpec(54.3,84),63:boardSpec(54.6,165.1)};
 function localSize(m){
  if(m.kind==='uno')return [21,27];
+ if(m.profile==='bb'){
+  const spec=boardSpecs[m.rows];
+  return [spec[m.kind],spec.length];
+ }
  const extra=m.standard?(m.rows===30?3:2):1;
- return [({core:14,single:17,mini:14,rail:m.shared?4:3.5})[m.kind],m.rows+extra];
+ return [({core:14,single:17,mini:14,rail:m.shared||m.profile==='grid'?4:3.5})[m.kind],m.rows+extra];
 }
 // x and y always locate the bounding box. Socket names, rail shoulders and
 // the drawing all use the same local frame, with row 1 at the unturned top.
@@ -1179,20 +1196,20 @@ const opposite={left:'right',right:'left',top:'bottom',bottom:'top'};
 const localNormal=(m,side)=>turn(edges[side],(4-(m.rot||0))%4);
 // At 0 degrees the left and top carry tabs. Opposite sides carry slots.
 const hasTab=(m,side)=>!!m.connectors&&localNormal(m,side).includes(-1);
-const connectorsFit=(a,b,side)=>!a.connectors||!b.connectors||hasTab(a,opposite[side])!==hasTab(b,side);
+const bothKeyed=(a,b)=>!!a.connectors&&!!b.connectors;
 function sameLength(a,b){
  return a.rows===b.rows&&localSize(a)[1]===localSize(b)[1];
 }
 function edgesFit(a,b,side){
- if(!a||!b||a.kind==='uno'||b.kind==='uno'||!edges[side]||!sameLength(a,b))return false;
  const i=edges[side][0]?1:0;
- return dimensions(a)[i]===dimensions(b)[i];
+ return sameLength(a,b)&&dimensions(a)[i]===dimensions(b)[i];
 }
 function canMate(a,b,side){
- return edgesFit(a,b,side)&&connectorsFit(a,b,side);
+ if(!a||!b||a.kind==='uno'||b.kind==='uno'||!edges[side])return false;
+ return !bothKeyed(a,b)||edgesFit(a,b,side)&&hasTab(a,opposite[side])!==hasTab(b,side);
 }
-// The side of b facing a. Old projects can have partial seams. Keep those
-// movable and detachable, but never create one through a new join.
+// A flat side accepts a partial seam. Require three pitches of contact so
+// corners that happen to touch do not bind the two assemblies.
 function touchingSide(a,b){
  const u=bounds(a),v=bounds(b);
  if(Math.min(u.b,v.b)-Math.max(u.y,v.y)>=3){
@@ -1206,19 +1223,15 @@ function touchingSide(a,b){
  return null;
 }
 function seam(a,b){
- const side=touchingSide(a,b);
- return !!side&&canMate(a,b,side)&&eq(dockDelta(a,b,side),[0,0]);
+ const side=a&&b&&touchingSide(a,b);
+ return !!side&&canMate(a,b,side)&&(!bothKeyed(a,b)||eq(dockDelta(a,b,side),[0,0]));
 }
 function validLayout(d){
  if(!d.boards.length||d.boards.length>maxModules)return false;
  const regions=d.boards.map(physicalRegions);
  return d.boards.every((m,i)=>Math.abs(m.x)<900&&Math.abs(m.y)<900&&
   !regions.slice(0,i).some(prev=>prev.some(a=>regions[i].some(b=>over(a,b)))))&&
-  d.joints.every(pair=>{
-   const [a,b]=pair.map(id=>byId(d,id));
-   const side=a&&b&&touchingSide(a,b);
-   return side&&a.kind!=='uno'&&b.kind!=='uno'&&connectorsFit(a,b,side);
-  });
+  d.joints.every(([a,b])=>seam(byId(d,a),byId(d,b)));
 }
 // The two mounted strips on a dual board form its outside edges. A loose
 // or shared strip can still be configured separately from either board.
@@ -1229,8 +1242,9 @@ function setConnectors(d,id,enabled){
  if(board.kind==='core')for(const pair of d.joints){
   if(!pair.includes(id))continue;
   const m=byId(d,pair.find(n=>n!==id));
-  if(isStrip(m)&&!m.shared&&(m.rot||0)===(board.rot||0)&&sameLength(m,board)&&
-     localNormal(board,touchingSide(m,board))[0])ids.add(m.id);
+  if(isStrip(m)&&!m.shared&&!d.joints.some(j=>j!==pair&&j.includes(m.id)&&bareField(byId(d,j.find(k=>k!==m.id))))&&
+     (m.rot||0)===(board.rot||0)&&sameLength(m,board)&&
+     localNormal(board,touchingSide(m,board))[0]&&boardLocal(board,boardCorner(m))[1]===0)ids.add(m.id);
  }
  const boards=d.boards.map(m=>{
   if(!ids.has(m.id))return m;
@@ -1251,8 +1265,16 @@ function groupOf(d,id){
  }
  return ids;
 }
-function fieldOrigin(m){return [m.kind==='single'?3:1.5,(localSize(m)[1]-m.rows+1)/2]}
-function railOrigin(m){return [m.right||m.shared?1.5:1,fieldOrigin(m)[1]+(m.standard?(m.rows===63?2:.5):0)]}
+function fieldOrigin(m){
+ const [w,h]=localSize(m);
+ return [round((w-11)/2),round((h-m.rows+1)/2)];
+}
+function railOrigin(m){
+ const [w,h]=localSize(m);
+ const x=m.profile?(w-1)/2:m.right||m.shared?1.5:1;
+ const span=m.standard?(m.rows===63?58:28):m.rows-1;
+ return [round(x),round((h-span)/2)];
+}
 function railRows(m){
  return range(m.standard?(m.rows===63?59:29):m.rows).filter(y=>y%6!==5);
 }
@@ -1275,7 +1297,10 @@ const modulePins=new WeakMap();
 function socketsOf(m){
  if(modulePins.has(m))return modulePins.get(m);
  const pins=[];
- const put=(x,y,name,bus,main=false)=>pins.push({local:[x,y],at:boardPoint(m,[x,y]),name,bus,main,m});
+ const put=(x,y,name,bus,main=false)=>{
+  const local=[round(x),round(y)];
+  pins.push({local,at:boardPoint(m,local),name,bus,main,m});
+ };
  if(m.kind==='uno'){
   for(const [x,y,names] of unoHeaders)names.forEach((name,i)=>put(x,round(y+i),name==='GND'?name+' ('+(x===1?i-4:'D')+')':name,'H'+x+'-'+(y+i)));
   for(const [header,pts] of unoAux)pts.forEach(([x,y],i)=>{
@@ -1373,8 +1398,12 @@ function readModules(d,obj,bad){
    if(!['core','rail'].includes(kind)||![30,63].includes(rows))bad();
    m.standard=true;
   }
+  if(src.profile!==undefined){
+   if(src.profile==='bb' ? !m.standard : kind!=='rail'||!['grid','centered'].includes(src.profile))bad();
+   m.profile=src.profile;
+  }
   if(src.right){if(!isStrip(m))bad();m.right=true}
-  if(src.shared){if(!isStrip(m))bad();m.shared=true}
+  if(src.shared){if(!isStrip(m)||m.profile)bad();m.shared=true}
   if(src.supply){if(!['single','rail'].includes(kind))bad();m.supply=true}
   return m;
  });
@@ -1386,11 +1415,13 @@ function readModules(d,obj,bad){
 }
 function addModule(d,kind,x,y,rows,standard=false,supply=false){
  const id=Math.max(0,...d.boards.map(m=>m.id))+1;
- const unit=(id,kind,x,y)=>({id,kind,x:round(x),y:round(y),rows,...(standard?{standard:true}:{})});
+ const unit=(id,kind,x,y)=>({id,kind,x:round(x),y:round(y),rows,
+  ...(standard?{standard:true,profile:'bb'}:kind==='rail'?{profile:'grid'}:{})});
  const powered=supply?{supply:true}:{};
  if(kind==='dual'){
-  d.boards=[...d.boards,unit(id,'core',x+3.5,y),{...unit(id+1,'rail',x,y),...powered},
-   {...unit(id+2,'rail',x+17.5,y),right:true,...powered}];
+  const {rail,core}=standard?boardSpecs[rows]:{rail:4,core:14};
+  d.boards=[...d.boards,unit(id,'core',x+rail,y),{...unit(id+1,'rail',x,y),...powered},
+   {...unit(id+2,'rail',x+rail+core,y),right:true,...powered}];
   d.joints=[...d.joints,[id,id+1],[id,id+2]];
  }else d.boards=[...d.boards,{...unit(id,kind,x,y),...powered}];
  return id;
@@ -1407,7 +1438,7 @@ function workspace(source){
   if(p.via)p.via=p.via.map(h=>project(source,h));
  }
  d.version=2;d.boards=[];d.joints=[];
- addModule(d,d.rails===2?'dual':'single',d.rails===2?-5:-3,-1,d.rows,false,true);
+ addModule(d,d.rails===2?'dual':'single',d.rails===2?-5.5:-3,-1,d.rows,false,true);
  return d;
 }
 function moduleAt(d,[x,y]){
@@ -1424,7 +1455,7 @@ function supplyPins(m){
 // buses. Only the newly docked group moves to make space for the shoulder.
 function shortRailEdge(a,b){
  const strip=isStrip(a)?a:b,field=strip===a?b:a;
- if(!isStrip(strip)||strip.shared||!bareField(field))return null;
+ if(!isStrip(strip)||strip.shared||strip.profile||!bareField(field))return null;
  const side=touchingSide(field,strip);
  if(!side)return null;
  const [x]=localNormal(strip,side),right=x===-1;
@@ -1438,20 +1469,25 @@ function railSide(m,right){
 }
 // Resolve ownership BEFORE moving anything. Pins on the other board stay put,
 // even if the moving board passes over a previous pin's world position.
-function relocate(d,ids,delta,joint=null,preview=false,repair=false){
+function relocate(d,ids,delta,joint=null,preview=false){
  const moving=h=>ids.has(socket(d,h)?.m.id);
  const move=h=>shifted(h,delta);
  const translate=m=>ids.has(m.id)?{...m,x:round(m.x+delta[0]),y:round(m.y+delta[1])}:m;
- let stripId=0,inset=0,expanded=null;
+ let stripId=0,inset=0,expanded=null,faceRight=false;
  if(joint){
   const pair=joint.map(id=>translate(byId(d,id)));
-  if(!repair&&!seam(...pair))return null;
+  if(!seam(...pair))return null;
+  const strip=pair.find(isStrip),field=pair.find(bareField);
+  if(strip?.profile&&field&&groupOf(d,strip.id).size===1){
+   const [x]=localNormal(strip,touchingSide(field,strip));
+   if(x){stripId=strip.id;faceRight=x<0}
+  }
   const edge=shortRailEdge(...pair);
   if(edge){
    const {strip,field,right}=edge;
    if(groupOf(d,strip.id).size===1){
     // A loose strip can simply face the other way.
-    stripId=strip.id;inset=right?.5:-.5;
+    stripId=strip.id;inset=right?.5:-.5;faceRight=right;
    }else{
     expanded=strip.id;
     const dx=(right?-.5:.5)*(ids.has(field.id)?1:-1);
@@ -1461,7 +1497,7 @@ function relocate(d,ids,delta,joint=null,preview=false,repair=false){
  }
  const boards=d.boards.map(m=>{
   const q=translate(m);
-  if(q.id===stripId)return railSide(q,inset>0);
+  if(q.id===stripId)return railSide(q,faceRight);
   if(q.id===expanded){
    const wide={...q,shared:true};
    return anchorModule(wide,railOrigin(wide),boardPoint(q,railOrigin(q)));
@@ -1489,12 +1525,29 @@ function upgradeRailSpacing(d){
   const edge=shortRailEdge(...joint.map(id=>byId(d,id)));
   if(!edge)continue;
   const split={...d,joints:d.joints.filter(j=>j!==joint)};
-  const attach=id=>relocate(split,groupOf(split,id),[0,0],joint,false,true);
+  const attach=id=>relocate(split,groupOf(split,id),[0,0],joint);
   const next=attach(edge.field.id)||attach(edge.strip.id);
   // A crowded drawing must remain loadable even if neither side can move.
   if(next)d={...next,joints:d.joints};
  }
- return d;
+ // Retain old board envelopes and each socket's identity. Only correct the
+ // asymmetric inset on older presets and rails already joined end to end.
+ const shifts=new Map();
+ const boards=d.boards.map(m=>{
+  if(!isStrip(m)||m.profile||m.shared)return m;
+  if(!m.standard&&!d.joints.some(pair=>{
+   if(!pair.includes(m.id))return false;
+   const n=byId(d,pair.find(id=>id!==m.id));
+   return isStrip(n)&&localNormal(m,touchingSide(n,m))[1]!==0;
+  }))return m;
+  const q={...m,profile:'centered'};
+  shifts.set(m.id,minus(boardPoint(q,railOrigin(q)),boardPoint(m,railOrigin(m))));
+  return q;
+ });
+ if(!shifts.size)return d;
+ const items=d.items.map(p=>p.type==='text'?p:repositionPart(d,p,h=>shifts.get(socket(d,h).m.id)||[0,0]));
+ const next={...d,boards,items};
+ return items.every(p=>fitsModules(next,p))?next:d;
 }
 // Remove an unused shoulder on detach. Translating the strip origin in the
 // opposite direction to its local inset keeps the contacts fixed in space.
@@ -1509,7 +1562,7 @@ function trimRailEdges(d){
   const right=onLeft||!onRight&&!!m.right,q=railSide(m,right);
   delete q.shared;
   const narrow=anchorModule(q,railOrigin(q),boardPoint(m,railOrigin(m)));
-  if(!neighbors.every(n=>touchingSide(narrow,n)))return m;
+  if(!neighbors.every(n=>seam(narrow,n)))return m;
   changed=true;return narrow;
  });
  return changed?{...d,boards}:d;
@@ -1557,7 +1610,11 @@ function rotateBoard(d,id,steps=1){
  const n=(steps%4+4)%4;
  if(!n)return d;
  const ids=groupOf(d,id),box=extent(d.boards.filter(m=>ids.has(m.id)));
- const pivot=mid([box.x,box.y],[box.r,box.b]);
+ // Round the pivot once in the same member's axes. Rounding half a
+ // thousandth independently at every edge can otherwise open a seam.
+ const ref=d.boards.find(m=>ids.has(m.id));
+ const twice=turn([box.x+box.r,box.y+box.b],4-(ref.rot||0));
+ const pivot=boardVector(ref,twice.map(x=>Math.round(Math.round(x*1000)/2)/1000));
  const spin=pt=>shifted(pivot,turn(minus(pt,pivot),n));
  const turned=d.boards.map(m=>{
   if(!ids.has(m.id))return m;
@@ -1587,8 +1644,16 @@ function rotateBoard(d,id,steps=1){
 }
 function dockDelta(a,b,side){
  const u=bounds(a),v=bounds(b);
- return precise(({left:[v.x-u.r,v.y-u.y],right:[v.r-u.x,v.y-u.y],
-  top:[v.x-u.x,v.y-u.b],bottom:[v.x-u.x,v.b-u.y]})[side]);
+ const delta=({left:[v.x-u.r,v.y-u.y],right:[v.r-u.x,v.y-u.y],
+  top:[v.x-u.x,v.y-u.b],bottom:[v.x-u.x,v.b-u.y]})[side];
+ // At the end of a board align its socket centerline, even if the two
+ // molded housings differ slightly in width.
+ if(a.kind===b.kind&&localNormal(a,side)[1]&&localNormal(b,side)[1]){
+  const i=edges[side][0]?1:0;
+  const center=m=>boardPoint(m,[isStrip(m)?railOrigin(m)[0]+.5:localSize(m)[0]/2,0])[i];
+  delta[i]=center(b)-center(a);
+ }
+ return precise(delta);
 }
 function dock(d,id,target,side){
  const ids=groupOf(d,id);
@@ -1605,9 +1670,21 @@ function slide(d,id,delta,snap=true,preview=false){
    if(ids.has(n.id)||n.kind==='uno')continue;
    for(const side of Object.keys(edges)){
     if(!canMate(m,n,side))continue;
-    const offset=dockDelta(m,n,side);
-    if(delta.some((v,i)=>Math.abs(v-offset[i])>1.05))continue;
-    candidates.push({offset,joint:[m.id,n.id],score:dist(offset,delta)+(isStrip(m)?.04:0)});
+    const offset=dockDelta(m,n,side),axis=edges[side][0]?0:1,along=1-axis;
+    const gap=Math.abs(delta[axis]-offset[axis]);
+    if(gap>1.05)continue;
+    // Snap either end when close. Away from the ends a flat edge keeps the
+    // user's longitudinal position, including a half-pitch offset.
+    const shift=delta[along]-offset[along];
+    let partial=false;
+    if(Math.abs(shift)>1.05){
+     if(bothKeyed(m,n))continue;
+     const end=dimensions(n)[along]-dimensions(m)[along];
+     partial=Math.abs(shift-end)>1.05;
+     offset[along]=partial?delta[along]:round(offset[along]+end);
+    }
+    const score=gap+.1*Math.abs(delta[along]-offset[along])+(partial?.3:0)+(isStrip(m)!==isStrip(n)?.18:0);
+    candidates.push({offset,joint:[m.id,n.id],score});
    }
   }
  }
@@ -1700,7 +1777,7 @@ function adjustableAssembly(d,m){
  const core=members.find(q=>q.kind==='core'&&!q.standard);
  if(!core)return null;
  const strip=right=>members.find(q=>isStrip(q)&&!q.standard&&!q.shared&&!!q.right===right&&q.rows===core.rows&&
-  eq(boardLocal(core,boardCorner(q)),[right?14:-3.5,0]));
+  eq(boardLocal(core,boardCorner(q)),[right?14:-localSize(q)[0],0]));
  const left=strip(false),right=strip(true);
  return left&&right?{core,left,right,mode:2}:null;
 }
@@ -1724,7 +1801,8 @@ function changeRails(d,unit,mode){
  }else{
   for(const pin of socketsOf(core))if(!pin.main)shifts.set(pin.at.join(),boardVector(core,[pin.bus==='P0'?-2:2,0]));
   const start=Math.max(...d.boards.map(q=>q.id))+1,feed=core.supply?{supply:true}:{};
-  next.boards.push(piece(id,'core',1.5),piece(start,'rail',-2,feed),piece(start+1,'rail',15.5,{right:true,...feed}));
+  next.boards.push(piece(id,'core',1.5),piece(start,'rail',-2.5,{profile:'grid',...feed}),
+   piece(start+1,'rail',15.5,{profile:'grid',right:true,...feed}));
   next.joints.push([id,start],[id,start+1]);
  }
  next.items=d.items.map(p=>p.type==='text'?p:repositionPart(d,p,h=>shifts.get(h.join())||[0,0]));
@@ -2763,18 +2841,37 @@ function powerArt(d,x,y,positive,rot=0){
   at([x,cy],dot(0,0,r,color,old?'none':ink,.065)+line([-r*.63,0],[r*.63,0],'white',r*.24,'butt')+
    (positive?line([0,-r*.63],[0,r*.63],'white',r*.24,'butt')+label:''),-rot*90);
 }
-// A flat edge accepts either side. Draw that seam flush, irrespective of
-// paint order. Unoccupied connectors remain visible in the local frame.
+// In the local frame, find the part of an edge actually covered by the
+// neighbor. This also handles staggered boards and opposite orientations.
+function overlapSpan(m,n,axis){
+ const {x,y,r,b}=bounds(n);
+ const start=boardLocal(m,[x,y])[axis],end=boardLocal(m,[r,b])[axis];
+ return [Math.max(0,Math.min(start,end)),Math.min(localSize(m)[axis],Math.max(start,end))];
+}
+function groovedStrip(d,a,b){
+ if(d.ed!==3||d.view!=='board'||!isStrip(a)&&!isStrip(b))return null;
+ const side=touchingSide(b,a);
+ if(side&&isStrip(a)&&localNormal(a,side)[0])return a;
+ if(side&&isStrip(b)&&localNormal(b,opposite[side])[0])return b;
+ return null;
+}
+// Keep uncovered tabs visible on a partial seam. The channel over a
+// mounted strip and a plain mating edge both hide the underlying fittings.
 function connectorEdges(d,m){
  if(!m.connectors||d.view!=='board')return [];
- const visible=Object.keys(edges);
+ const [w,h]=localSize(m);
+ let visible=[];
+ for(const [side,[x]] of Object.entries(edges)){
+  const len=x?h:w;
+  for(const t of len<6?[.5]:[.25,.75])visible.push([side,t*len]);
+ }
  for(const pair of d.joints){
   if(!pair.includes(m.id))continue;
   const n=byId(d,pair.find(id=>id!==m.id));
-  if(n.connectors&&seam(m,n))continue;
+  if(n.connectors&&!groovedStrip(d,m,n))continue;
   const normal=localNormal(m,touchingSide(n,m));
-  const index=visible.findIndex(e=>eq(edges[e],normal));
-  if(index!==-1)visible.splice(index,1);
+  const [lo,hi]=overlapSpan(m,n,normal[0]?1:0);
+  visible=visible.filter(([edge,c])=>!eq(edges[edge],normal)||c+.56<lo||c-.56>hi);
  }
  return visible;
 }
@@ -2785,8 +2882,8 @@ function panelEdge(w,h,sides){
   ['bottom',[w,h],[-1,0],w],['left',[0,h],[0,-1],h]]){
   const normal=dir[0]?[0,-.39]:[-.39,0];
   const point=(t,inset=false)=>'L'+shifted(shifted(start,scale(dir,t)),inset?normal:[0,0]);
-  if(sides.includes(edge))for(const t of length<6?[.5]:[.25,.75]){
-   const c=length*t;
+  const centers=sides.filter(([s])=>s===edge).map(([,c])=>dir.includes(-1)?length-c:c);
+  for(const c of centers.sort((a,b)=>a-b)){
    route+=point(c-.39)+point(c-.54,true)+point(c+.54,true)+point(c+.39);
   }
   route+=point(length);
@@ -2808,7 +2905,12 @@ function panelArt(d,m,active,sides=connectorEdges(d,m)){
   for(const y of [1.7,h-1.7])s+=dot(w/2,y,.7,'#d4d1cb','#a9a8a6',.055)+dot(w/2,y,.42,xray?'#44454b':'#908d86');
  }
  // Leave the two recesses in the right edge free of shading and rail ink.
- const rim=sides.includes('right')?[[.04,h/4-.6],[h/4+.56,h/2-1.12],[h*.75+.56,h/4-.6]]:[[.04,h-.08]];
+ const rim=[];
+ let start=.04;
+ for(const [side,c] of sides)if(side==='right'){
+  rim.push([start,c-.56-start]);start=c+.56;
+ }
+ rim.push([start,h-.04-start]);
  if(!old&&!parts&&!xray){
   s+=box(.04,.04,.17,h-.08,'#dedddd');
   for(const [y,dy] of rim)s+=box(w-.23,y,.19,dy,'#bdbcbc');
@@ -2840,18 +2942,26 @@ function seamArt(d){
  if(d.ed!==3||d.view!=='board')return '';
  let art='';
  for(const pair of d.joints){
-  const [a,b]=pair.map(id=>byId(d,id)),strip=isStrip(a)?a:b;
-  if(!isStrip(strip))continue;
-  const other=strip===a?b:a,side=touchingSide(other,strip);
-  if(!side||isStrip(other))continue;
-  const [normal]=localNormal(strip,side);
-  if(!normal)continue;
-  const [w,h]=localSize(strip),{x:x0,y:y0,r,b:bottom}=bounds(other);
-  const ends=[boardLocal(strip,[x0,y0])[1],boardLocal(strip,[r,bottom])[1]];
-  const y=Math.max(Math.min(...ends),0)+.05,len=Math.min(h,Math.max(...ends))-y-.05;
-  const x=normal<0?-.26:w-.72;
-  art+=at(boardCorner(strip),box(normal<0?-.44:x,y,normal<0?1.16:.98,len,'#eaeaea')+box(x,y,.17,len,'#c2c2c1')+
-   box(x+.81,y,.17,len,'#d3d2d2'),(strip.rot||0)*90);
+  const [a,b]=pair.map(id=>byId(d,id)),strip=groovedStrip(d,a,b);
+  if(!strip)continue;
+  const other=strip===a?b:a;
+  const [normal]=localNormal(strip,touchingSide(other,strip));
+  const [lo,hi]=overlapSpan(strip,other,1),y=lo+.05,len=hi-lo-.1;
+  // Bound the channel on both sides by the actual stripe positions.
+  // Older narrow shoulders may leave only .27 pitch free on one side.
+  const clearance=(m,n)=>{
+   if(m.kind==='single')return .2;
+   if(!isStrip(m))return .49;
+   const [dir]=localNormal(m,touchingSide(n,m));
+   if(!dir)return .4;
+   const first=railOrigin(m)[0];
+   return (dir<0?first:localSize(m)[0]-first-1)-.78;
+  };
+  const half=Math.min(.49,clearance(strip,other),clearance(other,strip));
+  const width=2*half,lip=Math.min(.17,.4*half);
+  const x=(normal<0?0:localSize(strip)[0])-half;
+  art+=at(boardCorner(strip),box(x,y,width,len,'#eaeaea')+box(x,y,lip,len,'#c2c2c1')+
+   box(x+width-lip,y,lip,len,'#d3d2d2'),(strip.rot||0)*90);
  }
  return art;
 }
@@ -3385,7 +3495,7 @@ function boardDialog(){
  const prior=workspace(D),ref=byId(prior,boardSelection);
  const rows=ref&&ref.kind!=='uno'?ref.rows:D.rows;
  dialog(tr('添加板件'),'<div class="grid modules">'+moduleChoices.map(([k,v,n])=>boardButton(k,v,n,rows)).join('')+'</div>'+
-  '<p class="note">'+tr('新板默认无接头。等长板件可沿长边或短边对齐拼接，公母接头可在板件属性中开启。')+'</p>'+
+  '<p class="note">'+tr('新板默认无接头。只要有一侧无接头，长短不同的板件也能错开拼接。可在板件属性中开启公母接头。')+'</p>'+
   '<label class="fresh"><input id="freshBoard" type="checkbox">'+tr('用所选板件新建图纸')+'</label>','',el=>{
    if(!el.dataset.module)return;
    const replace=$('freshBoard').checked;
@@ -3455,10 +3565,13 @@ function boardInspector(){
  const others=d.boards.filter(n=>!ids.has(n.id)&&n.kind!=='uno');
  const directions=[['left','←','左侧'],['right','→','右侧'],['top','↑','上方'],['bottom','↓','下方']];
  const eligible=others.filter(n=>directions.some(([side])=>canMate(m,n,side)));
- const [w,h]=dimensions(m);
- const pins=socketsOf(m).length;
+ const mounted=m.kind==='core'&&m.standard?linked.filter(n=>isStrip(n)&&n.standard&&sameLength(m,n)&&
+   localNormal(m,touchingSide(n,m))[0]&&seam(m,n)):[];
+ const whole=mounted.length===2?[m,...mounted]:[m];
+ const {w,h}=extent(whole),mm=value=>Math.round(value*pitchMM*100)/100;
+ const pins=whole.reduce((sum,n)=>sum+socketsOf(n).length,0);
  let s='<section class="block assembly">'+configHead(tr('板件'),btn('select',tr('取消选择'),'close'))+boardChooser(d,id)+
- '<p class="note">'+pins+' '+tr(m.kind==='uno'?'接点':'孔')+' · '+round(w*2.54)+' × '+round(h*2.54)+' mm</p>'+
+ '<p class="note">'+pins+' '+tr(m.kind==='uno'?'接点':'孔')+' · '+mm(w)+' × '+mm(h)+' mm</p>'+
  row(tr('朝向'),choices('boardRot',m.rot||0,[0,1,2,3].map(i=>[i,i*90+'°']),'board-angles'));
  if(ids.size>1)s+='<p class="note">'+tr('已拼接的板件一起旋转。')+'</p>';
  if(m.kind!=='uno')s+=row(tr('公母接头'),sw('connectors',!!m.connectors,tr('公母接头')));
@@ -3476,7 +3589,7 @@ function boardInspector(){
  }else if(m.kind!=='uno'&&others.length){
   const compatible=others.some(n=>directions.some(([side])=>edgesFit(m,n,side)));
   const hint=compatible?'卡扣方向不匹配，请旋转板件或关闭公母接头。':
-   others.some(n=>sameLength(m,n))?'请旋转板件，让两条拼接边等长。':'板件长度不同，无法拼接。';
+   others.some(n=>sameLength(m,n))?'请旋转板件，让两条拼接边等长。':'板件长度不同，可关闭公母接头后拼接。';
   s+='<p class="note">'+tr(hint)+'</p>';
  }
  if(linked.length){
@@ -3498,7 +3611,7 @@ function moduleOption(key,v){
  if(key==='boardRot'){turnSelection(Number(v)-(byId(d,id).rot||0));return}
  if(key==='connectors'){
   const next=setConnectors(d,id,v==='true');
-  if(!next){toast(tr('接头方向冲突，请先拆开接缝。'));return}
+  if(!next){toast(tr('现有接缝不适合安装接头，请先拆开。'));return}
   setBoards(next,id,!D.boards);return;
  }
  if(key==='assemblyRails'){
@@ -3525,10 +3638,6 @@ function moduleOption(key,v){
   const match=m=>m.id===id||unit.kind==='core'&&isStrip(m)&&!m.standard&&sameLength(unit,m)&&
     d.joints.some(j=>j.includes(id)&&j.includes(m.id))&&boardLocal(unit,boardCorner(m))[1]===0;
   modules=d.boards.map(m=>match(m)?anchorModule({...m,rows},[0,0],boardCorner(m)):m);
-  const resized={...d,boards:modules};
-  if(d.joints.some(pair=>pair.some(n=>match(byId(d,n)))&&!seam(...pair.map(n=>byId(resized,n))))){
-   toast(tr('行数会影响接缝或已连接的引脚'));inspect();return;
-  }
  }
  if(modules){
   const next={...d,boards:modules};
@@ -3695,7 +3804,7 @@ const canvas=(()=>{
   for(const m of d.boards){
    const node=element(modules,boards,m.id);
    const sides=connectorEdges(d,m);
-   const key=[d.ed,d.view,d.marks,m.kind,m.rows,!!m.standard,!!m.right,!!m.shared,...sides].join();
+   const key=[d.ed,d.view,d.marks,m.kind,m.rows,m.profile,!!m.standard,!!m.right,!!m.shared,...sides].join();
    // A rigid translation preserves the local copper strips in X-ray mode.
    const active=tracks.get(m.id);
    if(node.panelKey!==key||xray&&!dragging&&node.active!==active){
@@ -4682,7 +4791,7 @@ function bomDialog(){
  });
 }
 function helpDialog(){
- const lines=[[tr('添加板件'),tr('新板默认无接头。等长板件可沿长边或短边对齐拼接，公母接头可在板件属性中开启。')],[tr('拼接与拆卸'),tr('选中板件按 R 顺时针旋转 90°，也可直接选择朝向。等长板件整边对齐即可拼接。只有双方都开启接头时才需要公榫对准母槽。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
+ const lines=[[tr('添加板件'),tr('新板默认无接头。只要有一侧无接头，长短不同的板件也能错开拼接。可在板件属性中开启公母接头。')],[tr('拼接与拆卸'),tr('选中板件按 R 顺时针旋转 90°，也可直接选择朝向。双方都开启接头时，板件须等长，整边对齐且公榫对准母槽。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
  const scroll=row(tr('滚动操作'),choose('scrollMode',scrollMode,[['auto',tr('自动')],['pan',tr('触控板平移')],['zoom',tr('鼠标滚轮缩放')]]));
  dialog(tr('操作指南'),scroll+'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
  $dialog.querySelector('[data-field="scrollMode"]').onchange=e=>{

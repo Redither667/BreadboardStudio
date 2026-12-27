@@ -188,8 +188,14 @@ async function test(){
   await click('[data-kind=chip]');await tap([7,9]);
   assert.equal((await draft()).items[0].rot,1);await shot('chip-horizontal');
   await add('mini',true);await add('half');
+  assert.match(await page.locator('.assembly').innerText(),/54.3 × 84 mm/);
+  await connectors();await selectModule(1);await connectors();
   assert.equal(await page.locator('[data-dock]').count(),0);
   assert.match(await page.locator('.assembly').innerText(),/长度不同/);
+  await connectors();await click('[data-dock="left"]');d=await draft();
+  assert.equal(d.joints.length,3);assert.equal(d.boards[0].x,4);
+  await shot('staggered');await press('r');
+  assert((await draft()).boards.every(m=>m.rot===1));
   await add('mini',true);await add('mini');await angle(2);
   assert.equal(await page.locator('[data-dock]:enabled').count(),4);
   await click('[data-dock="right"]');assert.equal((await draft()).joints.length,1);
@@ -223,6 +229,40 @@ async function test(){
   assert.equal((await draft()).joints.length,0);
   await click('[data-dock="bottom"]');d=await draft();
   assert.equal(d.boards[0].y,d.boards[1].y+18);
+  // Two complete boards meet rail to rail. Sample the rendered export,
+  // including the two stripes nearest the channel, after a turn as well.
+  await add('half',true);await add('half');await click('[data-dock="right"]');
+  assert.equal((await draft()).joints.length,5);
+  for(const n of [0,1]){
+   if(n)await press('r');
+   await shot('paired-'+n);
+   const file=await saved(async()=>{await act('export');await page.selectOption('#fmt','svg');await click('#exportNow')});
+   const pixels=await page.evaluate(async data=>{
+    const image=new Image();image.src='data:image/svg+xml;base64,'+data;await image.decode();
+    const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+    const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+    const sheet=document.querySelector('#sheet'),v=sheet.viewBox.baseVal;
+    return [3,5].flatMap(id=>{
+     const group=document.querySelector('#drawing [data-board="'+id+'"]');
+     const transform=sheet.getScreenCTM().inverse().multiply(group.getScreenCTM());
+     const first=Number(group.querySelector('use').getAttribute('x'));
+     return [first-.63,first+1.63].flatMap(x=>[3,8.25,15].map(y=>{
+      const at=new DOMPoint(x,y).matrixTransform(transform);
+      return [...ctx.getImageData((at.x-v.x)*c.width/v.width,(at.y-v.y)*c.height/v.height,1,1).data];
+     }));
+    });
+   },fs.readFileSync(file,'base64'));
+   pixels.forEach((p,i)=>assert.deepEqual(p,Math.floor(i/3)%2?[129,212,245,255]:[246,115,191,255]));
+  }
+  await add('half',true);await add('full');await selectModule(6);
+  await page.selectOption('[data-field=dock]','2');await click('[data-dock="bottom"]');
+  assert.equal((await draft()).joints.length,5);
+  const columns=async id=>page.locator('#drawing [data-board="'+id+'"] use').evaluateAll(holes=>
+   [holes[0],holes.at(-1)].map(el=>el.getBoundingClientRect().x));
+  const upper=await columns(2),lower=await columns(6);
+  upper.forEach((x,i)=>assert(Math.abs(x-lower[i])<.01));
+  await shot('stacked-rails');
+  console.log('OK four adjacent power stripes in SVG and mixed BB400/BB830 end alignment');
   await add('half',true);assert.equal(await page.locator('#drawing use').count(),400);
   await tap([10.5,10]);await click('[data-release="2"]');
   await shot('half');await selectModule(1);await add('rail');

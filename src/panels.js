@@ -57,18 +57,37 @@ function powerArt(d,x,y,positive,rot=0){
   at([x,cy],dot(0,0,r,color,old?'none':ink,.065)+line([-r*.63,0],[r*.63,0],'white',r*.24,'butt')+
    (positive?line([0,-r*.63],[0,r*.63],'white',r*.24,'butt')+label:''),-rot*90);
 }
-// A flat edge accepts either side. Draw that seam flush, irrespective of
-// paint order. Unoccupied connectors remain visible in the local frame.
+// In the local frame, find the part of an edge actually covered by the
+// neighbor. This also handles staggered boards and opposite orientations.
+function overlapSpan(m,n,axis){
+ const {x,y,r,b}=bounds(n);
+ const start=boardLocal(m,[x,y])[axis],end=boardLocal(m,[r,b])[axis];
+ return [Math.max(0,Math.min(start,end)),Math.min(localSize(m)[axis],Math.max(start,end))];
+}
+function groovedStrip(d,a,b){
+ if(d.ed!==3||d.view!=='board'||!isStrip(a)&&!isStrip(b))return null;
+ const side=touchingSide(b,a);
+ if(side&&isStrip(a)&&localNormal(a,side)[0])return a;
+ if(side&&isStrip(b)&&localNormal(b,opposite[side])[0])return b;
+ return null;
+}
+// Keep uncovered tabs visible on a partial seam. The channel over a
+// mounted strip and a plain mating edge both hide the underlying fittings.
 function connectorEdges(d,m){
  if(!m.connectors||d.view!=='board')return [];
- const visible=Object.keys(edges);
+ const [w,h]=localSize(m);
+ let visible=[];
+ for(const [side,[x]] of Object.entries(edges)){
+  const len=x?h:w;
+  for(const t of len<6?[.5]:[.25,.75])visible.push([side,t*len]);
+ }
  for(const pair of d.joints){
   if(!pair.includes(m.id))continue;
   const n=byId(d,pair.find(id=>id!==m.id));
-  if(n.connectors&&seam(m,n))continue;
+  if(n.connectors&&!groovedStrip(d,m,n))continue;
   const normal=localNormal(m,touchingSide(n,m));
-  const index=visible.findIndex(e=>eq(edges[e],normal));
-  if(index!==-1)visible.splice(index,1);
+  const [lo,hi]=overlapSpan(m,n,normal[0]?1:0);
+  visible=visible.filter(([edge,c])=>!eq(edges[edge],normal)||c+.56<lo||c-.56>hi);
  }
  return visible;
 }
@@ -79,8 +98,8 @@ function panelEdge(w,h,sides){
   ['bottom',[w,h],[-1,0],w],['left',[0,h],[0,-1],h]]){
   const normal=dir[0]?[0,-.39]:[-.39,0];
   const point=(t,inset=false)=>'L'+shifted(shifted(start,scale(dir,t)),inset?normal:[0,0]);
-  if(sides.includes(edge))for(const t of length<6?[.5]:[.25,.75]){
-   const c=length*t;
+  const centers=sides.filter(([s])=>s===edge).map(([,c])=>dir.includes(-1)?length-c:c);
+  for(const c of centers.sort((a,b)=>a-b)){
    route+=point(c-.39)+point(c-.54,true)+point(c+.54,true)+point(c+.39);
   }
   route+=point(length);
@@ -102,7 +121,12 @@ function panelArt(d,m,active,sides=connectorEdges(d,m)){
   for(const y of [1.7,h-1.7])s+=dot(w/2,y,.7,'#d4d1cb','#a9a8a6',.055)+dot(w/2,y,.42,xray?'#44454b':'#908d86');
  }
  // Leave the two recesses in the right edge free of shading and rail ink.
- const rim=sides.includes('right')?[[.04,h/4-.6],[h/4+.56,h/2-1.12],[h*.75+.56,h/4-.6]]:[[.04,h-.08]];
+ const rim=[];
+ let start=.04;
+ for(const [side,c] of sides)if(side==='right'){
+  rim.push([start,c-.56-start]);start=c+.56;
+ }
+ rim.push([start,h-.04-start]);
  if(!old&&!parts&&!xray){
   s+=box(.04,.04,.17,h-.08,'#dedddd');
   for(const [y,dy] of rim)s+=box(w-.23,y,.19,dy,'#bdbcbc');
@@ -134,18 +158,26 @@ function seamArt(d){
  if(d.ed!==3||d.view!=='board')return '';
  let art='';
  for(const pair of d.joints){
-  const [a,b]=pair.map(id=>byId(d,id)),strip=isStrip(a)?a:b;
-  if(!isStrip(strip))continue;
-  const other=strip===a?b:a,side=touchingSide(other,strip);
-  if(!side||isStrip(other))continue;
-  const [normal]=localNormal(strip,side);
-  if(!normal)continue;
-  const [w,h]=localSize(strip),{x:x0,y:y0,r,b:bottom}=bounds(other);
-  const ends=[boardLocal(strip,[x0,y0])[1],boardLocal(strip,[r,bottom])[1]];
-  const y=Math.max(Math.min(...ends),0)+.05,len=Math.min(h,Math.max(...ends))-y-.05;
-  const x=normal<0?-.26:w-.72;
-  art+=at(boardCorner(strip),box(normal<0?-.44:x,y,normal<0?1.16:.98,len,'#eaeaea')+box(x,y,.17,len,'#c2c2c1')+
-   box(x+.81,y,.17,len,'#d3d2d2'),(strip.rot||0)*90);
+  const [a,b]=pair.map(id=>byId(d,id)),strip=groovedStrip(d,a,b);
+  if(!strip)continue;
+  const other=strip===a?b:a;
+  const [normal]=localNormal(strip,touchingSide(other,strip));
+  const [lo,hi]=overlapSpan(strip,other,1),y=lo+.05,len=hi-lo-.1;
+  // Bound the channel on both sides by the actual stripe positions.
+  // Older narrow shoulders may leave only .27 pitch free on one side.
+  const clearance=(m,n)=>{
+   if(m.kind==='single')return .2;
+   if(!isStrip(m))return .49;
+   const [dir]=localNormal(m,touchingSide(n,m));
+   if(!dir)return .4;
+   const first=railOrigin(m)[0];
+   return (dir<0?first:localSize(m)[0]-first-1)-.78;
+  };
+  const half=Math.min(.49,clearance(strip,other),clearance(other,strip));
+  const width=2*half,lip=Math.min(.17,.4*half);
+  const x=(normal<0?0:localSize(strip)[0])-half;
+  art+=at(boardCorner(strip),box(x,y,width,len,'#eaeaea')+box(x,y,lip,len,'#c2c2c1')+
+   box(x+width-lip,y,lip,len,'#d3d2d2'),(strip.rot||0)*90);
  }
  return art;
 }

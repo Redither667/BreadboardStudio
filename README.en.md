@@ -2,7 +2,7 @@
 
 [Open the editor](https://redither667.github.io/BreadboardStudio/?lang=en) · [简体中文](README.md) · [繁體中文](README.zh-TW.md)
 
-Draw solderless breadboard layouts in your browser. Start with the editable 555 LED flasher or choose **New** for a blank board and two more examples. For offline use, download [docs/index.html](docs/index.html) and open it in a browser.
+Draw solderless breadboard layouts in your browser. Start with the editable 555 LED flasher or choose **New** for a blank board or another example. For offline use, download [docs/index.html](docs/index.html) and open it in a browser.
 
 The editor starts in the first supported browser language. Switch between English, Simplified Chinese and Traditional Chinese using the menu in the top right. Your drawing, custom labels and undo history stay in place. A language specified in the URL takes priority.
 
@@ -16,12 +16,23 @@ The editor starts in the first supported browser language. Switch between Englis
 
 Capacitor sizes follow capacitance unless you override them. The small and medium limits are 10 nF and 100 nF for ceramics, 10 μF and 100 μF for electrolytics. Each chip starts with a shallow notch, independently of its pin count.
 
+## Multiple boards and Arduino
+
+Try the editable [Uno and mini breadboard](docs/examples/uno.svg) and [external part](docs/examples/external.svg) drawings in **New** or open either SVG in the editor.
+
+- Use **Add board** for a 170-hole mini board, a 400- or 830-hole board, a custom board, a detachable rail pair or an Uno R3. Check the option below the cards to start a new drawing with a single board.
+- Drag a blank spot to move a board with its parts. Snap a long or short edge to another board, or select a target and side in the panel. Hold Alt to bypass snapping. Joined boards move together. Their copper strips remain electrically separate.
+- Select a rail pair or board to detach a seam. Move any small part spanning that seam first. Only jumpers, speakers and external parts may bridge separate boards. Drag the white dots to reconnect the leads. Drag the external box to reposition it. Double-click to edit text and use `|` for line breaks.
+- Press **W** to wire the Uno. Hover for pin names. The main headers, both ICSP headers and the JP2 pads provide 48 contact points. USB-B and DC ports are drawn for orientation. Old drawings migrate on the first structural edit. Reopen multi-board JSON or SVG files in the current editor.
+
+The visual references are figures 6-8, 27-2, 29-2 and 29-9 of the third edition. The boards use a 2.54 mm pitch and approximate case dimensions based on [BB400](https://www.busboard.com/documents/datasheets/BPS-DAT-%28BB400%29-Datasheet.pdf) and [Adafruit](https://www.adafruit.com/product/64). Uno proportions and pin positions follow the [Uno R3 CAD](https://docs.arduino.cc/hardware/uno-rev3/) and [pinout](https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf).
+
 ## Artwork and development
 
 The two built-in styles are drawn in code and inspired by Charles Platt’s *Make: Electronics*. This is an independent project. The public build contains no book pages or extracted component artwork.
 
 Import an optional local artwork JSON file via **Drawing style → Part artwork → Import**. Projects and artwork are processed in the browser. The JSON project does not include the artwork pack. Exported SVGs include the rendered shapes and project metadata.
 
-Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs` with Node.js. The browser tests in `tests/browser.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
+Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs` and `node tests/assemblies.cjs` with Node.js. The browser tests in `tests/browser.cjs`, `tests/boards.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
 
 [Four layouts](四种版式.svg) · [Parts](元件对照.svg) · [Leads](引脚对照.svg) · [Movable bodies](主体位置.svg) · [Chip notches](芯片缺口.svg)

@@ -1,0 +1,112 @@
+// Headless interaction checks for the same standalone page that Pages serves.
+const {chromium}=require('playwright');
+const {strict:assert}=require('node:assert');
+const path=require('node:path'),fs=require('node:fs'),os=require('node:os'),{pathToFileURL}=require('node:url');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'boards-ui-'));
+const url=process.env.BOARD_URL||pathToFileURL(path.resolve(__dirname,'../docs/index.html')).href;
+async function test(){
+ console.log('Output in',temp);
+ const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true});
+ const page=await browser.newPage({locale:'zh-CN',acceptDownloads:true,viewport:{width:1440,height:920}});
+ const errors=[];
+ page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+ page.setDefaultTimeout(4500);
+ const shot=async name=>{await page.mouse.move(6,6);await page.screenshot({path:path.join(temp,name+'.png')})};
+ const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('breadboard-studio.project.v1')));
+ const click=s=>page.locator(s).first().click(),act=k=>click('[data-cmd="'+k+'"]');
+ const pos=async at=>page.locator('#sheet').evaluate((el,[x,y])=>{
+  const p=new DOMPoint(x,y).matrixTransform(el.getScreenCTM());return [p.x,p.y];
+ },at);
+ const tap=async a=>page.mouse.click(...await pos(a));
+ const drag=async(a,b)=>{
+  const from=await pos(a),to=await pos(b);
+  await page.mouse.move(...from);await page.mouse.down();
+  await page.mouse.move(...to,{steps:7});await page.mouse.up();
+ };
+ const press=k=>page.keyboard.press(k);
+ const load=async n=>{await act('new');await click('[data-template="'+n+'"]')};
+ const add=async(key,fresh=false)=>{
+  await click('#addBoard');if(fresh)await page.check('#freshBoard');
+  await click('dialog [data-module="'+key+'"]');
+ };
+ const saved=async cb=>{
+  const pending=page.waitForEvent('download');await cb();const file=await pending;
+  const target=path.join(temp,file.suggestedFilename());await file.saveAs(target);return target;
+ };
+ const selectModule=async n=>page.locator('[data-field=module]').selectOption(String(n));
+ try{
+  await page.goto(url,{waitUntil:'domcontentloaded'});await shot('initial');
+  await click('#addBoard');await shot('add');await press('Escape');
+  await drag([5.5,3],[6.5,4]);
+  let d=await draft();
+  assert.equal(d.boards.length,3);
+  assert.deepEqual(d.items[0].a,[-3,2]);assert.deepEqual(d.items[0].b,[1,2]);
+  assert.deepEqual(d.items[3].via,[[1,4.4],[2,5.4]]);
+  assert.deepEqual(d.items[13].a,[5,8]);await shot('moved');
+  await act('undo');assert.equal((await draft()).version,1);
+  await tap([-4,4]);await click('[data-release="1"]');
+  d=await draft();assert.deepEqual(d.items[0].a,[-8,1]);assert.deepEqual(d.items[0].b,[0,1]);
+  assert.equal(d.joints.length,1);
+  await shot('detached');
+  await click('[data-dock="left"]');assert.deepEqual((await draft()).items[0].a,[-4,1]);
+  await load(4);await shot('uno');
+  d=await draft();assert.equal(d.boards[0].kind,'uno');assert.deepEqual(d.items[1].a,[20,11.4]);
+  await act('wire');await tap([1,25]);await tap([27.5,20]);
+  assert.deepEqual((await draft()).items.at(-1).a,[1,25]);
+  await drag([9,9],[10,10.5]);
+  d=await draft();assert.deepEqual(d.items[1].a,[21,12.9]);assert.deepEqual(d.items[1].b,[27.5,13]);
+  assert.deepEqual(d.items.at(-1).a,[2,26.5]);assert.deepEqual(d.items.at(-1).b,[27.5,20]);
+  assert.equal(d.boards[1].x,26);
+  await act('undo');await act('undo');await page.reload();await shot('uno-after');
+  for(const mode of ['xray','parts','board'])await click('[data-mode="'+mode+'"]');
+  const svg=await saved(async()=>{await act('export');await click('#exportNow')});
+  const content=fs.readFileSync(svg,'utf8');assert(content.includes('ATmega328P'));assert(!/data-board=|NaN|undefined/.test(content));
+  const png=await saved(async()=>{await act('export');await page.selectOption('#fmt','png');await page.selectOption('#res','30');await click('#exportNow')});
+  assert(fs.statSync(png).size>15000);
+  await load(5);await shot('external');
+  await drag([18,11.7],[17,13.2]);d=await draft();
+  assert(Math.abs(d.items[1].body[0]+1)<.1);assert.deepEqual(d.items[1].a,[11.5,8]);assert.deepEqual(d.items[1].b,[24.5,8]);
+  await page.fill('[data-field=value]','至外接|感应线圈');await press('Enter');
+  await drag([24.5,8],[25.5,9]);d=await draft();assert.deepEqual(d.items[1].b,[25.5,9]);
+  await drag([29,15],[31,15]);d=await draft();assert.deepEqual(d.items[1].b,[27.5,9]);
+  assert.deepEqual(d.items[0].a,[12.5,4]);assert.deepEqual(d.items[0].b,[25.5,4]);
+  await shot('external-moved');
+  await tap([9.5,6]);
+  await drag([9.5,8],[26.5,10]);assert.deepEqual((await draft()).items[2].b,[9.5,8]);
+  await page.setInputFiles('#import',svg);await page.waitForFunction(()=>document.querySelector('#drawing [data-board="1"]')?.textContent.includes('ATmega328P'));
+  assert.equal((await draft()).boards[0].kind,'uno');
+  await add('mini',true);await add('mini');
+  assert.equal((await draft()).boards.length,2);
+  await drag([25,9],[21.42,9]);d=await draft();assert.equal(d.joints.length,1);assert.equal(d.boards[1].x,14);
+  await drag([7,6],[8,7]);d=await draft();assert.equal(d.boards[1].x,15);assert.equal(d.boards[0].x,1);
+  await click('[data-kind=resistor]');await tap([9.5,9]);
+  await drag([13.5,9],[16.5,9]);d=await draft();
+  assert.equal(d.items.length,1);
+  assert.deepEqual(d.items[0].b,[16.5,9]);
+  await tap([8,4]);await click('[data-release="2"]');assert.equal((await draft()).joints.length,1);
+  await tap([14.8,9]);await press('Delete');
+  assert.equal((await draft()).items.length,0);
+  await tap([8,4]);await click('[data-release="2"]');
+  assert.equal((await draft()).joints.length,0);
+  await click('[data-dock="bottom"]');d=await draft();
+  assert.equal(d.boards[0].y,d.boards[1].y+18);
+  await add('half',true);assert.equal(await page.locator('#drawing use').count(),400);
+  await tap([10.5,10]);await click('[data-release="2"]');
+  await shot('half');await selectModule(1);await add('rail');
+  await shot('rails');await add('full',true);
+  assert.equal(await page.locator('#drawing use').count(),830);
+  await page.locator('#language').selectOption('en');
+  await load(4);await tap([9,10]);await shot('english');
+  await page.locator('#language').selectOption('zh-TW');
+  await page.setViewportSize({width:390,height:825});await shot('mobile');
+  await act('library');await click('#addBoard');await shot('mobile-add');
+  await click('dialog [data-module=mini]');await act('settings');await shot('mobile-settings');
+  assert.equal((await draft()).boards.length,3);assert.deepEqual(errors,[]);
+  console.log('OK in Chrome: board drag, release, join, blocked spans, external callout, Uno wires, SVG and PNG, templates and mobile');
+ }catch(e){
+  await shot('failure');
+  const d=await draft();console.log(JSON.stringify({boards:d?.boards,joints:d?.joints,items:d?.items.slice(-3)}));
+  throw e;
+ }finally{await browser.close()}
+}
+test().catch(err=>{console.error(err);process.exitCode=1});

@@ -187,3 +187,28 @@ body{grid-template-columns:minmax(0,1fr)}
 header,main,footer,#hint,.document,#nameBtn{min-width:0}
 @media(max-width:490px){header{padding:0 8px}.document{gap:0}#name{max-width:100%}#nameBtn{width:100%;justify-content:flex-start}#tools{gap:1px}}
 @media(max-width:350px){nav button.primary{font-size:0;gap:0;padding:0 8px}nav button{width:30px}}
+
+/* Board palette and mechanical seams */
+#addBoard{flex-shrink:0;margin:10px 15px 0;background:#eff8f5;border:1px solid #cce4db;color:var(--green);font-weight:550;justify-content:flex-start;font-size:13px}
+#addBoard:hover{background:#def2eb}
+#addBoard i:last-child{margin-left:auto}
+#drawing [data-board]{cursor:grab}
+#drawing [data-frame]{cursor:move}
+.module-card{border:1px solid var(--border);height:108px;min-width:0;padding:5px;gap:4px;font-size:12px;flex-direction:column;white-space:normal;line-height:1.24}
+.module-card svg{height:64px;width:100%;pointer-events:none;min-height:0}
+.module-card small{color:var(--muted);font-size:11px;display:block;margin-top:2px}
+.modules .module-card{height:115px;font-size:13px}
+.modules .module-card:hover{border-color:#78b8ad;background:#f2faf8}
+.modules .module-card:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;height:74px}
+.modules .module-card:last-child:nth-child(odd) svg{width:40px}
+.module-select{width:100%;font-size:13px}
+.seams{margin-top:11px;display:grid;gap:5px}
+.seams button{border:1px solid var(--border);font-size:12px;min-height:29px;height:auto;padding:6px 8px;justify-content:start;white-space:normal}
+.seams button svg{width:14px;height:14px}
+.assembly .subtools button{gap:4px;white-space:normal}
+.assembly .subtools button:first-child:not([data-dock]){color:var(--green)}
+.assembly .note{overflow-wrap:anywhere}
+.fresh{display:flex;gap:7px;align-items:center;margin-top:10px;font-size:13px}
+.fresh input[type=checkbox]{height:16px;width:16px;accent-color:var(--green)}
+@media(max-width:830px){.assembly{padding-top:16px}}
+@media(max-height:720px){.modules .module-card{height:95px}.modules .module-card svg{height:50px}}

@@ -1,0 +1,166 @@
+// Module artwork is generated from the same sockets used for hit testing.
+function unoArt(d,m,active){
+ const teal=d.ed===2?'#307f9e':'#40a1a1',black='#252b30',silver='#cbced0',light='#f4fcfd';
+ let s=path('M.4 0H20.6Q21 0 21 .4V25.4L20.4 26H15.9L14.9 27H2L1 26H.4Q0 26 0 25.6V.4Q0 0 .4 0Z',teal,ink,.09);
+ const silk=(x,y,t,size=.62)=>lettering(x,y,t,size,light,'middle',600);
+ const metal=(x,y,w,h)=>box(x,y,w,h,silver,.09,'#404a4a',.06)+box(x+.08,y+.1,.24,h-.2,'#fff')+box(x+w-.32,y+.1,.23,h-.2,'#868f93');
+ // Preserve the port outlines and mounting holes. Omit the surface-mount passives.
+ for(const [x,y] of [[14,26],[3,26],[20,6],[1,5.5]])s+=dot(x,y,.8,'#c4d0d0')+dot(x,y,.63,light);
+ s+=box(1.3,-.71,3.54,5.31,black,.13,ink)+box(1.34,.51,3.46,.52,'#565b5d')+box(1.67,1.19,2.82,3.1,'#3b4145',.28)+line([1.92,1.6],[1.92,4],'#646769',.14);
+ s+=metal(12.68,-2.5,4.64,6.2)+box(13,-2.42,4,.48,'#899295')+box(13.1,-2.41,3.8,.15,light);
+ for(const x of [13.5,16.5])s+=box(x,-.5,.35,2.32,'#949ca1',.1);
+ s+=metal(18.31,1.36,2.28,2.28)+dot(19.45,2.5,.77,black)+dot(19.45,2.5,.56,'#ad2634')+silk(19.45,4.29,'RESET',.48);
+ for(const [header,pts] of unoAux){
+  if(header==='ICSP')s+=box(9.5,24.55,3,2,black,.08)+silk(11,24.05,'ICSP',.48);
+  if(header==='ICSP1')s+=box(17.2,5.7,2,3,black,.08)+silk(18.2,5.18,'ICSP1',.48);
+  if(header==='JP2')s+=silk(16.2,6.24,'JP2',.48);
+  pts.forEach(([x,y],i)=>{
+   const lit=d.view==='xray'&&active.has(shifted(origin(m),[x,y]).join());
+   const c=lit?'#ffab27':silver;
+   s+=header==='JP2'?dot(x,y,.29,c)+dot(x,y,.146,black):box(x-.176,y-.176,.352,.352,c,.025);
+   if(!i)s+=dot(x+.3,y+.3,.071,light);
+  });
+ }
+ // Socketed ATmega328P in the illustrated DIP version of the Uno.
+ // Pin 1 of ZU4 is at the lower right with USB up. The notch faces ICSP.
+ for(const x of [4.48,7.76])for(let i=0;i<14;i++)s+=box(x,11.57+i,.64,.36,silver,0,ink,.045);
+ s+=box(4.93,11.15,3.04,14.2,black,.08,ink)+box(5.03,11.23,.25,14,'#606565')+box(7.62,11.23,.22,14,'#16191b');
+ s+=path('M5.97 25.34a.48 .48 0 0 1 .96 0','#101416')+dot(7.36,24.67,.19,'#0f1214');
+ s+=at([6.45,18.25],lettering(0,0,'ATmega328P',.84,'#e0e6e5'),90);
+ s+=at([13.75,16.2],box(-2.13,-1.3,4.26,2.6,'none',.78,light,.1)+silk(0,0,'UNO',1.45),90);
+ s+=at([11.86,16.2],silk(0,0,'ARDUINO',.72),90);
+ for(const [y,name,c] of [[11.32,'L','#ffd14d'],[22.9,'ON','#dbf9a4']]){
+  s+=box(13.7,y-.27,1,.54,'#e8e7e0')+box(13.88,y-.27,.64,.54,c)+silk(12.86,y,name,.55);
+ }
+ for(const [x,y,names] of unoHeaders){
+  s+=box(x-.52,y-.5,1.04,names.length,'#424647',.06,ink,.12);
+  names.forEach((name,i)=>{
+   const cy=round(y+i),pin=shifted(origin(m),[x,cy]),on=d.view==='xray'&&active.has(pin.join());
+   const title=name.replace(/^D(\d+)$/,'$1');
+   const label=title==='1'?'TX 1':title==='0'?'RX 0':['3','5','6','9','10','11'].includes(title)?'~'+title:title;
+   s+=box(x-.34,cy-.34,.68,.68,on?'#ffab27':'#959b9c',.04)+box(x-.21,cy-.21,.42,.42,black,.01);
+   if(name==='SCL'||name==='SDA'){
+    const ly=cy+(name==='SCL'?.3:.48);
+    s+=lettering(14.95,ly,name,.65,light,'end',600)+path('M15.1 '+ly+'H19L19.41 '+cy,'none',light,.045);
+   }else s+=lettering(x+(x===1?.83:-.83),cy,label,.67,light,x===1?'start':'end',600);
+  });
+ }
+ return s;
+}
+function powerArt(d,x,y,positive){
+ const old=d.ed===2,cy=old?-1:-1.43,r=old?.75:.53,color=positive?colorMap.red:colorMap.blue;
+ return lead([x,y],[x,cy])+line([x,y-.1],[x,cy],ink,.46,'butt')+line([x,y-.1],[x,cy],color,.35,'butt')+
+  dot(x,cy,r,color,old?'none':ink,.065)+line([x-r*.63,cy],[x+r*.63,cy],'white',r*.24,'butt')+
+  (positive?line([x,cy-r*.63],[x,cy+r*.63],'white',r*.24,'butt')+
+  lettering(x+r+.18,cy,d.voltage,Math.min(.75,10/Math.max(1,stringWidth(d.voltage,1))),ink,'start',400,old?serif:sans):'');
+}
+function panelArt(d,m,active){
+ if(m.kind==='uno')return unoArt(d,m,active);
+ const [w,h]=dimensions(m),old=d.ed===2,parts=d.view==='parts',xray=d.view==='xray';
+ let s=box(0,0,w,h,xray?'#78797d':'white',.08,ink,old?.064:.079);
+ const groove=(x,b)=>{
+  if(xray)return box(x-b/2,0,b,h,'#454649');
+  return old||parts?'':box(x-b/2,.06,b,h-.12,'#eaeaea')+box(x-b/2,.06,.23,h-.12,'#bdbcbc')+box(x+b/2-.23,.06,.23,h-.12,'#d3d2d2');
+ };
+ if(hasField(m))s+=groove(w/2,1.49);
+ if(m.kind==='single')s+=groove(2,.76)+groove(15,.76);
+ if(m.kind==='mini'){
+  for(const y of [1.7,h-1.7])s+=dot(w/2,y,.7,'#d4d1cb','#a9a8a6',.055)+dot(w/2,y,.42,xray?'#44454b':'#908d86');
+ }
+ if(!old&&!parts&&!xray)s+=box(.04,.04,.17,h-.08,'#dedddd')+box(w-.23,.04,.19,h-.08,'#bdbcbc');
+ const pins=socketsOf(m);
+ if(xray){
+  const lines=new Map();
+  for(const p of pins){
+   if(!lines.has(p.bus))lines.set(p.bus,{a:p.local});
+   const l=lines.get(p.bus);
+   l.b=p.local;l.on||=active.has(p.at.join());
+  }
+  for(const {a,b,on} of lines.values())s+=line(a,b,on?'#ff9c15':'#90551d',.49,'square');
+ }else{
+  if((d.marks==='on'||d.marks==='auto'&&!old&&isStrip(m))&&!(old&&parts)){
+   const cols=isStrip(m)?[railOrigin(m)[0]-.63,railOrigin(m)[0]+1.63]:m.kind==='single'?[.35,16.65]:[];
+   cols.forEach((x,i)=>s+=line([x,.55],[x,h-.55],i?(old?'#6da5e3':'#81d4f5'):(old?'#ed6977':'#f673bf'),old?.14:.2));
+  }
+  if(!old||!parts)for(const {local:[x,y]} of pins)s+='<use href="#bb-hole" xlink:href="#bb-hole" x="'+x+'" y="'+y+'"/>';
+ }
+ return s;
+}
+// Small tongue-and-slot outlines distinguish a joint from two nearby boards.
+function seamArt(d){
+ let art='';
+ for(const pair of d.joints){
+  const [m,n]=pair.map(id=>byId(d,id)),a=bounds(m),b=bounds(n);
+  const vertical=a.r===b.x||b.r===a.x;
+  const lo=vertical?Math.max(a.y,b.y):Math.max(a.x,b.x);
+  const hi=vertical?Math.min(a.b,b.b):Math.min(a.r,b.r);
+  const edge=vertical?Math.max(a.x,b.x):Math.max(a.y,b.y);
+  const bus=vertical&&(isStrip(m)||isStrip(n));
+  if(bus&&d.ed===3&&d.view==='board'){
+   const side=isStrip(m)?m:n,dir=side.x===edge?1:-1;
+   art+=box(edge-(dir===1?.26:.72),lo+.05,.98,hi-lo-.1,'#eaeaea')+
+    box(edge-(dir===1?.26:.72),lo+.05,.17,hi-lo-.1,'#c2c2c1')+
+    box(edge+(dir===1?.55:.09),lo+.05,.17,hi-lo-.1,'#d3d2d2');
+   continue;
+  }
+  if(hi-lo<6||d.view!=='board'||bus)continue;
+  for(const t of [.25,.75]){
+   const v=lo+(hi-lo)*t;
+   const key=box(-.63,-.25,1.26,.52,'white')+path('M-.65 0H-.45L-.55 .38H.55L.45 0H.65','none','#626360',.067);
+   art+=at(vertical?[edge,v]:[v,edge],key,vertical?90:0);
+  }
+ }
+ return art;
+}
+function boardScene(d,interactive){
+ const {x,y,w,h}=pageBox(d),old=d.ed===2;
+ const back=d.bg==='blue'?(old?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
+ const stamp=d.view==='parts'?box(-.17,-.17,.34,.34,'#eee'):
+  box(-.335,-.335,.67,.67,old?'#cfcfcf':'#dedddd')+path('M-.335 .335V-.335H.335L-.335 .335Z',old?'#8c8e93':'#b2b0b0','none')+
+  box(-.17,-.17,.34,.34,old?'#3b3c41':'#918f8f');
+ let s=box(x,y,w,h,back)+'<defs><g id="bb-hole">'+stamp+'</g></defs>';
+ const live=new Set(d.items.flatMap(p=>contacts(p).map(h=>h.join())));
+ if(d.power)for(const m of d.boards)for(const [a,b] of supplyPins(m))live.add(shifted(origin(m),[a,b]).join());
+ let markers='';
+ for(const m of d.boards){
+  const attrs=interactive?'data-board="'+m.id+'"':'';
+  s+=at(origin(m),panelArt(d,m,live),0,attrs);
+  if(d.power&&d.view!=='parts')for(const [x,y,pos] of supplyPins(m)){
+   const blocked=d.boards.some(n=>n.id!==m.id&&over(bounds(n),{x:m.x+x-.4,r:m.x+x+.4,y:m.y-2.2,b:m.y}));
+   if(!blocked)markers+=at(origin(m),powerArt(d,x,y,pos),0,attrs);
+  }
+ }
+ return s+seamArt(d)+markers;
+}
+// A two-lead off-board callout (Fig. 27-2). The words stay upright and the
+// two entry points follow the direction from each socket to the box.
+function externalArt(d,p,hit){
+ const c=plus(center(d,p),bodyOffset(d,p)),raw=p.value||p.ref;
+ const lines=[];
+ for(const part of raw.split('|')){
+  let text='';
+  for(const token of part.match(/[a-zA-Z0-9_.-]+|./gu)||[]){
+   if(text&&stringWidth(text+token,1)>7){lines.push(text.trim());text=''}
+   text+=token;
+  }
+  if(text.trim())lines.push(text.trim());
+ }
+ if(!lines.length)lines.push(p.ref);
+ const fs=Math.min(.84,6/lines.length,8/Math.max(...lines.map(t=>stringWidth(t,1))));
+ const w=Math.max(4.5,...lines.map(t=>stringWidth(t,fs)+.77)),h=Math.max(2.65,lines.length*fs*1.22+.62);
+ const ends=[p.a,p.b].map(t=>project(d,t)),rel=ends.map(pt=>minus(pt,c));
+ const dirs=rel.map(([x,y])=>Math.abs(x)*h>Math.abs(y)*w?[Math.sign(x)||1,0]:[0,Math.sign(y)||1]);
+ let s='';
+ ends.forEach((pin,i)=>{
+  const dir=dirs[i],vertical=dir[1]!==0,idx=vertical?0:1;
+  const side=rel[0][idx]<=rel[1][idx]?1:-1;
+  const shift=eq(dir,dirs[1-i])?side*(i?1:-1)*(vertical?w:h)*.235:0;
+  const entry=plus(c,vertical?[shift,dir[1]*h/2]:[dir[0]*w/2,shift]);
+  const via=plus(entry,scale(dir,Math.min(1.3,dist(pin,entry)*.45)));
+  const elbow=vertical?[via[0],pin[1]]:[pin[0],via[1]];
+  s+=cable([pin,elbow,via,minus(entry,scale(dir,.3))],colorMap[p.color],hit);
+ });
+ const frame=box(-w/2,-h/2,w,h,d.ed===2?'#fafa70':'#e0f4f6',0,ink,.07)+
+  lines.map((text,i)=>lettering(0,(i-(lines.length-1)/2)*fs*1.22,text,fs)).join('');
+ return s+at(c,frame,0,hit?'data-frame="true"':'');
+}

@@ -16,6 +16,17 @@
 4. 按 T 添加文字。按 1、2、3 在接线、透视、取值图间切换。透视图按实际插入的引脚点亮铜条，取值图隐藏跳线和电源标记。
 5. 按住空格拖动平移，滚轮缩放，按 0 适合窗口。按 Esc 结束工具。使用 ⌘ / Ctrl 加 Z 撤销、Shift 加 Z 重做、D 复制、S 保存工程。
 
+## 多块面包板与 Arduino
+
+在「新建」里可以直接试用 [Uno 接小板](docs/examples/uno.svg) 和 [跨板外接元件](docs/examples/external.svg)。这两份 SVG 也能下载后用「打开」继续编辑。
+
+- 在元件库顶部点「添加板件」，可选 170 孔小板、400 或 830 孔双列板、自定义单列板、无轨板、电源轨和 Arduino Uno R3。勾选「用所选板件新建图纸」可从单独一块板开始。
+- 选择工具下拖动板面空白处，元件、标注和引脚会跟随。两板的长边或短边靠近时松手即可拼接，按住 Alt 可关闭吸附。也可以在右侧选择目标板件和拼接方向。拼接后整组移动，各板铜条保持独立。
+- 单击双列电源轨或板面，在右侧选择要拆开的接缝。每条电源轨含正负两列，可以移到另一侧，已连接的跳线跟随对应插孔。常规自定义板可在板件属性中切换单列和双列。400 和 830 孔预设按固定规格绘制。
+- 跳线、扬声器和「外接元件」可跨接独立板件。选中后拖动两端白点改接。外接框可直接拖动，双击改字，输入 `|` 换行。独立板之间的元件不会带动另一块板。若拆开后会有小元件跨板，工坊会提示先移开该元件。
+- Uno 按 USB 口朝上绘制。按 W 后点选排针即可接线，悬停可查看接点名称。两侧主排针、两组 ICSP 和 JP2 共 48 个接点，JP2 用空焊盘表示。USB-B 和圆形直流电源插座按外形绘制。板载 ATmega328P、复位键和指示灯随板移动。
+- 旧工程在首次移动或拆装板件时转换为多板格式。请用新版打开多板 JSON 和带工程数据的 SVG。
+
 ## 独立移动元件主体
 
 按住 ⌥ Option 或 Alt 拖动外壳，插孔保持固定。也可以选中元件，在右侧将「拖动范围」改为「仅主体」。此时方向键每次移动 0.1 个孔距，按住 Shift 每次移动半个孔距。「复位主体」恢复自动位置。普通拖动仍可移动整个元件。
@@ -52,6 +63,8 @@ LED、陶瓷电容、电解电容、电阻、整流二极管、信号二极管�
 - Charles Platt, Make: Electronics, 3rd ed.，图 6-9、6-10 的实物结构，图 8-5 的元件图例，以及图 11-2、11-3、16-3、16-17、18-2、18-6 和 19-3 的元件、接线与标注。
 - 内置元件用代码绘制，按孔距确定比例。两种画法参考上述插图。第三版单列和第二版双列为扩展设计。本项目为独立制作，与作者和出版社无隶属关系。公开版本不含书页、书中提取的轮廓或字体。
 
+小板、外接框和 Uno 分别参考第三版图 6-8、27-2、29-2 和 29-9。长短边拼接和可拆电源轨参考 [Adafruit 400 孔板](https://www.adafruit.com/product/64)。按 [BB400 数据表](https://www.busboard.com/documents/datasheets/BPS-DAT-%28BB400%29-Datasheet.pdf) 使用 2.54 mm 孔距，板壳和接缝为插图近似。电源轨每对间隔一孔距，装在主板两侧时内轨到主孔区相距三孔距。Uno R3 依据 [Arduino 官方 CAD](https://docs.arduino.cc/hardware/uno-rev3/) 和 [引脚图](https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf) 重绘。板身 68.58 × 53.34 mm，D7 到 D8 间隔 4.064 mm。
+
 ## 外观和本地数据
 
 「绘图样式 → 元件外观 → 导入外观…」可载入本地外观 JSON 文件。格式见 [artwork.js](src/artwork.js)。应用在浏览器内处理文件，不会向网站上传工程或外观。使用同一域名的页面共享浏览器存储，处理敏感图纸时可以使用离线版。导出的 SVG 包含图形及可编辑的工程信息。工程 JSON 不包含外观包，在另一台设备上继续编辑时可以单独导入。
@@ -63,10 +76,12 @@ LED、陶瓷电容、电解电容、电阻、整流二极管、信号二极管�
 ```sh
 node build.mjs
 node tests/model.cjs
+node tests/assemblies.cjs
 node tests/browser.cjs
+node tests/boards.cjs
 node tests/locales.cjs
 ```
 
 GitHub Pages 从 main 分支的 docs 目录发布。构建时会更新 docs/index.html、对照图和本地的面包板工坊.html。若根目录有 artwork.local.json，只有本地 HTML 会内嵌该文件。请保持本地文件处于 Git 忽略列表内。
 
-[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。
+[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。

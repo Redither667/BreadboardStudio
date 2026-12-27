@@ -1,5 +1,5 @@
-// All saved pin positions use a common coordinate system. One unit is one pin pitch.
-// Only the renderer compresses the two outer margins for single-bus boards.
+// Legacy drawings use canonical outer columns. Multi-board drawings use world
+// positions in pin pitches and map each contact to a unique module (boards.js).
 const types = {
  wire: ['跳线','W','',3,'导线 连接线 jumper wire'],
  resistor: ['电阻','R','10K',4,'电阻器 resistor 色环'],
@@ -16,6 +16,7 @@ const types = {
  slider: ['滑动开关','S','SPDT',0,'拨动 switch'],
  relay: ['继电器','K','DPDT',0,'relay'],
  speaker: ['扬声器','LS','8Ω',7,'喇叭 speaker'],
+ external: ['外接元件','X','',3,'外接 引线 感应线圈 coil external off-board connector'],
  ldr: ['光敏电阻','R','LDR',2,'光电 photo'],
  regulator: ['稳压器','U','LM7805',0,'regulator'],
  display: ['数码管','DS','',0,'七段 数字 display'],
@@ -31,9 +32,9 @@ const isRail=x=>x<0||x>11;
 const rails=d=>d.rails===2 ? [-4,-3,14,15] : outer;
 const colorLabel=key=>tr(colorNames[key]+'色');
 const railName=x=>tr({'-4':'左＋','-3':'左−',14:'右＋',15:'右−'}[x]);
-const pinName=([x,y])=>(railName(x)||'ABCDEFGHIJ'[strips.indexOf(x)])+(y+1);
-const pitchX=(d,x)=>d.rails===2?x:x<0?x/2:x>11?11+(x-11)/2:x;
-const canonicalX=(d,x)=>d.rails===2?x:x<0?x*2:x>11?11+(x-11)*2:x;
+const pinName=([x,y],d)=>d?.boards?worldPinName(d,[x,y]):(railName(x)||'ABCDEFGHIJ'[strips.indexOf(x)])+(y+1);
+const pitchX=(d,x)=>d.boards||d.rails===2?x:x<0?x/2:x>11?11+(x-11)/2:x;
+const canonicalX=(d,x)=>d.boards||d.rails===2?x:x<0?x*2:x>11?11+(x-11)*2:x;
 const project=(d,[x,y])=>[pitchX(d,x),y];
 const unproject=(d,[x,y])=>[canonicalX(d,x),y];
 const clamp=(n,a,b)=>Math.min(b,Math.max(n,a));
@@ -48,13 +49,15 @@ const turn=([x,y],rot)=>[[x,y],[-y,x],[-x,-y],[y,-x]][rot%4];
 const clone=obj=>JSON.parse(JSON.stringify(obj));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const range=n=>Array.from({length:n},(_,i)=>i);
-const isHole=(d,[x,y])=>Number.isInteger(y)&&y>=0&&y<d.rows&&(strips.includes(x)||rails(d).includes(x)&&y%6!==5);
+const isHole=(d,[x,y])=>d.boards?!!socket(d,[x,y]):Number.isInteger(y)&&y>=0&&y<d.rows&&(strips.includes(x)||rails(d).includes(x)&&y%6!==5);
 function holes(d){
+ if(d.boards)return layout(d).points;
  const result=[];
  for(const x of [...rails(d),...strips]) for(let y=0;y<d.rows;y++) if(isHole(d,[x,y]))result.push([x,y]);
  return result;
 }
 function nearest(d,pos,main=false){
+ if(d.boards)return nearestSocket(d,pos,main);
  let best,score=Infinity;
  for(const x of main?strips:[...strips,...rails(d)]){
   const y=clamp(Math.round(pos[1]),0,d.rows-1);
@@ -80,7 +83,7 @@ function localPins(p){
 function contacts(p){
  if(p.b)return [p.a,p.b];
  if(p.type==='text')return [];
- return localPins(p).map(pt=>plus(p.a,turn(pt,p.rot)));
+ return localPins(p).map(pt=>plus(p.a,turn(pt,p.rot)).map(round));
 }
 function center(d,p){
  if(p.b)return mid(project(d,p.a),project(d,p.b));
@@ -88,6 +91,7 @@ function center(d,p){
  return pins.length?scale(pins.reduce(plus,[0,0]),1/pins.length):project(d,p.a);
 }
 function fits(d,p){
+ if(d.boards)return fitsModules(d,p);
  if(p.type==='text'){
   const [x,y]=p.a;return x>=-10&&x<=21&&y>=-4.5&&y<=d.rows+1.5;
  }
@@ -99,6 +103,7 @@ function fits(d,p){
  return contacts(p).every(h=>isHole(d,h)&&(p.b||!isRail(h[0])));
 }
 function pageBox(d){
+ if(d.boards)return paperBounds(d);
  const old=d.ed===2;
  const l=d.rails===2?-5:-3, r=11-l;
  const pad=old?2.35:1.94, top=d.power&&d.view!=='parts'?(old?-3.82:-4.26):-1.86;
@@ -113,6 +118,7 @@ function makePart(d,type,a,b,props={}){
  if(type==='wire')Object.assign(p,{color:'green',via:[]});
  if(type==='chip')Object.assign(p,{count:8,notch:'shallow'});
  if(type==='led')p.color='red';
+ if(type==='external')Object.assign(p,{color:'yellow',value:tr('至感应线圈')});
  if(type==='text')Object.assign(p,{value:tr('标注'),color:'black',size:.85,boxed:true});
  return Object.assign(p,props);
 }
@@ -167,19 +173,24 @@ function sample(n){
 }
 // A project file only supplies validated drawing data. SVG markup is never executed.
 function readProject(obj){
- if(obj?.format!=='BreadboardStudio'||obj.version!==1||!Array.isArray(obj.items)||obj.items.length>1200)throw Error(tr('请选择本工具保存的工程或 SVG 文件'));
+ if(obj?.format!=='BreadboardStudio'||![1,2].includes(obj.version)||!Array.isArray(obj.items)||obj.items.length>1200)throw Error(tr('请选择本工具保存的工程或 SVG 文件'));
  const bad=()=>{throw Error(tr('工程的孔位、元件或参数不合法，当前图纸未改变'))};
  const one=(v,allowed)=>allowed.includes(v)?v:bad();
  const str=(v,max=48)=>typeof v==='string'&&v.length<=max&&!/[\x00-\x1f]/.test(v)?v:bad();
- const pt=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<400)?v:bad();
+ const pt=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<(obj.version===2?4096:400))?v:bad();
  const d=blank(); d.title=str(obj.title,64);d.defaultTitle=obj.defaultTitle===true; d.ed=one(obj.ed,[2,3]);d.rails=one(obj.rails,[1,2]);
  d.view=one(obj.view,['board','xray','parts']);d.bg=one(obj.bg,['blue','white','clear']);
  d.marks=one(obj.marks,['auto','on','off']);d.labels=one(obj.labels,['auto','show','hide','ref']);
  d.power=!!obj.power;d.voltage=str(obj.voltage,18);
  if(!Number.isInteger(obj.rows)||obj.rows<6||obj.rows>100)bad();d.rows=obj.rows;
+ if(obj.version===2)readModules(d,obj,bad);
  for(const q of obj.items){
   const k=one(q.type,Object.keys(types));
   const p=makePart(d,k,pt(q.a),leadParts.includes(k)?pt(q.b):null);
+  if(d.boards){
+   if(!Number.isSafeInteger(q.id)||q.id<1||q.id>1e8||d.items.some(other=>other.id===q.id))bad();
+   p.id=q.id;
+  }
   p.rot=one(q.rot,[0,1,2,3]);p.ref=str(q.ref,16);p.value=str(q.value,48);
   if(q.offset)p.offset=pt(q.offset);
   if(q.pack)p.pack=one(q.pack,['S','M','L']);

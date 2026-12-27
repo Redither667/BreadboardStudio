@@ -16,12 +16,23 @@
 
 電容外殼預設依容量分小、中、大，也可以手動指定。陶瓷電容以 10 nF 和 100 nF 為分界，電解電容以 10 μF 和 100 μF 為分界。晶片預設使用淺缺口，與接腳數無關，可個別選擇深缺口。
 
+## 多塊麵包板與 Arduino
+
+「新增」中可直接編輯 [Uno 與迷你麵包板](docs/examples/uno.svg) 和 [跨板外接元件](docs/examples/external.svg)，也可以下載 SVG 以後再開啟。
+
+- 點選「加入板件」，可選 170 孔迷你板、400 或 830 孔麵包板、自訂板、雙排電源軌和 Arduino Uno R3。勾選下方選項可從一塊板開始新圖。
+- 拖曳板面空白處可連同元件一起移動。長邊或短邊靠近時放開即可拼接，也可在右側選擇目標和方向。按住 Alt 可關閉吸附。拼接後一起移動，銅條仍各自獨立。
+- 選取板面或雙排電源軌即可拆開接縫。若有小元件跨越接縫，請先移開。跳線、揚聲器和外接元件可以跨接獨立板件，拖曳兩端白點即可改接。外接框可單獨移動，按兩下編輯文字，輸入 `|` 換行。
+- 按 **W** 連接 Uno，停留在接點可查看名稱。兩側主排針、兩組 ICSP 和 JP2 焊盤共 48 個接點。USB-B 和直流電源插座僅繪製外型。舊專案在首次移動或拆裝板件時轉成多板格式，請用新版開啟。
+
+迷你板、外接框和 Uno 參考第三版圖 6-8、27-2、29-2 和 29-9。依 [BB400](https://www.busboard.com/documents/datasheets/BPS-DAT-%28BB400%29-Datasheet.pdf) 和 [Adafruit](https://www.adafruit.com/product/64) 採用 2.54 mm 孔距，板殼為近似尺寸。Uno 參考 [Arduino 官方 CAD](https://docs.arduino.cc/hardware/uno-rev3/) 和 [腳位圖](https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf)。
+
 ## 外觀與建置
 
 內建元件以程式繪製，畫法參考 Charles Platt 的《Make: Electronics》。本專案為獨立製作，公開版本不含書頁或從書本擷取的元件圖形。
 
 選擇「繪圖樣式 → 元件外觀 → 匯入外觀…」可載入本機外觀 JSON。專案與外觀都在瀏覽器內處理。JSON 專案不包含外觀包，匯出的 SVG 則包含已繪製的圖形及專案資料。
 
-執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs`，瀏覽器測試另需 Playwright 與 Chrome。
+執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs` 和 `node tests/assemblies.cjs`，瀏覽器測試（包含 `tests/boards.cjs`）另需 Playwright 與 Chrome。
 
 [四種版式](四种版式.svg) · [元件對照](元件对照.svg) · [短接腳](引脚对照.svg) · [主體位置](主体位置.svg) · [晶片缺口](芯片缺口.svg)

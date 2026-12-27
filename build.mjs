@@ -1,6 +1,7 @@
 import {readFileSync, writeFileSync, mkdirSync, existsSync} from 'node:fs';
 const src = name => readFileSync(new URL('src/'+name,import.meta.url),'utf8');
-const script = ['locale','model','artwork','profiles','render','ui','editor'].map(n=>src(n+'.js')).join('\n');
+const core = ['locale','model','boards','artwork','profiles','render','panels'].map(n=>src(n+'.js')).join('\n');
+const script = [core, ...['ui','board-ui','editor'].map(n=>src(n+'.js'))].join('\n');
 const page=src('index.html').replace('/*STYLES*/',()=>src('style.css')).replace('/*CODE*/',()=>script);
 mkdirSync(new URL('docs/',import.meta.url),{recursive:true});
 writeFileSync(new URL('docs/.nojekyll',import.meta.url),'');
@@ -12,7 +13,11 @@ const offline=existsSync(kit)?page.replace('const bundledArtwork=null;',()=>
 writeFileSync(new URL('面包板工坊.html', import.meta.url),offline);
 
 // Generate the same small circuit in each style, directly from the drawing code.
-const {sample,svgText,pageBox}=Function(src('locale.js')+'\n'+src('model.js')+'\n'+src('artwork.js')+'\n'+src('profiles.js')+'\n'+src('render.js')+'\nreturn {sample,svgText,pageBox}')();
+const {sample,svgText,pageBox,unoExample,externalExample}=Function(core+'\nreturn {sample,svgText,pageBox,unoExample,externalExample}')();
+mkdirSync(new URL('docs/examples/',import.meta.url),{recursive:true});
+for(const [name,example] of [['uno',unoExample],['external',externalExample]]){
+ writeFileSync(new URL('docs/examples/'+name+'.svg',import.meta.url),svgText(example(),true,'',24));
+}
 const plate=['<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="1160" viewBox="0 0 1160 1160"><rect width="1160" height="1160" fill="#f6f8f8"/>'];
 for(const ed of [2,3])for(const rails of [1,2]){
  const d=sample(1);d.ed=ed;d.rails=rails;
@@ -25,5 +30,5 @@ for(const ed of [2,3])for(const rails of [1,2]){
 plate.push('</svg>');
 writeFileSync(new URL('四种版式.svg',import.meta.url),plate.join('\n'));
 
-const drawings=Function(['locale','model','artwork','profiles','render','catalog'].map(n=>src(n+'.js')).join('\n')+'\nreturn {元件对照:componentCatalog,引脚对照:leadComparison,芯片缺口:notchComparison,主体位置:bodyComparison}')();
+const drawings=Function(core+'\n'+src('catalog.js')+'\nreturn {元件对照:componentCatalog,引脚对照:leadComparison,芯片缺口:notchComparison,主体位置:bodyComparison}')();
 for(const [title,draw] of Object.entries(drawings))writeFileSync(new URL(title+'.svg',import.meta.url),draw());

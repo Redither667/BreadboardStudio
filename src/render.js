@@ -207,6 +207,15 @@ function transistorCenter(old,right){
 }
 function bodyOffset(d,p){
  if(p.body)return p.body;
+ if(p.type==='external'){
+  const off=turn([-3.9,3.3],p.rot);
+  if(d.boards)return off;
+  const b=pageBox(d),c=center(d,p);
+  return off.map((q,i)=>{
+   const v=c[i]+q,lo=i?b.y:b.x,len=i?b.h:b.w;
+   return v<lo+2.4||v>lo+len-2.4?-q:q;
+  });
+ }
  if(p.type==='transistor')return turn(transistorCenter(d.ed===2,p.side===1),p.rot);
  let off=[0,0];
  if(radialTypes.includes(p.type))off=mounting(d,p).body;
@@ -229,6 +238,7 @@ function twoPin(d,p,hit){
  const old=d.ed===2,a=project(d,p.a),b=project(d,p.b),ctr=mid(a,b),angle=pinAngle(d,p);
  const t=p.type,r=dist(a,b)/2, left=[-r,0],right=[r,0],side=p.side||1;
  if(t==='wire')return cable(wirePoints(d,p),colorMap[p.color],hit);
+ if(t==='external')return externalArt(d,p,hit);
  let s=hit&&!p.body?line(left,right,'transparent',.68):'';
  if(radialTypes.includes(t))return at(ctr,s+(t==='led'?led(d,p,r,angle):capacitor(d,p,r,angle)),angle);
  const body=orient(bodyOffset(d,p),-angle);
@@ -314,7 +324,7 @@ function partArt(d,p,hit=false){
  return p.b?twoPin(d,p,hit):fixedPart(d,p);
 }
 function labelString(d,p){
- if(['wire','text'].includes(p.type))return '';
+ if(['wire','text','external'].includes(p.type))return '';
  let mode=p.lab||d.labels;
  if(mode==='auto')mode=d.view==='parts'||d.ed===3?'show':'hide';
  if(mode==='hide')return '';
@@ -359,7 +369,7 @@ function labelInfo(d,p){
   lettering(0,-.02,content,fs2,ink,'middle',400,simple?serif:sans))};
 }
 function art(d,interactive=false){
- let content=board(d), labels='';
+ let content=d.boards?boardScene(d,interactive):board(d), labels='';
  for(const p of d.items){
   if(d.view==='parts'&&p.type==='wire')continue;
   const tag=interactive?' data-part="'+p.id+'"':'';

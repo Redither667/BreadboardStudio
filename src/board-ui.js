@@ -1,0 +1,209 @@
+// Selection is transient. A board edit, including a snap or a release, is a
+// single transaction in the existing undo stack.
+let boardSelection=null,dockTarget=null;
+function boardButton(key,label,detail,rows){
+ const d=freshBoard(key,rows),name=tr(label);
+ d.ed=D.ed;
+ const spec=detail?detail+' '+tr('孔'):key==='uno'?'ATmega328P':rows+' '+tr('行');
+ return '<button class="module-card" data-module="'+key+'">'+svgText(d,false,'add'+key)+
+  '<span>'+name+'<small>'+spec+'</small></span></button>';
+}
+function findBoards(q){
+ if(!q)return '';
+ const matches=moduleChoices.filter(([key,title,n])=>[key,n,...variants(title),...(key==='uno'?['arduino uno r3 atmega328p']:['breadboard'])].join(' ').toLowerCase().includes(q));
+ return matches.length?'<h3>'+tr('板件')+'</h3><div class="grid">'+matches.map(([k,v,n])=>boardButton(k,v,n,D.rows)).join('')+'</div>':'';
+}
+function boardDialog(){
+ const prior=workspace(D),ref=byId(prior,boardSelection);
+ const rows=ref&&ref.kind!=='uno'?ref.rows:D.rows;
+ dialog(tr('添加板件'),'<div class="grid modules">'+moduleChoices.map(([k,v,n])=>boardButton(k,v,n,rows)).join('')+'</div>'+
+  '<p class="note">'+tr('新板会放在空白处。拖到另一块板的长边或短边即可拼接。')+'</p>'+
+  '<label class="fresh"><input id="freshBoard" type="checkbox">'+tr('用所选板件新建图纸')+'</label>','',el=>{
+   if(!el.dataset.module)return;
+   const replace=$('freshBoard').checked;
+   $dialog.close();addBoard(el.dataset.module,rows,replace);
+  });
+}
+function setBoards(next,id,fit=true){
+ if(!next||!validLayout(next)){toast(tr('板件重叠或超出范围，请先挪出空间'));return}
+ resetTool();boardSelection=id;
+ change(()=>D=next,fit);
+ $('inspector').scrollTop=0;
+}
+function addBoard(key,rows=D.rows,replace=false){
+ if(replace){
+  const d=freshBoard(key,rows);
+  Object.assign(d,{ed:D.ed,bg:D.bg,labels:D.labels,marks:D.marks,view:D.view});
+  setBoards(d,1);
+ }else{
+  const d={...workspace(D)},box=extent(d.boards);
+  const id=createBoard(d,key,box.r+4,box.y,rows,byId(d,boardSelection)?.standard);
+  setBoards(d,id);
+ }
+ closePanels();
+}
+function selectBoard(id){
+ resetTool();boardSelection=id;
+ feedback();inspect();refreshTools();$('inspector').scrollTop=0;
+}
+function boardOutline(){
+ if(!boardSelection)return '';
+ const d=workspace(D),group=groupOf(d,boardSelection);
+ let s='';
+ for(const m of d.boards){
+  if(!group.has(m.id))continue;
+  const {x,y,w,h}=bounds(m),focus=m.id===boardSelection;
+  s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx=".11" fill="'+(focus?'#22a88a0b':'none')+'" stroke="#087a68" stroke-width="'+(focus?2.1:1.55)+'" vector-effect="non-scaling-stroke" '+(focus?'':'stroke-dasharray="5 3"')+'/>';
+ }
+ const m=byId(d,boardSelection);
+ if(m){
+  const cx=m.x+dimensions(m)[0]/2;
+  const size=clamp(12/px,.4,1.15),w=Math.max(2.18,stringWidth(boardRef(m),size)+.66);
+  s+=at([cx,m.y-size*.94],box(-w/2,-size*.73,w,size*1.46,'#0d7162',.24)+lettering(0,0,boardRef(m),size,'white','middle',600));
+ }
+ return s;
+}
+function boardChooser(d,id){
+ return '<select class="module-select" aria-label="'+tr('选择板件')+'" data-field="module"><option value="">'+tr('选择板件')+'</option>'+
+  d.boards.map(m=>'<option value="'+m.id+'" '+(m.id===id?'selected':'')+'>'+boardRef(m)+' · '+moduleTitle(m)+'</option>').join('')+'</select>';
+}
+function boardInspector(){
+ const d=workspace(D),id=boardSelection,m=byId(d,id);
+ if(!m)return '';
+ const ids=groupOf(d,id);
+ const linked=d.joints.filter(j=>j.includes(id)).map(j=>byId(d,j.find(n=>n!==id)));
+ const eligible=d.boards.filter(n=>!ids.has(n.id)&&n.kind!=='uno');
+ const [w,h]=dimensions(m);
+ const pins=socketsOf(m).length;
+ let s='<section class="block assembly">'+configHead(tr('板件'),btn('select',tr('取消选择'),'close'))+boardChooser(d,id)+
+ '<p class="note">'+pins+' '+tr(m.kind==='uno'?'接点':'孔')+' · '+round(w*2.54)+' × '+round(h*2.54)+' mm</p>';
+ const unit=D.boards&&adjustableAssembly(d,m);
+ if(unit)s+=row(tr('电源轨'),choices('assemblyRails',unit.mode,[[1,tr('单列')],[2,tr('双列')]]));
+ if(m.kind==='uno')s+='<p class="note">'+tr('USB 口朝上。点选排针接线，悬停可查看针脚名。')+'</p>';
+ if(m.kind!=='uno'&&eligible.length){
+  if(!eligible.some(n=>n.id===dockTarget))dockTarget=(eligible.find(n=>!isStrip(n))||eligible[0]).id;
+  s+=row(tr('拼接到'),'<select aria-label="'+tr('拼接到')+'" data-field="dock">'+eligible.map(n=>'<option value="'+n.id+'" '+(dockTarget===n.id?'selected':'')+'>'+boardRef(n)+' · '+moduleTitle(n)+'</option>').join('')+'</select>')+
+  '<div class="subtools">'+[['left','←','左侧'],['right','→','右侧'],['top','↑','上方'],['bottom','↓','下方']].map(([side,arrow,title])=>'<button data-dock="'+side+'" title="'+tr(title)+'">'+arrow+' '+tr(title)+'</button>').join('')+'</div>';
+ }
+ if(linked.length){
+  const related=linked.map(n=>'<button data-release="'+n.id+'">'+icon('minus')+tr('拆开')+' '+boardRef(n)+' · '+moduleTitle(n)+'</button>').join('');
+  s+='<div class="seams">'+related+(linked.length>1?'<button data-release="all">'+tr('拆开全部接缝')+'</button>':'')+'</div>';
+ }
+ if(m.kind!=='uno')s+='<p class="note">'+tr('拖动板面可联动已拼接的板件。按住 Alt 拖动可关闭吸附。')+'</p>';
+ if(D.boards&&['core','single','rail'].includes(m.kind)&&!m.standard){
+  s+=row(tr('孔位行数'),'<input type="number" data-field="moduleRows" value="'+m.rows+'" min="6" max="100">');
+ }
+ if(D.boards&&['single','rail'].includes(m.kind))s+=row(tr('电源接入点'),sw('supply',!!m.supply,tr('电源接入点')));
+ s+='<div class="subtools"><button data-cmd="boards">'+icon('plus')+tr('添加板件')+'</button><button data-cmd="trash" class="danger" '+(d.boards.length===1?'disabled':'')+'>'+icon('trash')+tr('删除')+'</button></div></section>';
+ return s;
+}
+function moduleOption(key,v){
+ const d=workspace(D),id=boardSelection;
+ if(key==='module'){v?selectBoard(Number(v)):pick(null);return}
+ if(key==='dock'){dockTarget=Number(v);return}
+ if(key==='assemblyRails'){
+  const unit=adjustableAssembly(d,byId(d,id));
+  const {next,conflict}=changeRails(d,unit,Number(v));
+  if(conflict)toast(formatText(tr('请先移开 {0} 的引脚'),conflict.ref));
+  else setBoards(next,unit.core.id);
+  return;
+ }
+ let modules;
+ if(key==='supply'){
+  modules=d.boards.map(m=>{
+   if(m.id!==id)return m;
+   const q={...m};
+   if(v==='true')q.supply=true;else delete q.supply;
+   return q;
+  });
+ }
+ if(key==='moduleRows'){
+  const rows=Number(v);
+  if(!Number.isInteger(rows)||rows<6||rows>100){toast(tr('行数范围为 6 到 100'));inspect();return}
+  const unit=byId(d,id);
+  const match=m=>m.id===id||unit.kind==='core'&&isStrip(m)&&!m.standard&&m.y===unit.y&&m.rows===unit.rows&&
+    d.joints.some(j=>j.includes(id)&&j.includes(m.id));
+  modules=d.boards.map(m=>match(m)?{...m,rows}:m);
+ }
+ if(modules){
+  const next={...d,boards:modules};
+  if(key==='supply'&&v==='true')next.power=true;
+  if(!validLayout(next)||d.items.some(q=>!fitsModules(next,q))){
+   toast(tr('行数会影响接缝或已连接的引脚'));inspect();return;
+  }
+  setBoards(next,id);
+ }
+}
+function removeBoard(){
+ const d=workspace(D),id=boardSelection,m=byId(d,id);
+ if(!m||d.boards.length===1){toast(tr('请至少保留一块板'));return}
+ const used=d.items.find(p=>contacts(p).some(h=>socket(d,h).m.id===id));
+ if(used){toast(formatText(tr('请先移开 {0} 的引脚'),used.ref));return}
+ const next={...d,boards:d.boards.filter(n=>n!==m),joints:d.joints.filter(j=>!j.includes(id))};
+ if(next.items.some(p=>!fitsModules(next,p))){toast(tr('小型元件不能跨接独立的板件'));return}
+ setBoards(next,null);
+}
+function splitBoard(key){
+ const d=workspace(D);
+ const id=boardSelection;
+ const part=key==='all'?null:Number(key);
+ // Free the strip when clicking its release on the main board.
+ const strip=part&&isStrip(byId(d,part))&&!isStrip(byId(d,id));
+ const {next,conflict}=strip?release(d,part,id):release(d,id,part);
+ if(conflict){toast(formatText(tr('请先移开 {0} 的引脚'),conflict.ref));return}
+ setBoards(next,strip?part:id);
+ toast(tr('已拆开，接线保留'));
+}
+function dockBoard(side){
+ const d=workspace(D),id=boardSelection;
+ let next=dock(d,id,dockTarget,side);
+ // If a power strip borders the selected edge, join the exposed edges of
+ // the two assemblies. This also permits stacking two complete dual boards.
+ if(!next){
+  const left=groupOf(d,id),right=groupOf(d,dockTarget);
+  const a=extent(d.boards.filter(m=>left.has(m.id))),b=extent(d.boards.filter(m=>right.has(m.id)));
+  const offset=precise(({left:[b.x-a.r,b.y-a.y],right:[b.r-a.x,b.y-a.y],top:[b.x-a.x,b.y-a.b],bottom:[b.x-a.x,b.b-a.y]})[side]);
+  const moved=relocate(d,left,offset);
+  if(moved)for(const i of left)for(const j of right){
+   if(!next&&seam(byId(moved,i),byId(moved,j)))next={...moved,joints:[...moved.joints,[i,j]]};
+  }
+ }
+ if(!next){toast(tr('板件重叠或超出范围，请先挪出空间'));return}
+ setBoards(next,id);toast(tr('已拼接，板件将一起移动'));
+}
+function startBoardDrag(e,pos){
+ const d=workspace(D),m=byId(d,Number(e.target.closest('[data-board]')?.dataset.board))||moduleAt(d,pos);
+ if(!m){pick(null);return}
+ selectBoard(m.id);
+ grab(e,'board',{source:d,before:snapshot(),module:m.id});
+}
+function previewBoard(g,delta,free){
+ const shift=delta.map(n=>Math.round(2*n/px)/2);
+ const next=slide(g.source,g.module,shift,!free);
+ g.invalid=!next;
+ D=next||g.source;
+ g.snapped=!!next&&next.joints.length>g.source.joints.length;
+ draw();
+ $('position').textContent=g.invalid?tr('板件重叠'):g.snapped?tr('松开拼接'):boardRef(byId(D,g.module));
+}
+function finishBoard(g){
+ $('position').textContent='';
+ if(!g.moved||g.invalid||!g.source.boards.some(m=>!eq(origin(m),origin(byId(D,m.id))))&&!g.snapped){
+  D=JSON.parse(g.before);
+  if(g.invalid)toast(tr('板件重叠或超出范围，请先挪出空间'));
+  redraw();return;
+ }
+ remember(g.before);redrawAnchored();
+ if(g.snapped)toast(tr('已拼接，板件将一起移动'));
+}
+// Keep world points under the same screen pixels as the sheet grows around
+// a moved board. Fit is still available for an overview of the whole drawing.
+function redrawAnchored(){
+ const old=$sheet.viewBox.baseVal,b=pageBox(D);
+ const prev=[old.x+old.width/2,old.y+old.height/2],now=[b.x+b.w/2,b.y+b.h/2];
+ const oldScale=px;
+ setPosition();
+ zoom=clamp(zoom*oldScale/px,.3,9);
+ pan=plus(pan,scale(minus(now,prev),oldScale));
+ redraw();
+}

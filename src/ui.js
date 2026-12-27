@@ -185,10 +185,22 @@ function properties(p){
  s+='<div class="subtools">'+btn('rotate',tr('旋转'),'rotate')+btn('copy',tr('复制'),'copy')+btn('front',tr('置于顶层'),'front')+btn('back',tr('置于底层'),'back')+btn('trash',tr('删除'),'trash','danger')+'</div></section>';
  return s;
 }
+let styleNode,styleKey,styleKit;
 function inspect(){
  const p=current();
  const wireOpts=tool==='wire'?'<section class="block">'+configHead(tr('绘制跳线'),btn('select',tr('结束接线'),'close'))+swatches('wireColor',wireColor)+choices('wireStyle',wireStyle,routing(),'full')+'<p class="note">'+tr('依次点击两个孔位。按住 Shift 点击可以添加折点。')+'</p></section>':'';
- $('inspector').innerHTML=boardInspector()+styles()+(p?properties(p):wireOpts+boardSettings());
+ // The two SVG style thumbnails depend on the style and artwork, not on
+ // which component is selected. Keep them mounted across edits.
+ const panel=$('inspector'),key=[language,D.ed,D.rails,!!D.boards,D.marks,artworkActive].join();
+ if(key!==styleKey||styleKit!==customArtwork){
+  panel.innerHTML=styles();
+  styleNode=panel.firstElementChild;styleKey=key;styleKit=customArtwork;
+ }else{
+  while(styleNode.previousElementSibling)styleNode.previousElementSibling.remove();
+  while(styleNode.nextElementSibling)styleNode.nextElementSibling.remove();
+ }
+ if(boardSelection)panel.insertAdjacentHTML('afterbegin',boardInspector());
+ panel.insertAdjacentHTML('beforeend',p?properties(p):wireOpts+boardSettings());
 }
 
 const artworkEnabledKey=artworkKey+'.active';

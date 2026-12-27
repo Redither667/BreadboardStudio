@@ -35,4 +35,6 @@ Import an optional local artwork JSON file via **Drawing style → Part artwork 
 
 Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs` and `node tests/assemblies.cjs` with Node.js. The browser tests in `tests/browser.cjs`, `tests/boards.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
 
+Run `node tests/performance.cjs` to measure drag performance and verify that the editor reuses SVG elements. Pass a previous HTML build as the first argument for comparison.
+
 [Four layouts](四种版式.svg) · [Parts](元件对照.svg) · [Leads](引脚对照.svg) · [Movable bodies](主体位置.svg) · [Chip notches](芯片缺口.svg)

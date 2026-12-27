@@ -3,7 +3,7 @@ const source=['locale','model','boards','artwork','profiles','render','panels'].
  name=>fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8')).join('\n');
 const {blank,sample,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,
  socket,layout,relocate,release,dock,slide,groupOf,readProject,svgText,makePart,contacts,fits,shifted,
- center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails}=Function(source+'\nreturn {blank,sample,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,socket,layout,relocate,release,dock,slide,groupOf,readProject,svgText,makePart,contacts,fits,shifted,center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails}')();
+ center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails,nearestSocket}=Function(source+'\nreturn {blank,sample,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,socket,layout,relocate,release,dock,slide,groupOf,readProject,svgText,makePart,contacts,fits,shifted,center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails,nearestSocket}')();
 const verify=d=>{
  assert.deepEqual(readProject(clone(d)),d);
  assert.equal(layout(d).points.length,layout(d).index.size);
@@ -138,3 +138,23 @@ for(const [name,fn] of [['uno',unoExample],['external',externalExample]]){
  assert.equal(exported,svgText(fn(),true,'',24));
 }
 console.log('OK detach-all gaps and editable SVG examples');
+
+// Check both near-cell and far-away fallback paths against exhaustive lookup,
+// including exact ties, non-integer Arduino positions and negative cells.
+const indexed=workspace(sample(1));
+createBoard(indexed,'uno',-33,-7.5);
+createBoard(indexed,'full',20,-4);
+const pins=layout(indexed).pins;
+const probes=[[.5,1],[-3.5,-4],[-13,9.7],[-13,9.699],[-13,9.701],[-13,10.5],[275,275]];
+for(let i=0;i<480;i++)probes.push([(i*73%363-175)/4,(i*19%307-50)/4]);
+const filters=[[false,null],[true,null],[false,new Set([4])],[false,new Set([5,6,7])]];
+for(const [main,allowed] of filters)for(const pos of probes){
+ let score=Infinity,expected=null;
+ for(const pin of pins){
+  if(main&&!pin.main||allowed&&!allowed.has(pin.m.id))continue;
+  const r=(pin.at[0]-pos[0])**2+(pin.at[1]-pos[1])**2;
+  if(r<score){score=r;expected=pin.at}
+ }
+ assert.deepEqual(nearestSocket(indexed,pos,main,allowed),expected,pos.join());
+}
+console.log('OK',filters.length*probes.length,'spatial pin queries match exhaustive snapping');

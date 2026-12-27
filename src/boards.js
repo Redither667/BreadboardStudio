@@ -90,7 +90,9 @@ const unoAux=[
  ['JP2',[[15.7,8.2],[15.7,7.2],[16.7,8.2],[16.7,7.2]]]
 ];
 const ispSignals=['MISO','5V','SCK','MOSI','RESET','GND'];
+const modulePins=new WeakMap();
 function socketsOf(m){
+ if(modulePins.has(m))return modulePins.get(m);
  const pins=[];
  const put=(x,y,name,bus,main=false)=>pins.push({local:[x,y],at:shifted(origin(m),[x,y]),name,bus,main,m});
  if(m.kind==='uno'){
@@ -107,16 +109,35 @@ function socketsOf(m){
   for(const col of strips)for(let i=0;i<m.rows;i++)put(x+col,y+i,'ABCDEFGHIJ'[strips.indexOf(col)]+(i+1),(col<5?'A':'F')+i,true);
   if(m.kind==='single')for(const j of [0,1])for(const i of railRows(m))put(j?16:1,y+i,(j?'−':'+')+(i+1),'P'+j);
  }
+ modulePins.set(m,pins);
  return pins;
 }
-// Module arrays are replaced atomically. Cache the immutable geometry only.
+// Module objects and their arrays are replaced atomically. Store sockets in
+// four-pitch cells so a local drag only checks nearby holes. Keep the original
+// index as a tie breaker for points equally far from two sockets.
 const layouts=new WeakMap();
 function layout(d){
  if(!layouts.has(d.boards)){
-  const pins=d.boards.flatMap(socketsOf);
-  layouts.set(d.boards,{pins,points:pins.map(p=>p.at),index:new Map(pins.map(p=>[p.at.join(),p]))});
+  const pins=d.boards.flatMap(socketsOf),index=new Map(),cells=new Map();
+  pins.forEach((pin,i)=>{
+   index.set(pin.at.join(),pin);
+   const key=pin.at.map(n=>Math.floor(n/4)).join();
+   if(!cells.has(key))cells.set(key,[]);
+   cells.get(key).push(i);
+  });
+  layouts.set(d.boards,{pins,points:pins.map(p=>p.at),index,cells});
  }
  return layouts.get(d.boards);
+}
+function nearbySockets(d,[x,y],r){
+ const {pins,cells}=layout(d),near=[];
+ for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++){
+  for(let j=Math.floor((y-r)/4);j<=Math.floor((y+r)/4);j++){
+   const bucket=cells.get(i+','+j);
+   if(bucket)near.push(...bucket);
+  }
+ }
+ return near.sort((a,b)=>a-b).map(i=>pins[i]);
 }
 const socket=(d,h)=>layout(d).index.get(h.join());
 function worldPinName(d,h){
@@ -125,11 +146,16 @@ function worldPinName(d,h){
 }
 function nearestSocket(d,pos,main=false,allowed=null){
  let best=null,score=Infinity;
- for(const p of layout(d).pins){
-  if((main&&!p.main)||(allowed&&!allowed.has(p.m.id)))continue;
-  const s=(p.at[0]-pos[0])**2+(p.at[1]-pos[1])**2;
-  if(s<score){score=s;best=p.at}
+ function search(pins){
+  for(const p of pins){
+   if((main&&!p.main)||(allowed&&!allowed.has(p.m.id)))continue;
+   const s=(p.at[0]-pos[0])**2+(p.at[1]-pos[1])**2;
+   if(s<score){score=s;best=p.at}
+  }
  }
+ search(nearbySockets(d,pos,1.5));
+ // Off-board pointers and long leads can have a more distant nearest pin.
+ if(score>2.25){score=Infinity;search(layout(d).pins)}
  return best;
 }
 function fitsModules(d,p){
@@ -205,7 +231,7 @@ function supplyPins(m){
 }
 // Resolve ownership BEFORE moving anything. Pins on the other board stay put,
 // even if the moving board passes over a previous pin's world position.
-function relocate(d,ids,delta,joint=null){
+function relocate(d,ids,delta,joint=null,preview=false){
  const moving=h=>ids.has(socket(d,h)?.m.id);
  const move=h=>shifted(h,delta);
  let boards=d.boards.map(m=>ids.has(m.id)?{...m,x:round(m.x+delta[0]),y:round(m.y+delta[1])}:m);
@@ -236,7 +262,9 @@ function relocate(d,ids,delta,joint=null){
   };
   return repositionPart(d,p,shift);
  });
- return next.items.every(p=>fitsModules(next,p))?next:null;
+ // During a rigid drag, contacts retain their local sockets. Validate the
+ // complete candidate once at release, before saving it to undo history.
+ return preview||next.items.every(p=>fitsModules(next,p))?next:null;
 }
 function repositionPart(d,p,shift){
  const a=shift(p.a),b=p.b?shift(p.b):a;
@@ -263,7 +291,7 @@ function dock(d,id,target,side){
  const a=byId(d,id),b=byId(d,target);
  return relocate(d,ids,dockDelta(a,b,side),[id,target]);
 }
-function slide(d,id,delta,snap=true){
+function slide(d,id,delta,snap=true,preview=false){
  const ids=groupOf(d,id),candidates=[];
  if(snap)for(const m of d.boards){
   if(!ids.has(m.id)||m.kind==='uno')continue;
@@ -282,10 +310,10 @@ function slide(d,id,delta,snap=true){
  }
  candidates.sort((a,b)=>a.score-b.score);
  for(const c of candidates){
-  const result=relocate(d,ids,c.offset,c.joint);
+  const result=relocate(d,ids,c.offset,c.joint,preview);
   if(result)return result;
  }
- return relocate(d,ids,delta);
+ return relocate(d,ids,delta,null,preview);
 }
 function release(d,id,other=null){
  const joints=d.joints.filter(j=>!j.includes(id)||other!==null&&!j.includes(other));

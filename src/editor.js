@@ -26,9 +26,11 @@ function setPosition(){
  px=Math.max(1,Math.min((W-42)/b.w,(H-keep)/b.h))*zoom;
  const width=b.w*px,height=b.h*px;
  pan=[clamp(pan[0],-(W+width)/2+65,(W+width)/2-65),clamp(pan[1],-(H+height)/2+95,(H+height)/2-95)];
- $sheet.setAttribute('viewBox',[b.x,b.y,b.w,b.h].join(' '));
+ const viewBox=[b.x,b.y,b.w,b.h].join(' ');
+ if($sheet.getAttribute('viewBox')!==viewBox)$sheet.setAttribute('viewBox',viewBox);
  Object.assign($sheet.style,{width:width+'px',height:height+'px',top:((H-height)/2+pan[1])+'px',left:((W-width)/2+pan[0])+'px'});
- $('scaleBtn').textContent=Math.round(100*zoom)+'%';
+ const percent=Math.round(100*zoom)+'%';
+ if($('scaleBtn').textContent!==percent)$('scaleBtn').textContent=percent;
 }
 function zoomTo(f,x,y){
  const z=clamp(zoom*f,.3,9);
@@ -44,11 +46,11 @@ function loc(e){
  return [(e.clientX-r.left)/px+b.x,(e.clientY-r.top)/px+b.y];
 }
 function inside(pos){
- const b=pageBox(D);return pos[0]>=b.x&&pos[0]<=b.x+b.w&&pos[1]>=b.y&&pos[1]<=b.y+b.h;
+ const b=$sheet.viewBox.baseVal;return pos[0]>=b.x&&pos[0]<=b.x+b.width&&pos[1]>=b.y&&pos[1]<=b.y+b.height;
 }
 function draw(){
  $sheet.classList.toggle('clear',D.bg==='clear');
- $('drawing').innerHTML=art(D,true);
+ canvas.draw(D);
  feedback();
 }
 function redraw(fit=false){
@@ -76,10 +78,11 @@ function handle(pos,which,kind=0){
   dot(...pos,r,kind===2?'#14796d':'white','#0e7668',clamp(1.65/px,.045,.1))+
   (kind===1?at(pos,path('M-.095 0H.095M0 -.095V.095','none','#12675d',.047)):'')+'</g>';
 }
+let lastFeedback='';
 function feedback(extra=''){
  const p=current();let s=boardOutline();
  if(p){
-  const el=$('drawing').querySelector('[data-part="'+p.id+'"]:not([data-label])');
+  const el=canvas.body(p.id);
   if(el&&p.type!=='wire'){
    const b=el.getBBox(),pad=.2;
    s+='<rect x="'+(b.x-pad)+'" y="'+(b.y-pad)+'" width="'+(b.width+pad*2)+'" height="'+(b.height+pad*2)+'" rx=".27" fill="#248a720c" stroke="#0d7b6e" stroke-dasharray=".21 .13" stroke-width="'+clamp(1.4/px,.037,.114)+'"/>';
@@ -92,7 +95,8 @@ function feedback(extra=''){
   if(p.b)s+=handle(project(D,p.a),'a')+handle(project(D,p.b),'b');
   else for(const h of contacts(p))s+=dot(...project(D,h),.21,'#e2fff388','#0d796b',.05);
  }
- $('feedback').innerHTML=s+extra;
+ s+=extra;
+ if(lastFeedback!==s){$('feedback').innerHTML=s;lastFeedback=s}
 }
 function ring(pt){
  return dot(...project(D,pt),.45,'#2eaf9833','#118572',.096)+dot(...project(D,pt),.13,'#00826e');
@@ -242,7 +246,7 @@ function occupied(p){
  return contacts(p).find(h=>used.has(h.join()));
 }
 function translate(p,delta){
- const q=clone(p);
+ const q={...p};
  const move=h=>unproject(D,plus(project(D,h),delta)).map(round);
  q.a=move(p.a);
  if(p.b)q.b=move(p.b);
@@ -255,7 +259,7 @@ function tryMove(p,delta){
  // End pins remain on real holes while an entire object is moved.
  let best=null,score=Infinity;
  if(D.boards){
-  for(const h of holes(D)){
+  for(const {at:h} of nearbySockets(D,target,1.25)){
    const cost=dist(h,target);
    if(cost>1.25||cost>=score)continue;
    const q=translate(p,minus(h,p.a));
@@ -359,10 +363,10 @@ function grab(e,kind,extra={}){
  if(e.target instanceof Element&&e.target.isConnected)e.target.setPointerCapture?.(e.pointerId);
  e.preventDefault();
 }
-function preview(e,pos){
+function preview(e,pos,h=null){
  if(!inside(pos)){feedback();return}
- const h=nearest(D,pos);
  if(tool==='wire'){
+  h??=nearest(D,pos);
   if(D.boards&&dist(h,pos)>1.15&&!wireStart){feedback();return}
   if(!wireStart){feedback(ring(h));return}
   const end=project(D,h);
@@ -400,8 +404,8 @@ $stage.addEventListener('pointerdown',e=>{
  const pos=loc(e);
  if(space||tool==='hand'||e.button===1){grab(e,'pan',{origin:pan});cursor();return}
  if(!inside(pos)){if(tool==='select')pick(null);return}
- const h=nearest(D,pos);
  if(tool==='wire'){
+  const h=nearest(D,pos);
   if(D.boards&&dist(h,pos)>1.15&&!(wireStart&&e.shiftKey)){toast(tr('请靠近孔位接线'));return}
   if(wireStart){
    if(e.shiftKey){
@@ -429,26 +433,39 @@ $stage.addEventListener('pointerdown',e=>{
  const info=isLabel?labelInfo(D,p):null;
  grab(e,kind,{p,original:clone(p),before:snapshot(),handleKey,anchor:info?.pos});
 });
+function showPosition(value){
+ const el=$('position');
+ if(el.textContent!==value)el.textContent=value;
+}
+// A drag can deliver several input samples between display refreshes. Keep
+// the newest sample and flush it synchronously on release, including touch.
 window.addEventListener('pointermove',e=>{
  if($dialog.open)return;
- const pos=loc(e),onPaper=inside(pos);
- if(!drag){
-  if($stage.contains(e.target)){
-   if(onPaper){
-    const h=nearest(D,pos);
-    $('position').textContent=dist(project(D,h),pos)<.66?pinName(h,D):'';
-   }else $('position').textContent='';
-   if(tool!=='select'&&tool!=='hand')preview(e,pos);
-  }
+ const g=drag;
+ if(!g){
+  if(!$stage.contains(e.target))return;
+  const pos=loc(e),h=inside(pos)?nearest(D,pos):null;
+  showPosition(h&&dist(project(D,h),pos)<.66?pinName(h,D):'');
+  if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
   return;
  }
- if(e.pointerId!==drag.id)return;
- const g=drag,delta=[e.clientX-g.x,e.clientY-g.y];
- if(Math.hypot(...delta)>3)g.moved=true;
- if(!g.moved)return;
- lastBend=null;
- if(g.kind==='board'){previewBoard(g,delta,e.altKey);cursor();return}
+ if(e.pointerId!==g.id)return;
+ if(!g.moved){
+  if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<=3)return;
+  g.moved=true;lastBend=null;
+  if(g.kind==='board')cursor();
+ }
+ g.pending=e;
+ if(!g.frame)g.frame=requestAnimationFrame(()=>{
+  g.frame=null;
+  if(drag===g)moveDrag(g,g.pending);
+ });
+});
+function moveDrag(g,e){
+ const delta=[e.clientX-g.x,e.clientY-g.y];
+ if(g.kind==='board'){previewBoard(g,delta,e.altKey);return}
  if(g.kind==='pan'){pan=plus(g.origin,delta);setPosition();return}
+ const pos=loc(e),onPaper=inside(pos);
  if(g.kind==='palette'||g.kind==='wire'){
   const f=$('floating');
   if(g.kind==='palette'&&!onPaper){
@@ -457,7 +474,7 @@ window.addEventListener('pointermove',e=>{
   preview(e,pos);return;
  }
  const {p,original,handleKey}=g;
- let q=clone(original),extra='';
+ let q={...original},extra='';
  if(g.kind==='handle'){
   if(handleKey==='a'||handleKey==='b'){
    q[handleKey]=nearest(D,pos);extra=ring(q[handleKey]);
@@ -466,34 +483,41 @@ window.addEventListener('pointermove',e=>{
     g.invalid=dist(q[handleKey],pos)>1.15||!fits(D,q);
     if(g.invalid){
      Object.assign(p,original);if(!original.body)delete p.body;
-     draw();feedback(dot(...q[handleKey],.48,'#ab434331','#b83232',.1));
-     $('position').textContent=tr('无法连接');return;
+     canvas.edit(D,p);feedback(dot(...q[handleKey],.48,'#ab434331','#b83232',.1));
+     showPosition(tr('无法连接'));return;
     }
    }
-   $('position').textContent=pinName(q[handleKey],D);
+   showPosition(pinName(q[handleKey],D));
   }else{
    const add=handleKey.startsWith('add'),idx=Number(handleKey.slice(3));
    if(add&&q.via.length>=64)return;
-   const point=gridPoint(pos);q.via.splice(idx,add?0:1,point);
+   const point=gridPoint(pos);q.via=original.via.slice();q.via.splice(idx,add?0:1,point);
   }
  }else if(g.kind==='body'){
   q.body=plus(bodyOffset(D,original),minus(pos,g.start)).map(round);
  }else if(g.kind==='label'){
   q.offset=minus(plus(g.anchor,minus(pos,g.start)),center(D,p)).map(round);
  }else q=tryMove(original,minus(pos,g.start));
- if(D.boards&&g.kind==='move'&&!q){g.invalid=true;Object.assign(p,original);draw();return}
+ if(D.boards&&g.kind==='move'&&!q){
+  if(!g.invalid){g.invalid=true;Object.assign(p,original);canvas.edit(D,p);feedback()}
+  return;
+ }
  if(q&&boardFit(q)){
+  if(!g.invalid&&g.kind==='move'&&eq(p.a,q.a))return;
   g.invalid=false;
   Object.assign(p,q);
-  draw();
-  if(extra)feedback(extra);
-  if(g.kind==='move'&&p.type!=='text')$('position').textContent=pinName(p.a,D);
+  canvas.edit(D,p);feedback(extra);
+  if(g.kind==='move'&&p.type!=='text')showPosition(pinName(p.a,D));
  }
-});
+}
 function finishDrag(e,canceled=false){
  const g=drag;if(!g||g.id!==e.pointerId)return;
+ if(g.frame){
+  cancelAnimationFrame(g.frame);
+  if(!canceled)moveDrag(g,g.pending);
+ }
  drag=null;
- const pos=loc(e);
+ const pos=g.kind==='palette'||g.kind==='wire'?loc(e):null;
  $('floating').style.display='none';
  if(canceled){
   if(g.before)D=JSON.parse(g.before);resetTool();redraw();return;
@@ -511,7 +535,12 @@ function finishDrag(e,canceled=false){
    D=JSON.parse(g.before);redraw();
    toast(g.kind==='handle'&&!bridgeTypes.includes(g.p.type)?tr('小型元件不能跨接独立的板件'):tr('此处没有足够的孔位'));return;
   }
-  remember(g.before);if(D.boards)redrawAnchored();else{inspect();refreshTools()}
+  remember(g.before);
+  // The live part and its caption are already current. Only expanding or
+  // shrinking the paper can change the placement of other captions.
+  const b=pageBox(D),v=$sheet.viewBox.baseVal;
+  if(D.boards&&[b.x-v.x,b.y-v.y,b.w-v.width,b.h-v.height].some(n=>Math.abs(n)>.0001))redrawAnchored();
+  else{inspect();refreshTools()}
   const used=occupied(g.p);
   if(used&&!['label','body'].includes(g.kind))toast(pinName(used,D)+' '+tr('已有引脚，当前为叠放绘制'));
  }

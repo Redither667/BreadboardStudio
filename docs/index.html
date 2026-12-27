@@ -950,7 +950,9 @@ const unoAux=[
  ['JP2',[[15.7,8.2],[15.7,7.2],[16.7,8.2],[16.7,7.2]]]
 ];
 const ispSignals=['MISO','5V','SCK','MOSI','RESET','GND'];
+const modulePins=new WeakMap();
 function socketsOf(m){
+ if(modulePins.has(m))return modulePins.get(m);
  const pins=[];
  const put=(x,y,name,bus,main=false)=>pins.push({local:[x,y],at:shifted(origin(m),[x,y]),name,bus,main,m});
  if(m.kind==='uno'){
@@ -967,16 +969,35 @@ function socketsOf(m){
   for(const col of strips)for(let i=0;i<m.rows;i++)put(x+col,y+i,'ABCDEFGHIJ'[strips.indexOf(col)]+(i+1),(col<5?'A':'F')+i,true);
   if(m.kind==='single')for(const j of [0,1])for(const i of railRows(m))put(j?16:1,y+i,(j?'−':'+')+(i+1),'P'+j);
  }
+ modulePins.set(m,pins);
  return pins;
 }
-// Module arrays are replaced atomically. Cache the immutable geometry only.
+// Module objects and their arrays are replaced atomically. Store sockets in
+// four-pitch cells so a local drag only checks nearby holes. Keep the original
+// index as a tie breaker for points equally far from two sockets.
 const layouts=new WeakMap();
 function layout(d){
  if(!layouts.has(d.boards)){
-  const pins=d.boards.flatMap(socketsOf);
-  layouts.set(d.boards,{pins,points:pins.map(p=>p.at),index:new Map(pins.map(p=>[p.at.join(),p]))});
+  const pins=d.boards.flatMap(socketsOf),index=new Map(),cells=new Map();
+  pins.forEach((pin,i)=>{
+   index.set(pin.at.join(),pin);
+   const key=pin.at.map(n=>Math.floor(n/4)).join();
+   if(!cells.has(key))cells.set(key,[]);
+   cells.get(key).push(i);
+  });
+  layouts.set(d.boards,{pins,points:pins.map(p=>p.at),index,cells});
  }
  return layouts.get(d.boards);
+}
+function nearbySockets(d,[x,y],r){
+ const {pins,cells}=layout(d),near=[];
+ for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++){
+  for(let j=Math.floor((y-r)/4);j<=Math.floor((y+r)/4);j++){
+   const bucket=cells.get(i+','+j);
+   if(bucket)near.push(...bucket);
+  }
+ }
+ return near.sort((a,b)=>a-b).map(i=>pins[i]);
 }
 const socket=(d,h)=>layout(d).index.get(h.join());
 function worldPinName(d,h){
@@ -985,11 +1006,16 @@ function worldPinName(d,h){
 }
 function nearestSocket(d,pos,main=false,allowed=null){
  let best=null,score=Infinity;
- for(const p of layout(d).pins){
-  if((main&&!p.main)||(allowed&&!allowed.has(p.m.id)))continue;
-  const s=(p.at[0]-pos[0])**2+(p.at[1]-pos[1])**2;
-  if(s<score){score=s;best=p.at}
+ function search(pins){
+  for(const p of pins){
+   if((main&&!p.main)||(allowed&&!allowed.has(p.m.id)))continue;
+   const s=(p.at[0]-pos[0])**2+(p.at[1]-pos[1])**2;
+   if(s<score){score=s;best=p.at}
+  }
  }
+ search(nearbySockets(d,pos,1.5));
+ // Off-board pointers and long leads can have a more distant nearest pin.
+ if(score>2.25){score=Infinity;search(layout(d).pins)}
  return best;
 }
 function fitsModules(d,p){
@@ -1065,7 +1091,7 @@ function supplyPins(m){
 }
 // Resolve ownership BEFORE moving anything. Pins on the other board stay put,
 // even if the moving board passes over a previous pin's world position.
-function relocate(d,ids,delta,joint=null){
+function relocate(d,ids,delta,joint=null,preview=false){
  const moving=h=>ids.has(socket(d,h)?.m.id);
  const move=h=>shifted(h,delta);
  let boards=d.boards.map(m=>ids.has(m.id)?{...m,x:round(m.x+delta[0]),y:round(m.y+delta[1])}:m);
@@ -1096,7 +1122,9 @@ function relocate(d,ids,delta,joint=null){
   };
   return repositionPart(d,p,shift);
  });
- return next.items.every(p=>fitsModules(next,p))?next:null;
+ // During a rigid drag, contacts retain their local sockets. Validate the
+ // complete candidate once at release, before saving it to undo history.
+ return preview||next.items.every(p=>fitsModules(next,p))?next:null;
 }
 function repositionPart(d,p,shift){
  const a=shift(p.a),b=p.b?shift(p.b):a;
@@ -1123,7 +1151,7 @@ function dock(d,id,target,side){
  const a=byId(d,id),b=byId(d,target);
  return relocate(d,ids,dockDelta(a,b,side),[id,target]);
 }
-function slide(d,id,delta,snap=true){
+function slide(d,id,delta,snap=true,preview=false){
  const ids=groupOf(d,id),candidates=[];
  if(snap)for(const m of d.boards){
   if(!ids.has(m.id)||m.kind==='uno')continue;
@@ -1142,10 +1170,10 @@ function slide(d,id,delta,snap=true){
  }
  candidates.sort((a,b)=>a.score-b.score);
  for(const c of candidates){
-  const result=relocate(d,ids,c.offset,c.joint);
+  const result=relocate(d,ids,c.offset,c.joint,preview);
   if(result)return result;
  }
- return relocate(d,ids,delta);
+ return relocate(d,ids,delta,null,preview);
 }
 function release(d,id,other=null){
  const joints=d.joints.filter(j=>!j.includes(id)||other!==null&&!j.includes(other));
@@ -1840,9 +1868,9 @@ function textShape(p,str,d){
  const fs=p.size, bg=d.ed===2?'#fafa70':'#e0f4f6',w=stringWidth(str,fs)+.7;
  return (p.boxed?box(-w/2,-fs*.8,w,fs*1.6,bg,0,ink,.05):'')+lettering(0,0,str,fs,p.color==='black'?ink:colorMap[p.color]);
 }
-function partArt(d,p,hit=false){
+function partArt(d,p,hit=false,rect=null){
  if(p.type==='text'){
-  const b=pageBox(d),[cx,cy]=project(d,p.a),odd=p.rot%2;
+  const b=rect||pageBox(d),[cx,cy]=project(d,p.a),odd=p.rot%2;
   const width=stringWidth(p.value,p.size)+.7, factor=Math.min(1,((odd?b.h:b.w)-.22)/width);
   const dx=(odd?p.size*.8:width/2)*factor+.06,dy=(odd?width/2:p.size*.8)*factor+.06;
   const pos=[clamp(cx,b.x+dx,b.x+b.w-dx),clamp(cy,b.y+dy,b.y+b.h-dy)];
@@ -1861,10 +1889,11 @@ function labelString(d,p){
  if(p.type==='resistor'&&d.ed===2&&resistCode(p.value))return p.value.replace(/(\d)[kK]$/,'$1 k').replace(/(\d)M$/,'$1 M').replace(/(\d)$/,'$1 ')+(p.value.endsWith('Ω')?'':'Ω');
  return p.value||(d.view==='parts'?tr(types[p.type][0]):'');
 }
-function labelInfo(d,p){
+function labelInfo(d,p,rect=null){
  const content=labelString(d,p);if(!content)return null;
  const simple=d.ed===2&&d.view==='parts',fs=simple?.79:.69;
- const rect=pageBox(d),w=Math.min(rect.w-.4,stringWidth(content,fs)+(simple?.24:.53)), h=1.03;
+ rect=rect||pageBox(d);
+ const w=Math.min(rect.w-.4,stringWidth(content,fs)+(simple?.24:.53)), h=1.03;
  const c=center(d,p);
  let offset=p.offset;
  if(!offset){
@@ -1892,19 +1921,20 @@ function labelInfo(d,p){
  const [cx,cy]=plus(c,offset);
  const pos=[clamp(cx,rect.x+w/2+.12,rect.x+rect.w-w/2-.12),clamp(cy,rect.y+.64,rect.y+rect.h-.64)];
  const fs2=Math.min(fs,(w-.22)/stringWidth(content,1));
- return {pos,html:at(pos,(simple?'':box(-w/2,-h/2,w,h,d.ed===2?'#f9f66a':'#e0f4f6',h/2,ink,.06))+
-  lettering(0,-.02,content,fs2,ink,'middle',400,simple?serif:sans))};
+ const body=(simple?'':box(-w/2,-h/2,w,h,d.ed===2?'#f9f66a':'#e0f4f6',h/2,ink,.06))+
+  lettering(0,-.02,content,fs2,ink,'middle',400,simple?serif:sans);
+ return {pos,body,html:at(pos,body)};
 }
-function art(d,interactive=false){
- let content=d.boards?boardScene(d,interactive):board(d), labels='';
+function art(d){
+ const rect=pageBox(d);
+ let content=d.boards?boardScene(d):board(d), labels='';
  for(const p of d.items){
   if(d.view==='parts'&&p.type==='wire')continue;
-  const tag=interactive?' data-part="'+p.id+'"':'';
-  content+='<g'+tag+'>'+partArt(d,p,interactive)+'</g>';
-  const label=labelInfo(d,p);
-  if(label)labels+='<g'+tag+(interactive?' data-label="1"':'')+'>'+label.html+'</g>';
+  content+='<g>'+partArt(d,p,false,rect)+'</g>';
+  const label=labelInfo(d,p,rect);
+  if(label)labels+='<g>'+label.html+'</g>';
  }
- return definitions(interactive?'':content)+content+labels;
+ return definitions(content)+content+labels;
 }
 function svgText(d,metadata=true,scope='',mult=40,bounds=null){
  const {x,y,w,h}=bounds||pageBox(d);
@@ -2027,25 +2057,36 @@ function seamArt(d){
  }
  return art;
 }
-function boardScene(d,interactive){
- const {x,y,w,h}=pageBox(d),old=d.ed===2;
- const back=d.bg==='blue'?(old?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
+function holeDefinition(d){
+ const old=d.ed===2;
  const stamp=d.view==='parts'?box(-.17,-.17,.34,.34,'#eee'):
   box(-.335,-.335,.67,.67,old?'#cfcfcf':'#dedddd')+path('M-.335 .335V-.335H.335L-.335 .335Z',old?'#8c8e93':'#b2b0b0','none')+
   box(-.17,-.17,.34,.34,old?'#3b3c41':'#918f8f');
- let s=box(x,y,w,h,back)+'<defs><g id="bb-hole">'+stamp+'</g></defs>';
- const live=new Set(d.items.flatMap(p=>contacts(p).map(h=>h.join())));
+ return '<defs><g id="bb-hole">'+stamp+'</g></defs>';
+}
+function paperColor(d){
+ return d.bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
+}
+function liveContacts(d){
+ const live=new Set();
+ if(d.view!=='xray')return live;
+ for(const p of d.items)for(const h of contacts(p))live.add(h.join());
  if(d.power)for(const m of d.boards)for(const [a,b] of supplyPins(m))live.add(shifted(origin(m),[a,b]).join());
- let markers='';
- for(const m of d.boards){
-  const attrs=interactive?'data-board="'+m.id+'"':'';
-  s+=at(origin(m),panelArt(d,m,live),0,attrs);
-  if(d.power&&d.view!=='parts')for(const [x,y,pos] of supplyPins(m)){
-   const blocked=d.boards.some(n=>n.id!==m.id&&over(bounds(n),{x:m.x+x-.4,r:m.x+x+.4,y:m.y-2.2,b:m.y}));
-   if(!blocked)markers+=at(origin(m),powerArt(d,x,y,pos),0,attrs);
-  }
+ return live;
+}
+function boardDetails(d,interactive=false){
+ let s=seamArt(d);
+ if(d.power&&d.view!=='parts')for(const m of d.boards)for(const [x,y,pos] of supplyPins(m)){
+  const blocked=d.boards.some(n=>n.id!==m.id&&over(bounds(n),{x:m.x+x-.4,r:m.x+x+.4,y:m.y-2.2,b:m.y}));
+  if(!blocked)s+=at(origin(m),powerArt(d,x,y,pos),0,interactive?'data-board="'+m.id+'"':'');
  }
- return s+seamArt(d)+markers;
+ return s;
+}
+function boardScene(d){
+ const {x,y,w,h}=pageBox(d),live=liveContacts(d);
+ let s=box(x,y,w,h,paperColor(d))+holeDefinition(d);
+ for(const m of d.boards)s+=at(origin(m),panelArt(d,m,live));
+ return s+boardDetails(d);
 }
 // A two-lead off-board callout (Fig. 27-2). The words stay upright and the
 // two entry points follow the direction from each socket to the box.
@@ -2267,10 +2308,22 @@ function properties(p){
  s+='<div class="subtools">'+btn('rotate',tr('旋转'),'rotate')+btn('copy',tr('复制'),'copy')+btn('front',tr('置于顶层'),'front')+btn('back',tr('置于底层'),'back')+btn('trash',tr('删除'),'trash','danger')+'</div></section>';
  return s;
 }
+let styleNode,styleKey,styleKit;
 function inspect(){
  const p=current();
  const wireOpts=tool==='wire'?'<section class="block">'+configHead(tr('绘制跳线'),btn('select',tr('结束接线'),'close'))+swatches('wireColor',wireColor)+choices('wireStyle',wireStyle,routing(),'full')+'<p class="note">'+tr('依次点击两个孔位。按住 Shift 点击可以添加折点。')+'</p></section>':'';
- $('inspector').innerHTML=boardInspector()+styles()+(p?properties(p):wireOpts+boardSettings());
+ // The two SVG style thumbnails depend on the style and artwork, not on
+ // which component is selected. Keep them mounted across edits.
+ const panel=$('inspector'),key=[language,D.ed,D.rails,!!D.boards,D.marks,artworkActive].join();
+ if(key!==styleKey||styleKit!==customArtwork){
+  panel.innerHTML=styles();
+  styleNode=panel.firstElementChild;styleKey=key;styleKit=customArtwork;
+ }else{
+  while(styleNode.previousElementSibling)styleNode.previousElementSibling.remove();
+  while(styleNode.nextElementSibling)styleNode.nextElementSibling.remove();
+ }
+ if(boardSelection)panel.insertAdjacentHTML('afterbegin',boardInspector());
+ panel.insertAdjacentHTML('beforeend',p?properties(p):wireOpts+boardSettings());
 }
 
 const artworkEnabledKey=artworkKey+'.active';
@@ -2390,6 +2443,7 @@ function boardChooser(d,id){
   d.boards.map(m=>'<option value="'+m.id+'" '+(m.id===id?'selected':'')+'>'+boardRef(m)+' · '+moduleTitle(m)+'</option>').join('')+'</select>';
 }
 function boardInspector(){
+ if(!boardSelection)return '';
  const d=workspace(D),id=boardSelection,m=byId(d,id);
  if(!m)return '';
  const ids=groupOf(d,id);
@@ -2501,16 +2555,22 @@ function startBoardDrag(e,pos){
 }
 function previewBoard(g,delta,free){
  const shift=delta.map(n=>Math.round(2*n/px)/2);
- const next=slide(g.source,g.module,shift,!free);
+ if(g.shift&&eq(shift,g.shift)&&free===g.free)return;
+ g.shift=shift;g.free=free;
+ if(!D.boards)canvas.draw(g.source);
+ const next=slide(g.source,g.module,shift,!free,true);
  g.invalid=!next;
  D=next||g.source;
  g.snapped=!!next&&next.joints.length>g.source.joints.length;
- draw();
- $('position').textContent=g.invalid?tr('板件重叠'):g.snapped?tr('松开拼接'):boardRef(byId(D,g.module));
+ canvas.moveBoards(D,g.source);
+ feedback();
+ showPosition(g.invalid?tr('板件重叠'):g.snapped?tr('松开拼接'):boardRef(byId(D,g.module)));
 }
 function finishBoard(g){
  $('position').textContent='';
- if(!g.moved||g.invalid||!g.source.boards.some(m=>!eq(origin(m),origin(byId(D,m.id))))&&!g.snapped){
+ if(!g.moved)return;
+ if(!g.invalid&&!D.items.every(p=>fitsModules(D,p)))g.invalid=true;
+ if(g.invalid||!g.source.boards.some(m=>!eq(origin(m),origin(byId(D,m.id))))&&!g.snapped){
   D=JSON.parse(g.before);
   if(g.invalid)toast(tr('板件重叠或超出范围，请先挪出空间'));
   redraw();return;
@@ -2529,6 +2589,147 @@ function redrawAnchored(){
  pan=plus(pan,scale(minus(now,prev),oldScale));
  redraw();
 }
+
+// Retain SVG elements between edits. Export still renders a fresh, self-contained
+// SVG. Only the editor needs stable DOM nodes, hit targets and drag transforms.
+const canvas=(()=>{
+ const root=$('drawing');
+ const bodies=new Map(),labels=new Map(),modules=new Map();
+ const contents=new WeakMap();
+ function put(node,html){
+  if(contents.get(node)===html)return;
+  node.innerHTML=html;
+  contents.set(node,html);
+ }
+ function groupNode(parent){
+  const node=document.createElementNS('http://www.w3.org/2000/svg','g');
+  parent.appendChild(node);
+  return node;
+ }
+ const paints=groupNode(root),sheet=groupNode(root),stamp=groupNode(root),boards=groupNode(root);
+ const details=groupNode(root),parts=groupNode(root),captions=groupNode(root);
+ function element(nodes,parent,id){
+  let node=nodes.get(id);
+  if(!node){
+   node=groupNode(parent);
+   nodes.set(id,node);
+   if(nodes===modules)node.dataset.board=id;
+   else node.dataset.part=id;
+   if(nodes===labels)node.dataset.label='1';
+  }
+  return node;
+ }
+ function remove(nodes,id){
+  nodes.get(id)?.remove();
+  nodes.delete(id);
+ }
+ // Reordering parts only changes paint order, keeping their internal paths.
+ function sync(nodes,parent,list){
+  const seen=new Set();
+  let cursor=parent.firstElementChild;
+  for(const {id} of list){
+   const node=nodes.get(id);
+   if(!node)continue;
+   seen.add(id);
+   if(cursor!==node)parent.insertBefore(node,cursor);
+   cursor=node.nextElementSibling;
+  }
+  for(const id of nodes.keys())if(!seen.has(id))remove(nodes,id);
+ }
+ function position(node,xy){
+  const next='translate('+xy+')';
+  if(node.getAttribute('transform')!==next)node.setAttribute('transform',next);
+ }
+ let singleKey='';
+ function background(d,b,dragging=false){
+  if(!d.boards){
+   if(modules.size){sync(modules,boards,[]);put(details,'');put(stamp,'')}
+   const key=JSON.stringify([d.ed,d.rails,d.rows,d.view,d.bg,d.marks,d.power,d.voltage]);
+   if(key!==singleKey||d.view==='xray')put(sheet,board(d));
+   singleKey=key;
+   return;
+  }
+  singleKey='';
+  put(sheet,box(b.x,b.y,b.w,b.h,paperColor(d)));
+  put(stamp,holeDefinition(d));
+  const xray=d.view==='xray',tracks=new Map();
+  let live;
+  if(xray&&!dragging){
+   live=liveContacts(d);
+   const {index}=layout(d);
+   for(const key of live){
+    const {m,bus}=index.get(key);
+    tracks.set(m.id,(tracks.get(m.id)||'')+','+bus);
+   }
+  }
+  for(const m of d.boards){
+   const node=element(modules,boards,m.id);
+   const key=[d.ed,d.view,d.marks,m.kind,m.rows,!!m.standard,!!m.right].join();
+   // A rigid translation preserves the local copper strips in X-ray mode.
+   const active=tracks.get(m.id);
+   if(node.panelKey!==key||xray&&!dragging&&node.active!==active){
+    live??=liveContacts(d);
+    put(node,panelArt(d,m,live));
+    node.panelKey=key;
+    node.active=active;
+   }
+   position(node,origin(m));
+  }
+  if(!dragging)sync(modules,boards,d.boards);
+  put(details,boardDetails(d,true));
+ }
+ function caption(d,p,b){
+  const label=labelInfo(d,p,b);
+  if(!label){remove(labels,p.id);return}
+  const node=element(labels,captions,p.id);
+  put(node,label.body);
+  position(node,label.pos);
+ }
+ function renderPart(d,p,b){
+  const node=element(bodies,parts,p.id);
+  node.removeAttribute('transform');
+  put(node,partArt(d,p,true,b));
+  caption(d,p,b);
+ }
+ function draw(d){
+  const b=pageBox(d);
+  put(paints,definitions());
+  background(d,b);
+  const visible=d.view==='parts'?d.items.filter(p=>p.type!=='wire'):d.items;
+  for(const p of visible){
+   renderPart(d,p,b);
+   bodies.get(p.id).stretched=false;
+  }
+  sync(bodies,parts,visible);sync(labels,captions,visible);
+ }
+ function edit(d,p){
+  const b=pageBox(d);
+  if(d.view==='xray')background(d,b);
+  else if(d.boards)put(sheet,box(b.x,b.y,b.w,b.h,paperColor(d)));
+  renderPart(d,p,b);
+ }
+ function moveBoards(d,source){
+  const b=pageBox(d);
+  background(d,b,true);
+  for(let i=0;i<d.items.length;i++){
+   const p=d.items[i],from=source.items[i],node=bodies.get(p.id);
+   if(!node)continue;
+   const delta=precise(minus(p.a,from.a));
+   // Cross-board leads stretch but a fully mounted part only translates.
+   // Always regenerate flexible bridges so moving back to the origin also
+   // restores the initial route. Text and captions can clamp to a page edge.
+   if(p.type==='text'||bridgeTypes.includes(p.type)&&p.b&&
+      (!eq(delta,precise(minus(p.b,from.b)))||node.stretched)){
+    node.stretched=true;
+    renderPart(d,p,b);
+   }else{
+    if(delta[0]||delta[1]||node.hasAttribute('transform'))position(node,delta);
+    caption(d,p,b);
+   }
+  }
+ }
+ return {draw,edit,moveBoards,body:id=>bodies.get(id)};
+})();
 
 // Editing transactions keep the entire drawing, including the style, undoable.
 let px=1;
@@ -2558,9 +2759,11 @@ function setPosition(){
  px=Math.max(1,Math.min((W-42)/b.w,(H-keep)/b.h))*zoom;
  const width=b.w*px,height=b.h*px;
  pan=[clamp(pan[0],-(W+width)/2+65,(W+width)/2-65),clamp(pan[1],-(H+height)/2+95,(H+height)/2-95)];
- $sheet.setAttribute('viewBox',[b.x,b.y,b.w,b.h].join(' '));
+ const viewBox=[b.x,b.y,b.w,b.h].join(' ');
+ if($sheet.getAttribute('viewBox')!==viewBox)$sheet.setAttribute('viewBox',viewBox);
  Object.assign($sheet.style,{width:width+'px',height:height+'px',top:((H-height)/2+pan[1])+'px',left:((W-width)/2+pan[0])+'px'});
- $('scaleBtn').textContent=Math.round(100*zoom)+'%';
+ const percent=Math.round(100*zoom)+'%';
+ if($('scaleBtn').textContent!==percent)$('scaleBtn').textContent=percent;
 }
 function zoomTo(f,x,y){
  const z=clamp(zoom*f,.3,9);
@@ -2576,11 +2779,11 @@ function loc(e){
  return [(e.clientX-r.left)/px+b.x,(e.clientY-r.top)/px+b.y];
 }
 function inside(pos){
- const b=pageBox(D);return pos[0]>=b.x&&pos[0]<=b.x+b.w&&pos[1]>=b.y&&pos[1]<=b.y+b.h;
+ const b=$sheet.viewBox.baseVal;return pos[0]>=b.x&&pos[0]<=b.x+b.width&&pos[1]>=b.y&&pos[1]<=b.y+b.height;
 }
 function draw(){
  $sheet.classList.toggle('clear',D.bg==='clear');
- $('drawing').innerHTML=art(D,true);
+ canvas.draw(D);
  feedback();
 }
 function redraw(fit=false){
@@ -2608,10 +2811,11 @@ function handle(pos,which,kind=0){
   dot(...pos,r,kind===2?'#14796d':'white','#0e7668',clamp(1.65/px,.045,.1))+
   (kind===1?at(pos,path('M-.095 0H.095M0 -.095V.095','none','#12675d',.047)):'')+'</g>';
 }
+let lastFeedback='';
 function feedback(extra=''){
  const p=current();let s=boardOutline();
  if(p){
-  const el=$('drawing').querySelector('[data-part="'+p.id+'"]:not([data-label])');
+  const el=canvas.body(p.id);
   if(el&&p.type!=='wire'){
    const b=el.getBBox(),pad=.2;
    s+='<rect x="'+(b.x-pad)+'" y="'+(b.y-pad)+'" width="'+(b.width+pad*2)+'" height="'+(b.height+pad*2)+'" rx=".27" fill="#248a720c" stroke="#0d7b6e" stroke-dasharray=".21 .13" stroke-width="'+clamp(1.4/px,.037,.114)+'"/>';
@@ -2624,7 +2828,8 @@ function feedback(extra=''){
   if(p.b)s+=handle(project(D,p.a),'a')+handle(project(D,p.b),'b');
   else for(const h of contacts(p))s+=dot(...project(D,h),.21,'#e2fff388','#0d796b',.05);
  }
- $('feedback').innerHTML=s+extra;
+ s+=extra;
+ if(lastFeedback!==s){$('feedback').innerHTML=s;lastFeedback=s}
 }
 function ring(pt){
  return dot(...project(D,pt),.45,'#2eaf9833','#118572',.096)+dot(...project(D,pt),.13,'#00826e');
@@ -2774,7 +2979,7 @@ function occupied(p){
  return contacts(p).find(h=>used.has(h.join()));
 }
 function translate(p,delta){
- const q=clone(p);
+ const q={...p};
  const move=h=>unproject(D,plus(project(D,h),delta)).map(round);
  q.a=move(p.a);
  if(p.b)q.b=move(p.b);
@@ -2787,7 +2992,7 @@ function tryMove(p,delta){
  // End pins remain on real holes while an entire object is moved.
  let best=null,score=Infinity;
  if(D.boards){
-  for(const h of holes(D)){
+  for(const {at:h} of nearbySockets(D,target,1.25)){
    const cost=dist(h,target);
    if(cost>1.25||cost>=score)continue;
    const q=translate(p,minus(h,p.a));
@@ -2891,10 +3096,10 @@ function grab(e,kind,extra={}){
  if(e.target instanceof Element&&e.target.isConnected)e.target.setPointerCapture?.(e.pointerId);
  e.preventDefault();
 }
-function preview(e,pos){
+function preview(e,pos,h=null){
  if(!inside(pos)){feedback();return}
- const h=nearest(D,pos);
  if(tool==='wire'){
+  h??=nearest(D,pos);
   if(D.boards&&dist(h,pos)>1.15&&!wireStart){feedback();return}
   if(!wireStart){feedback(ring(h));return}
   const end=project(D,h);
@@ -2932,8 +3137,8 @@ $stage.addEventListener('pointerdown',e=>{
  const pos=loc(e);
  if(space||tool==='hand'||e.button===1){grab(e,'pan',{origin:pan});cursor();return}
  if(!inside(pos)){if(tool==='select')pick(null);return}
- const h=nearest(D,pos);
  if(tool==='wire'){
+  const h=nearest(D,pos);
   if(D.boards&&dist(h,pos)>1.15&&!(wireStart&&e.shiftKey)){toast(tr('请靠近孔位接线'));return}
   if(wireStart){
    if(e.shiftKey){
@@ -2961,26 +3166,39 @@ $stage.addEventListener('pointerdown',e=>{
  const info=isLabel?labelInfo(D,p):null;
  grab(e,kind,{p,original:clone(p),before:snapshot(),handleKey,anchor:info?.pos});
 });
+function showPosition(value){
+ const el=$('position');
+ if(el.textContent!==value)el.textContent=value;
+}
+// A drag can deliver several input samples between display refreshes. Keep
+// the newest sample and flush it synchronously on release, including touch.
 window.addEventListener('pointermove',e=>{
  if($dialog.open)return;
- const pos=loc(e),onPaper=inside(pos);
- if(!drag){
-  if($stage.contains(e.target)){
-   if(onPaper){
-    const h=nearest(D,pos);
-    $('position').textContent=dist(project(D,h),pos)<.66?pinName(h,D):'';
-   }else $('position').textContent='';
-   if(tool!=='select'&&tool!=='hand')preview(e,pos);
-  }
+ const g=drag;
+ if(!g){
+  if(!$stage.contains(e.target))return;
+  const pos=loc(e),h=inside(pos)?nearest(D,pos):null;
+  showPosition(h&&dist(project(D,h),pos)<.66?pinName(h,D):'');
+  if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
   return;
  }
- if(e.pointerId!==drag.id)return;
- const g=drag,delta=[e.clientX-g.x,e.clientY-g.y];
- if(Math.hypot(...delta)>3)g.moved=true;
- if(!g.moved)return;
- lastBend=null;
- if(g.kind==='board'){previewBoard(g,delta,e.altKey);cursor();return}
+ if(e.pointerId!==g.id)return;
+ if(!g.moved){
+  if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<=3)return;
+  g.moved=true;lastBend=null;
+  if(g.kind==='board')cursor();
+ }
+ g.pending=e;
+ if(!g.frame)g.frame=requestAnimationFrame(()=>{
+  g.frame=null;
+  if(drag===g)moveDrag(g,g.pending);
+ });
+});
+function moveDrag(g,e){
+ const delta=[e.clientX-g.x,e.clientY-g.y];
+ if(g.kind==='board'){previewBoard(g,delta,e.altKey);return}
  if(g.kind==='pan'){pan=plus(g.origin,delta);setPosition();return}
+ const pos=loc(e),onPaper=inside(pos);
  if(g.kind==='palette'||g.kind==='wire'){
   const f=$('floating');
   if(g.kind==='palette'&&!onPaper){
@@ -2989,7 +3207,7 @@ window.addEventListener('pointermove',e=>{
   preview(e,pos);return;
  }
  const {p,original,handleKey}=g;
- let q=clone(original),extra='';
+ let q={...original},extra='';
  if(g.kind==='handle'){
   if(handleKey==='a'||handleKey==='b'){
    q[handleKey]=nearest(D,pos);extra=ring(q[handleKey]);
@@ -2998,34 +3216,41 @@ window.addEventListener('pointermove',e=>{
     g.invalid=dist(q[handleKey],pos)>1.15||!fits(D,q);
     if(g.invalid){
      Object.assign(p,original);if(!original.body)delete p.body;
-     draw();feedback(dot(...q[handleKey],.48,'#ab434331','#b83232',.1));
-     $('position').textContent=tr('无法连接');return;
+     canvas.edit(D,p);feedback(dot(...q[handleKey],.48,'#ab434331','#b83232',.1));
+     showPosition(tr('无法连接'));return;
     }
    }
-   $('position').textContent=pinName(q[handleKey],D);
+   showPosition(pinName(q[handleKey],D));
   }else{
    const add=handleKey.startsWith('add'),idx=Number(handleKey.slice(3));
    if(add&&q.via.length>=64)return;
-   const point=gridPoint(pos);q.via.splice(idx,add?0:1,point);
+   const point=gridPoint(pos);q.via=original.via.slice();q.via.splice(idx,add?0:1,point);
   }
  }else if(g.kind==='body'){
   q.body=plus(bodyOffset(D,original),minus(pos,g.start)).map(round);
  }else if(g.kind==='label'){
   q.offset=minus(plus(g.anchor,minus(pos,g.start)),center(D,p)).map(round);
  }else q=tryMove(original,minus(pos,g.start));
- if(D.boards&&g.kind==='move'&&!q){g.invalid=true;Object.assign(p,original);draw();return}
+ if(D.boards&&g.kind==='move'&&!q){
+  if(!g.invalid){g.invalid=true;Object.assign(p,original);canvas.edit(D,p);feedback()}
+  return;
+ }
  if(q&&boardFit(q)){
+  if(!g.invalid&&g.kind==='move'&&eq(p.a,q.a))return;
   g.invalid=false;
   Object.assign(p,q);
-  draw();
-  if(extra)feedback(extra);
-  if(g.kind==='move'&&p.type!=='text')$('position').textContent=pinName(p.a,D);
+  canvas.edit(D,p);feedback(extra);
+  if(g.kind==='move'&&p.type!=='text')showPosition(pinName(p.a,D));
  }
-});
+}
 function finishDrag(e,canceled=false){
  const g=drag;if(!g||g.id!==e.pointerId)return;
+ if(g.frame){
+  cancelAnimationFrame(g.frame);
+  if(!canceled)moveDrag(g,g.pending);
+ }
  drag=null;
- const pos=loc(e);
+ const pos=g.kind==='palette'||g.kind==='wire'?loc(e):null;
  $('floating').style.display='none';
  if(canceled){
   if(g.before)D=JSON.parse(g.before);resetTool();redraw();return;
@@ -3043,7 +3268,12 @@ function finishDrag(e,canceled=false){
    D=JSON.parse(g.before);redraw();
    toast(g.kind==='handle'&&!bridgeTypes.includes(g.p.type)?tr('小型元件不能跨接独立的板件'):tr('此处没有足够的孔位'));return;
   }
-  remember(g.before);if(D.boards)redrawAnchored();else{inspect();refreshTools()}
+  remember(g.before);
+  // The live part and its caption are already current. Only expanding or
+  // shrinking the paper can change the placement of other captions.
+  const b=pageBox(D),v=$sheet.viewBox.baseVal;
+  if(D.boards&&[b.x-v.x,b.y-v.y,b.w-v.width,b.h-v.height].some(n=>Math.abs(n)>.0001))redrawAnchored();
+  else{inspect();refreshTools()}
   const used=occupied(g.p);
   if(used&&!['label','body'].includes(g.kind))toast(pinName(used,D)+' '+tr('已有引脚，当前为叠放绘制'));
  }

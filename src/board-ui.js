@@ -68,6 +68,7 @@ function boardChooser(d,id){
   d.boards.map(m=>'<option value="'+m.id+'" '+(m.id===id?'selected':'')+'>'+boardRef(m)+' · '+moduleTitle(m)+'</option>').join('')+'</select>';
 }
 function boardInspector(){
+ if(!boardSelection)return '';
  const d=workspace(D),id=boardSelection,m=byId(d,id);
  if(!m)return '';
  const ids=groupOf(d,id);
@@ -179,16 +180,22 @@ function startBoardDrag(e,pos){
 }
 function previewBoard(g,delta,free){
  const shift=delta.map(n=>Math.round(2*n/px)/2);
- const next=slide(g.source,g.module,shift,!free);
+ if(g.shift&&eq(shift,g.shift)&&free===g.free)return;
+ g.shift=shift;g.free=free;
+ if(!D.boards)canvas.draw(g.source);
+ const next=slide(g.source,g.module,shift,!free,true);
  g.invalid=!next;
  D=next||g.source;
  g.snapped=!!next&&next.joints.length>g.source.joints.length;
- draw();
- $('position').textContent=g.invalid?tr('板件重叠'):g.snapped?tr('松开拼接'):boardRef(byId(D,g.module));
+ canvas.moveBoards(D,g.source);
+ feedback();
+ showPosition(g.invalid?tr('板件重叠'):g.snapped?tr('松开拼接'):boardRef(byId(D,g.module)));
 }
 function finishBoard(g){
  $('position').textContent='';
- if(!g.moved||g.invalid||!g.source.boards.some(m=>!eq(origin(m),origin(byId(D,m.id))))&&!g.snapped){
+ if(!g.moved)return;
+ if(!g.invalid&&!D.items.every(p=>fitsModules(D,p)))g.invalid=true;
+ if(g.invalid||!g.source.boards.some(m=>!eq(origin(m),origin(byId(D,m.id))))&&!g.snapped){
   D=JSON.parse(g.before);
   if(g.invalid)toast(tr('板件重叠或超出范围，请先挪出空间'));
   redraw();return;

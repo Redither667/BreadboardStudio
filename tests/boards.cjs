@@ -51,13 +51,40 @@ async function test(){
   await click('[data-dock="left"]');assert.deepEqual((await draft()).items[0].a,[-4,1]);
   await load(4);await shot('uno');
   d=await draft();assert.equal(d.boards[0].kind,'uno');assert.deepEqual(d.items[1].a,[20,11.4]);
+  // A burst of events ending before the next paint must commit the last
+  // coordinates once. A pending move followed by cancellation must not commit.
+  async function quickDrag(end){
+   await page.evaluate(()=>window.addEventListener('pointerdown',e=>window.testId=e.pointerId,{once:true}));
+   await page.mouse.move(...await pos([9,9]));await page.mouse.down();
+   await page.evaluate(end=>{
+    const mat=document.querySelector('#sheet').getScreenCTM();
+    const send=(type,n)=>{
+     const pt=new DOMPoint(9+n/8,9+n/16).matrixTransform(mat);
+     window.dispatchEvent(new PointerEvent(type,{pointerId:testId,clientX:pt.x,clientY:pt.y}));
+    };
+    for(let n=1;n<=16;n++)send('pointermove',n);
+    send(end,16);
+   },end);
+   await page.mouse.up();
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  }
+  await quickDrag('pointerup');
+  assert.deepEqual((await draft()).items[1].a,[22,12.4]);
+  await act('undo');assert.deepEqual(await draft(),d);
+  await quickDrag('pointercancel');assert.deepEqual(await draft(),d);
+  await click('[data-mode="xray"]');
+  const lit=()=>page.locator('#drawing [data-board="1"] [fill="#ffab27"]').count();
+  assert.equal(await lit(),2);
   await act('wire');await tap([1,25]);await tap([27.5,20]);
+  assert.equal(await lit(),3);
   assert.deepEqual((await draft()).items.at(-1).a,[1,25]);
   await drag([9,9],[10,10.5]);
   d=await draft();assert.deepEqual(d.items[1].a,[21,12.9]);assert.deepEqual(d.items[1].b,[27.5,13]);
   assert.deepEqual(d.items.at(-1).a,[2,26.5]);assert.deepEqual(d.items.at(-1).b,[27.5,20]);
   assert.equal(d.boards[1].x,26);
-  await act('undo');await act('undo');await page.reload();await shot('uno-after');
+  assert.equal(await lit(),3);
+  await act('undo');await act('undo');assert.equal(await lit(),2);
+  await click('[data-mode="board"]');await page.reload();await shot('uno-after');
   for(const mode of ['xray','parts','board'])await click('[data-mode="'+mode+'"]');
   const svg=await saved(async()=>{await act('export');await click('#exportNow')});
   const content=fs.readFileSync(svg,'utf8');assert(content.includes('ATmega328P'));assert(!/data-board=|NaN|undefined/.test(content));

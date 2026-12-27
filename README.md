@@ -80,8 +80,11 @@ node tests/assemblies.cjs
 node tests/browser.cjs
 node tests/boards.cjs
 node tests/locales.cjs
+node tests/performance.cjs
 ```
+
+性能检查在 Chrome 里分别拖动 555、三块板中的电阻和整组板件，再检查透视图。默认检查拖动期间孔位节点能否复用。用 `node tests/performance.cjs 旧版.html` 可测量已有版本。比较同一台机器上的 `taskMsPerMove`，它统计每次指针移动平均占用渲染进程主线程的毫秒数。
 
 GitHub Pages 从 main 分支的 docs 目录发布。构建时会更新 docs/index.html、对照图和本地的面包板工坊.html。若根目录有 artwork.local.json，只有本地 HTML 会内嵌该文件。请保持本地文件处于 Git 忽略列表内。
 
-[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。
+[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。

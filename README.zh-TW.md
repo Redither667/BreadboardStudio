@@ -35,4 +35,6 @@
 
 執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs` 和 `node tests/assemblies.cjs`，瀏覽器測試（包含 `tests/boards.cjs`）另需 Playwright 與 Chrome。
 
+執行 `node tests/performance.cjs` 可量測拖曳效能並檢查 SVG 元素是否重複使用。也可在指令後加上舊版 HTML 的路徑來比較。
+
 [四種版式](四种版式.svg) · [元件對照](元件对照.svg) · [短接腳](引脚对照.svg) · [主體位置](主体位置.svg) · [晶片缺口](芯片缺口.svg)

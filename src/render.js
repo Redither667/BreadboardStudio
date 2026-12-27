@@ -313,9 +313,9 @@ function textShape(p,str,d){
  const fs=p.size, bg=d.ed===2?'#fafa70':'#e0f4f6',w=stringWidth(str,fs)+.7;
  return (p.boxed?box(-w/2,-fs*.8,w,fs*1.6,bg,0,ink,.05):'')+lettering(0,0,str,fs,p.color==='black'?ink:colorMap[p.color]);
 }
-function partArt(d,p,hit=false){
+function partArt(d,p,hit=false,rect=null){
  if(p.type==='text'){
-  const b=pageBox(d),[cx,cy]=project(d,p.a),odd=p.rot%2;
+  const b=rect||pageBox(d),[cx,cy]=project(d,p.a),odd=p.rot%2;
   const width=stringWidth(p.value,p.size)+.7, factor=Math.min(1,((odd?b.h:b.w)-.22)/width);
   const dx=(odd?p.size*.8:width/2)*factor+.06,dy=(odd?width/2:p.size*.8)*factor+.06;
   const pos=[clamp(cx,b.x+dx,b.x+b.w-dx),clamp(cy,b.y+dy,b.y+b.h-dy)];
@@ -334,10 +334,11 @@ function labelString(d,p){
  if(p.type==='resistor'&&d.ed===2&&resistCode(p.value))return p.value.replace(/(\d)[kK]$/,'$1 k').replace(/(\d)M$/,'$1 M').replace(/(\d)$/,'$1 ')+(p.value.endsWith('Ω')?'':'Ω');
  return p.value||(d.view==='parts'?tr(types[p.type][0]):'');
 }
-function labelInfo(d,p){
+function labelInfo(d,p,rect=null){
  const content=labelString(d,p);if(!content)return null;
  const simple=d.ed===2&&d.view==='parts',fs=simple?.79:.69;
- const rect=pageBox(d),w=Math.min(rect.w-.4,stringWidth(content,fs)+(simple?.24:.53)), h=1.03;
+ rect=rect||pageBox(d);
+ const w=Math.min(rect.w-.4,stringWidth(content,fs)+(simple?.24:.53)), h=1.03;
  const c=center(d,p);
  let offset=p.offset;
  if(!offset){
@@ -365,19 +366,20 @@ function labelInfo(d,p){
  const [cx,cy]=plus(c,offset);
  const pos=[clamp(cx,rect.x+w/2+.12,rect.x+rect.w-w/2-.12),clamp(cy,rect.y+.64,rect.y+rect.h-.64)];
  const fs2=Math.min(fs,(w-.22)/stringWidth(content,1));
- return {pos,html:at(pos,(simple?'':box(-w/2,-h/2,w,h,d.ed===2?'#f9f66a':'#e0f4f6',h/2,ink,.06))+
-  lettering(0,-.02,content,fs2,ink,'middle',400,simple?serif:sans))};
+ const body=(simple?'':box(-w/2,-h/2,w,h,d.ed===2?'#f9f66a':'#e0f4f6',h/2,ink,.06))+
+  lettering(0,-.02,content,fs2,ink,'middle',400,simple?serif:sans);
+ return {pos,body,html:at(pos,body)};
 }
-function art(d,interactive=false){
- let content=d.boards?boardScene(d,interactive):board(d), labels='';
+function art(d){
+ const rect=pageBox(d);
+ let content=d.boards?boardScene(d):board(d), labels='';
  for(const p of d.items){
   if(d.view==='parts'&&p.type==='wire')continue;
-  const tag=interactive?' data-part="'+p.id+'"':'';
-  content+='<g'+tag+'>'+partArt(d,p,interactive)+'</g>';
-  const label=labelInfo(d,p);
-  if(label)labels+='<g'+tag+(interactive?' data-label="1"':'')+'>'+label.html+'</g>';
+  content+='<g>'+partArt(d,p,false,rect)+'</g>';
+  const label=labelInfo(d,p,rect);
+  if(label)labels+='<g>'+label.html+'</g>';
  }
- return definitions(interactive?'':content)+content+labels;
+ return definitions(content)+content+labels;
 }
 function svgText(d,metadata=true,scope='',mult=40,bounds=null){
  const {x,y,w,h}=bounds||pageBox(d);

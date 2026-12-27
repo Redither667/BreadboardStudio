@@ -112,25 +112,36 @@ function seamArt(d){
  }
  return art;
 }
-function boardScene(d,interactive){
- const {x,y,w,h}=pageBox(d),old=d.ed===2;
- const back=d.bg==='blue'?(old?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
+function holeDefinition(d){
+ const old=d.ed===2;
  const stamp=d.view==='parts'?box(-.17,-.17,.34,.34,'#eee'):
   box(-.335,-.335,.67,.67,old?'#cfcfcf':'#dedddd')+path('M-.335 .335V-.335H.335L-.335 .335Z',old?'#8c8e93':'#b2b0b0','none')+
   box(-.17,-.17,.34,.34,old?'#3b3c41':'#918f8f');
- let s=box(x,y,w,h,back)+'<defs><g id="bb-hole">'+stamp+'</g></defs>';
- const live=new Set(d.items.flatMap(p=>contacts(p).map(h=>h.join())));
+ return '<defs><g id="bb-hole">'+stamp+'</g></defs>';
+}
+function paperColor(d){
+ return d.bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
+}
+function liveContacts(d){
+ const live=new Set();
+ if(d.view!=='xray')return live;
+ for(const p of d.items)for(const h of contacts(p))live.add(h.join());
  if(d.power)for(const m of d.boards)for(const [a,b] of supplyPins(m))live.add(shifted(origin(m),[a,b]).join());
- let markers='';
- for(const m of d.boards){
-  const attrs=interactive?'data-board="'+m.id+'"':'';
-  s+=at(origin(m),panelArt(d,m,live),0,attrs);
-  if(d.power&&d.view!=='parts')for(const [x,y,pos] of supplyPins(m)){
-   const blocked=d.boards.some(n=>n.id!==m.id&&over(bounds(n),{x:m.x+x-.4,r:m.x+x+.4,y:m.y-2.2,b:m.y}));
-   if(!blocked)markers+=at(origin(m),powerArt(d,x,y,pos),0,attrs);
-  }
+ return live;
+}
+function boardDetails(d,interactive=false){
+ let s=seamArt(d);
+ if(d.power&&d.view!=='parts')for(const m of d.boards)for(const [x,y,pos] of supplyPins(m)){
+  const blocked=d.boards.some(n=>n.id!==m.id&&over(bounds(n),{x:m.x+x-.4,r:m.x+x+.4,y:m.y-2.2,b:m.y}));
+  if(!blocked)s+=at(origin(m),powerArt(d,x,y,pos),0,interactive?'data-board="'+m.id+'"':'');
  }
- return s+seamArt(d)+markers;
+ return s;
+}
+function boardScene(d){
+ const {x,y,w,h}=pageBox(d),live=liveContacts(d);
+ let s=box(x,y,w,h,paperColor(d))+holeDefinition(d);
+ for(const m of d.boards)s+=at(origin(m),panelArt(d,m,live));
+ return s+boardDetails(d);
 }
 // A two-lead off-board callout (Fig. 27-2). The words stay upright and the
 // two entry points follow the direction from each socket to the box.

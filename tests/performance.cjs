@@ -5,17 +5,31 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
 const {chromium}=require('playwright');
 const src=['locale','model','boards','artwork','profiles','render','more','panels'].map(
  name=>fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8')).join('\n');
-const {workspace,sample,createBoard,makePart,readProject}=Function(src+'\nreturn {workspace,sample,createBoard,makePart,readProject}')();
-function large(){
+const {workspace,sample,createBoard,makePart,readProject,socketsOf,center}=Function(src+
+ '\nreturn {workspace,sample,createBoard,makePart,readProject,socketsOf,center}')();
+function large(legacy){
  const d=workspace(sample(1));
+ // A pre-profile build can only read the original v2 housing dimensions.
+ if(legacy){
+  d.boards[1].x+=.5;
+  for(const m of d.boards)delete m.profile;
+ }
+ let jumper;
  for(const x of [20,45]){
   createBoard(d,'full',x,-1);
-  for(const col of [5,12])for(let i=0;i<20;i++){
-   const y=i*3+3.5;
-   d.items.push(makePart(d,'resistor',[x+col,y],[x+col+4,y]));
+  const [field,left,right]=d.boards.slice(-3);
+  if(legacy){
+   field.x=x+3.5;left.x=x;right.x=x+17.5;
+   for(const m of [field,left,right])delete m.profile;
+  }
+  const pins=new Map(socketsOf(field).map(p=>[p.name,p.at]));
+  jumper??=pins.get('A8');
+  for(const [a,b] of [['A','E'],['F','J']])for(let i=0;i<20;i++){
+   const row=i*3+4;
+   d.items.push(makePart(d,'resistor',pins.get(a+row),pins.get(b+row)));
   }
  }
- d.items.push(makePart(d,'wire',[11,7],[25,7.5]));
+ d.items.push(makePart(d,'wire',[11,7],jumper));
  return readProject(d);
 }
 async function run(browser,file,name,d,start,dy,part){
@@ -75,8 +89,10 @@ async function run(browser,file,name,d,start,dy,part){
  const file=process.argv[2]||path.join(__dirname,'../docs/index.html');
  try{
   await run(browser,file,'555',sample(1),[5.5,8.5],6,true);
-  await run(browser,file,'resistor',large(),[27,3.5],12,true);
-  await run(browser,file,'assembly',large(),[30.5,25],12,false);
-  await run(browser,file,'xray',{...large(),view:'xray'},[27,3.5],12,true);
+  const project=large(!fs.readFileSync(file,'utf8').includes('const boardSpecs='));
+  const part=center(project,project.items[23]);
+  await run(browser,file,'resistor',project,part,12,true);
+  await run(browser,file,'assembly',project,[30.5,25],12,false);
+  await run(browser,file,'xray',{...project,view:'xray'},part,12,true);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

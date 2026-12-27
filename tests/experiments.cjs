@@ -5,8 +5,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const source=['locale','model','boards','artwork','profiles','render','more','panels','experiments']
  .map(f=>fs.readFileSync(path.join(__dirname,'../src',f+'.js'),'utf8')).join('\n');
-const {bookExamples,workspace,socket,contacts,readProject,svgText,supplyPins,origin,plus}=
- Function(source+'\nreturn {bookExamples,workspace,socket,contacts,readProject,svgText,supplyPins,origin,plus}')();
+const {bookExamples,workspace,socket,contacts,readProject,svgText,supplyPins,boardPoint,rotateBoard}=
+ Function(source+'\nreturn {bookExamples,workspace,socket,contacts,readProject,svgText,supplyPins,boardPoint,rotateBoard}')();
 const schematics={
  delay:{
   voltage:'9VDC',values:{K1:'DPDT 9V',D1:'LED',R1:'470',S1:'SPDT',R2:'1K',VR1:'10K',Q1:'2N3904',C1:'1000μF'},
@@ -42,7 +42,7 @@ function connections(d){
   if(!strips.has(id))strips.set(id,new Set());
   return strips.get(id);
  };
- for(const m of d.boards)for(const [x,y,pos] of supplyPins(m))pin(plus(origin(m),[x,y])).add(pos?'+':'-');
+ for(const m of d.boards)for(const [x,y,pos] of supplyPins(m))pin(boardPoint(m,[x,y])).add(pos?'+':'-');
  for(const p of d.items){
   const buses=contacts(p).map(pin);
   if(p.type==='wire'){
@@ -71,7 +71,10 @@ for(const {id,create} of bookExamples){
  const nets=expected.nets.map(n=>n.split(' ').sort().join(' ')).sort();
  for(const ed of [2,3])for(const rails of [1,2]){
   const s={...d,ed,rails},converted=readProject(workspace(readProject(s)));
-  assert.deepEqual(connections(converted),nets,id+' in edition '+ed+' with '+rails+' rails');
+  for(let rotation=0;rotation<4;rotation++){
+   const turned=rotateBoard(converted,1,rotation);
+   assert.deepEqual(connections(readProject(turned)),nets,id+' in edition '+ed+' with '+rails+' rails, rotation '+rotation);
+  }
   for(const view of ['board','xray','parts']){
    const drawing=svgText({...s,view});
    assert(!/NaN|undefined|Infinity/.test(drawing));

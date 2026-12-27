@@ -119,7 +119,7 @@ function refreshTools(){
   const act=b.dataset.cmd,marked=act===tool;
   b.classList.toggle('active',marked);
   if(['select','hand','wire','text'].includes(act))b.setAttribute('aria-pressed',marked);
-  b.disabled=act==='undo'?!undoStack.length:act==='redo'?!redoStack.length:act==='rotate'?(!current()&&!types[tool]):act==='trash'?!boardSelection&&!current():act==='copy'&&!current();
+  b.disabled=act==='undo'?!undoStack.length:act==='redo'?!redoStack.length:act==='rotate'?(!boardSelection&&!current()&&!types[tool]):act==='trash'?!boardSelection&&!current():act==='copy'&&!current();
  });
  $('tiles').querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',tileActive(b.dataset.kind,b.dataset.model)));
  $('views').innerHTML=drawingViews.map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+tr(s)+'</button>').join('');
@@ -139,7 +139,7 @@ function cursor(){
  else if(tool==='wire')hint=wireStart?tr('点击终点完成跳线，Shift 加折点，Esc 取消'):tr('依次点击两个孔位接线，也可以从起点拖到终点');
  else if(tool==='text')hint=tr('单击画布添加文字，双击文字重新编辑');
  else if(tool!=='select')hint=toolTitle()+' · '+tr('点击孔位放置，R 旋转，Esc 取消');
- else if(boardSelection)hint=tr('拖动板面可联动已拼接的板件。按住 Alt 拖动可关闭吸附。');
+ else if(boardSelection)hint=tr('按 R 旋转板件。拖动可移动整组，按住 Alt 可关闭吸附。');
  else if(p?.type==='external')hint=tr('拖动方框可单独移动，双击编辑文字，竖线可换行。');
  else if(p&&movableBody(p))hint=bodyOnly?tr('仅移动主体 · 插孔保持固定，拖动主体可调整引脚长度'):tr('拖动移动整体，按住 ⌥ / Alt 拖动可单独移动主体');
  else if(p)hint=p.type==='wire'?tr('拖动端点改接，拖动中间的圆点弯折，双击折点删除'):p.b?tr('拖动端点调整引脚，拖动标签单独排版，R 旋转'):tr('拖动移动，R 旋转，Esc 取消选择');

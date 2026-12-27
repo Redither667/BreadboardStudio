@@ -44,8 +44,8 @@ const canvas=(()=>{
   }
   for(const id of nodes.keys())if(!seen.has(id))remove(nodes,id);
  }
- function position(node,xy){
-  const next='translate('+xy+')';
+ function position(node,xy,rot=0){
+  const next='translate('+xy+')'+(rot?' rotate('+rot*90+')':'');
   if(node.getAttribute('transform')!==next)node.setAttribute('transform',next);
  }
  let singleKey='';
@@ -72,16 +72,17 @@ const canvas=(()=>{
   }
   for(const m of d.boards){
    const node=element(modules,boards,m.id);
-   const key=[d.ed,d.view,d.marks,m.kind,m.rows,!!m.standard,!!m.right,!!m.shared].join();
+   const sides=connectorEdges(d,m);
+   const key=[d.ed,d.view,d.marks,m.kind,m.rows,!!m.standard,!!m.right,!!m.shared,...sides].join();
    // A rigid translation preserves the local copper strips in X-ray mode.
    const active=tracks.get(m.id);
    if(node.panelKey!==key||xray&&!dragging&&node.active!==active){
     live??=liveContacts(d);
-    put(node,panelArt(d,m,live));
+    put(node,panelArt(d,m,live,sides));
     node.panelKey=key;
     node.active=active;
    }
-   position(node,origin(m));
+   position(node,boardCorner(m),m.rot);
   }
   if(!dragging)sync(modules,boards,d.boards);
   put(details,boardDetails(d,true));

@@ -15,7 +15,7 @@ function unoArt(d,m,active){
   if(header==='ICSP1')s+=box(17.2,5.7,2,3,black,.08)+silk(18.2,5.18,'ICSP1',.48);
   if(header==='JP2')s+=silk(16.2,6.24,'JP2',.48);
   pts.forEach(([x,y],i)=>{
-   const lit=d.view==='xray'&&active.has(shifted(origin(m),[x,y]).join());
+   const lit=d.view==='xray'&&active.has(boardPoint(m,[x,y]).join());
    const c=lit?'#ffab27':silver;
    s+=header==='JP2'?dot(x,y,.29,c)+dot(x,y,.146,black):box(x-.176,y-.176,.352,.352,c,.025);
    if(!i)s+=dot(x+.3,y+.3,.071,light);
@@ -35,7 +35,7 @@ function unoArt(d,m,active){
  for(const [x,y,names] of unoHeaders){
   s+=box(x-.52,y-.5,1.04,names.length,'#424647',.06,ink,.12);
   names.forEach((name,i)=>{
-   const cy=round(y+i),pin=shifted(origin(m),[x,cy]),on=d.view==='xray'&&active.has(pin.join());
+   const cy=round(y+i),pin=boardPoint(m,[x,cy]),on=d.view==='xray'&&active.has(pin.join());
    const title=name.replace(/^D(\d+)$/,'$1');
    const label=title==='1'?'TX 1':title==='0'?'RX 0':['3','5','6','9','10','11'].includes(title)?'~'+title:title;
    s+=box(x-.34,cy-.34,.68,.68,on?'#ffab27':'#959b9c',.04)+box(x-.21,cy-.21,.42,.42,black,.01);
@@ -47,17 +47,51 @@ function unoArt(d,m,active){
  }
  return s;
 }
-function powerArt(d,x,y,positive){
+function powerArt(d,x,y,positive,rot=0){
  const old=d.ed===2,cy=old?-1:-1.43,r=old?.75:.53,color=positive?colorMap.red:colorMap.blue;
+ const [dx,dy]=turn([1,0],rot);
+ // Keep polarity marks and the voltage readable when a rail runs sideways.
+ const label=lettering(dx*(r+.18),dy*(r+.57),d.voltage,Math.min(.75,(dy?2.55:10)/Math.max(1,stringWidth(d.voltage,1))),ink,
+  dx===1?'start':dx===-1?'end':'middle',400,old?serif:sans);
  return lead([x,y],[x,cy])+line([x,y-.1],[x,cy],ink,.46,'butt')+line([x,y-.1],[x,cy],color,.35,'butt')+
-  dot(x,cy,r,color,old?'none':ink,.065)+line([x-r*.63,cy],[x+r*.63,cy],'white',r*.24,'butt')+
-  (positive?line([x,cy-r*.63],[x,cy+r*.63],'white',r*.24,'butt')+
-  lettering(x+r+.18,cy,d.voltage,Math.min(.75,10/Math.max(1,stringWidth(d.voltage,1))),ink,'start',400,old?serif:sans):'');
+  at([x,cy],dot(0,0,r,color,old?'none':ink,.065)+line([-r*.63,0],[r*.63,0],'white',r*.24,'butt')+
+   (positive?line([0,-r*.63],[0,r*.63],'white',r*.24,'butt')+label:''),-rot*90);
 }
-function panelArt(d,m,active){
+// A flat edge accepts either side. Draw that seam flush, irrespective of
+// paint order. Unoccupied connectors remain visible in the local frame.
+function connectorEdges(d,m){
+ if(!m.connectors||d.view!=='board')return [];
+ const visible=Object.keys(edges);
+ for(const pair of d.joints){
+  if(!pair.includes(m.id))continue;
+  const n=byId(d,pair.find(id=>id!==m.id));
+  if(n.connectors&&seam(m,n))continue;
+  const normal=localNormal(m,touchingSide(n,m));
+  const index=visible.findIndex(e=>eq(edges[e],normal));
+  if(index!==-1)visible.splice(index,1);
+ }
+ return visible;
+}
+// Both edges of a joint trace the same profile in opposite directions.
+function panelEdge(w,h,sides){
+ let route='M0 0';
+ for(const [edge,start,dir,length] of [['top',[0,0],[1,0],w],['right',[w,0],[0,1],h],
+  ['bottom',[w,h],[-1,0],w],['left',[0,h],[0,-1],h]]){
+  const normal=dir[0]?[0,-.39]:[-.39,0];
+  const point=(t,inset=false)=>'L'+shifted(shifted(start,scale(dir,t)),inset?normal:[0,0]);
+  if(sides.includes(edge))for(const t of length<6?[.5]:[.25,.75]){
+   const c=length*t;
+   route+=point(c-.39)+point(c-.54,true)+point(c+.54,true)+point(c+.39);
+  }
+  route+=point(length);
+ }
+ return route+'Z';
+}
+function panelArt(d,m,active,sides=connectorEdges(d,m)){
  if(m.kind==='uno')return unoArt(d,m,active);
- const [w,h]=dimensions(m),old=d.ed===2,parts=d.view==='parts',xray=d.view==='xray';
- let s=box(0,0,w,h,xray?'#78797d':'white',.08,ink,old?.064:.079);
+ const [w,h]=localSize(m),old=d.ed===2,parts=d.view==='parts',xray=d.view==='xray';
+ let s=sides.length?path(panelEdge(w,h,sides),'white',ink,old?.064:.079):
+  box(0,0,w,h,xray?'#78797d':'white',.08,ink,old?.064:.079);
  const groove=(x,b)=>{
   if(xray)return box(x-b/2,0,b,h,'#454649');
   return old||parts?'':box(x-b/2,.06,b,h-.12,'#eaeaea')+box(x-b/2,.06,.23,h-.12,'#bdbcbc')+box(x+b/2-.23,.06,.23,h-.12,'#d3d2d2');
@@ -67,7 +101,12 @@ function panelArt(d,m,active){
  if(m.kind==='mini'){
   for(const y of [1.7,h-1.7])s+=dot(w/2,y,.7,'#d4d1cb','#a9a8a6',.055)+dot(w/2,y,.42,xray?'#44454b':'#908d86');
  }
- if(!old&&!parts&&!xray)s+=box(.04,.04,.17,h-.08,'#dedddd')+box(w-.23,.04,.19,h-.08,'#bdbcbc');
+ // Leave the two recesses in the right edge free of shading and rail ink.
+ const rim=sides.includes('right')?[[.04,h/4-.6],[h/4+.56,h/2-1.12],[h*.75+.56,h/4-.6]]:[[.04,h-.08]];
+ if(!old&&!parts&&!xray){
+  s+=box(.04,.04,.17,h-.08,'#dedddd');
+  for(const [y,dy] of rim)s+=box(w-.23,y,.19,dy,'#bdbcbc');
+ }
  const pins=socketsOf(m);
  if(xray){
   const lines=new Map();
@@ -80,35 +119,33 @@ function panelArt(d,m,active){
  }else{
   if((d.marks==='on'||d.marks==='auto'&&!old&&isStrip(m))&&!(old&&parts)){
    const cols=isStrip(m)?[railOrigin(m)[0]-.63,railOrigin(m)[0]+1.63]:m.kind==='single'?[.35,16.65]:[];
-   cols.forEach((x,i)=>s+=line([x,.55],[x,h-.55],i?(old?'#6da5e3':'#81d4f5'):(old?'#ed6977':'#f673bf'),old?.14:.2));
+   cols.forEach((x,i)=>{
+    const color=i?(old?'#6da5e3':'#81d4f5'):(old?'#ed6977':'#f673bf');
+    const spans=w-x<.55?rim:[[0,h]];
+    for(const [y,len] of spans)s+=line([x,Math.max(.55,y)],[x,Math.min(h-.55,y+len)],color,old?.14:.2);
+   });
   }
   if(!old||!parts)for(const {local:[x,y]} of pins)s+='<use href="#bb-hole" xlink:href="#bb-hole" x="'+x+'" y="'+y+'"/>';
  }
  return s;
 }
-// Small tongue-and-slot outlines distinguish a joint from two nearby boards.
+// A fitted power strip has a recessed channel on its long edge.
 function seamArt(d){
+ if(d.ed!==3||d.view!=='board')return '';
  let art='';
  for(const pair of d.joints){
-  const [m,n]=pair.map(id=>byId(d,id)),a=bounds(m),b=bounds(n);
-  const vertical=a.r===b.x||b.r===a.x;
-  const lo=vertical?Math.max(a.y,b.y):Math.max(a.x,b.x);
-  const hi=vertical?Math.min(a.b,b.b):Math.min(a.r,b.r);
-  const edge=vertical?Math.max(a.x,b.x):Math.max(a.y,b.y);
-  const bus=vertical&&(isStrip(m)||isStrip(n));
-  if(bus&&d.ed===3&&d.view==='board'){
-   const side=isStrip(m)?m:n,dir=side.x===edge?1:-1;
-   art+=box(edge-(dir===1?.26:.72),lo+.05,.98,hi-lo-.1,'#eaeaea')+
-    box(edge-(dir===1?.26:.72),lo+.05,.17,hi-lo-.1,'#c2c2c1')+
-    box(edge+(dir===1?.55:.09),lo+.05,.17,hi-lo-.1,'#d3d2d2');
-   continue;
-  }
-  if(hi-lo<6||d.view!=='board'||bus)continue;
-  for(const t of [.25,.75]){
-   const v=lo+(hi-lo)*t;
-   const key=box(-.63,-.25,1.26,.52,'white')+path('M-.65 0H-.45L-.55 .38H.55L.45 0H.65','none','#626360',.067);
-   art+=at(vertical?[edge,v]:[v,edge],key,vertical?90:0);
-  }
+  const [a,b]=pair.map(id=>byId(d,id)),strip=isStrip(a)?a:b;
+  if(!isStrip(strip))continue;
+  const other=strip===a?b:a,side=touchingSide(other,strip);
+  if(!side||isStrip(other))continue;
+  const [normal]=localNormal(strip,side);
+  if(!normal)continue;
+  const [w,h]=localSize(strip),{x:x0,y:y0,r,b:bottom}=bounds(other);
+  const ends=[boardLocal(strip,[x0,y0])[1],boardLocal(strip,[r,bottom])[1]];
+  const y=Math.max(Math.min(...ends),0)+.05,len=Math.min(h,Math.max(...ends))-y-.05;
+  const x=normal<0?-.26:w-.72;
+  art+=at(boardCorner(strip),box(normal<0?-.44:x,y,normal<0?1.16:.98,len,'#eaeaea')+box(x,y,.17,len,'#c2c2c1')+
+   box(x+.81,y,.17,len,'#d3d2d2'),(strip.rot||0)*90);
  }
  return art;
 }
@@ -129,21 +166,22 @@ function liveContacts(d){
  const live=new Set();
  if(d.view!=='xray')return live;
  for(const p of d.items)for(const h of contacts(p))live.add(h.join());
- if(d.power)for(const m of d.boards)for(const [a,b] of supplyPins(m))live.add(shifted(origin(m),[a,b]).join());
+ if(d.power)for(const m of d.boards)for(const [a,b] of supplyPins(m))live.add(boardPoint(m,[a,b]).join());
  return live;
 }
 function boardDetails(d,interactive=false){
  let s=seamArt(d);
  if(d.power&&d.view!=='parts')for(const m of d.boards)for(const [x,y,pos] of supplyPins(m)){
-  const blocked=d.boards.some(n=>n.id!==m.id&&over(bounds(n),{x:m.x+x-.4,r:m.x+x+.4,y:m.y-2.2,b:m.y}));
-  if(!blocked)s+=at(origin(m),powerArt(d,x,y,pos),0,interactive?'data-board="'+m.id+'"':'');
+  const area=worldRect(m,x-.4,-2.2,.8,2.2);
+  const blocked=d.boards.some(n=>n.id!==m.id&&over(bounds(n),area));
+  if(!blocked)s+=at(boardCorner(m),powerArt(d,x,y,pos,m.rot),(m.rot||0)*90,interactive?'data-board="'+m.id+'"':'');
  }
  return s;
 }
 function boardScene(d){
  const {x,y,w,h}=pageBox(d),live=liveContacts(d);
  let s=box(x,y,w,h,paperColor(d))+holeDefinition(d);
- for(const m of d.boards)s+=at(origin(m),panelArt(d,m,live));
+ for(const m of d.boards)s+=at(boardCorner(m),panelArt(d,m,live),(m.rot||0)*90);
  return s+boardDetails(d);
 }
 // A two-lead off-board callout (Fig. 27-2). The words stay upright and the

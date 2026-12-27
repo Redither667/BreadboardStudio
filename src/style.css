@@ -306,6 +306,12 @@ dialog:has(.gallery){width:min(910px,96vw);padding:18px 20px 20px;max-height:95d
 .modules .module-card:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;height:74px}
 .modules .module-card:last-child:nth-child(odd) svg{width:40px}
 .module-select{width:100%;font-size:13px}
+.assembly .board-angles{flex:1;min-width:0;max-width:184px}
+.assembly .board-angles button{font-size:12px;min-width:0;padding:0 2px}
+.couplers{display:flex;justify-content:space-between;gap:6px;margin-top:10px;font-size:12px;color:#486260}
+.couplers span{flex:1;display:flex;align-items:center;justify-content:space-evenly;padding:3px;background:#f3f7f6;border-radius:6px}
+.couplers b{color:var(--green);font-size:15px}
+.assembly select[data-field=dock]{max-width:65%}
 .seams{margin-top:11px;display:grid;gap:5px}
 .seams button{border:1px solid var(--border);font-size:12px;min-height:29px;height:auto;padding:6px 8px;justify-content:start;white-space:normal}
 .seams button svg{width:14px;height:14px}

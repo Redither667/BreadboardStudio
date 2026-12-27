@@ -17,7 +17,7 @@ function boardDialog(){
  const prior=workspace(D),ref=byId(prior,boardSelection);
  const rows=ref&&ref.kind!=='uno'?ref.rows:D.rows;
  dialog(tr('添加板件'),'<div class="grid modules">'+moduleChoices.map(([k,v,n])=>boardButton(k,v,n,rows)).join('')+'</div>'+
-  '<p class="note">'+tr('新板会放在空白处。拖到另一块板的长边或短边即可拼接。')+'</p>'+
+  '<p class="note">'+tr('新板默认无接头。等长板件可沿长边或短边对齐拼接，公母接头可在板件属性中开启。')+'</p>'+
   '<label class="fresh"><input id="freshBoard" type="checkbox">'+tr('用所选板件新建图纸')+'</label>','',el=>{
    if(!el.dataset.module)return;
    const replace=$('freshBoard').checked;
@@ -46,6 +46,12 @@ function selectBoard(id){
  resetTool();boardSelection=id;
  feedback();inspect();refreshTools();$('inspector').scrollTop=0;
 }
+function turnSelection(steps){
+ if(!steps)return;
+ const next=rotateBoard(workspace(D),boardSelection,steps);
+ if(!next){toast(tr('旋转空间不足，请先移开相邻板件'));return}
+ setBoards(next,boardSelection);
+}
 function boardOutline(){
  if(!boardSelection)return '';
  const d=workspace(D),group=groupOf(d,boardSelection);
@@ -53,13 +59,18 @@ function boardOutline(){
  for(const m of d.boards){
   if(!group.has(m.id))continue;
   const {x,y,w,h}=bounds(m),focus=m.id===boardSelection;
-  s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx=".11" fill="'+(focus?'#22a88a0b':'none')+'" stroke="#087a68" stroke-width="'+(focus?2.1:1.55)+'" vector-effect="non-scaling-stroke" '+(focus?'':'stroke-dasharray="5 3"')+'/>';
+  const style=' fill="'+(focus?'#22a88a0b':'none')+'" stroke="#087a68" stroke-width="'+(focus?2.1:1.55)+'" vector-effect="non-scaling-stroke" '+(focus?'':'stroke-dasharray="5 3"')+'/>';
+  const sides=connectorEdges(d,m);
+  if(sides.length){
+   s+=at(boardCorner(m),'<path d="'+panelEdge(...localSize(m),sides)+'"'+style,(m.rot||0)*90);
+  }else s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx=".11"'+style;
  }
  const m=byId(d,boardSelection);
  if(m){
   const cx=m.x+dimensions(m)[0]/2;
   const size=clamp(12/px,.4,1.15),w=Math.max(2.18,stringWidth(boardRef(m),size)+.66);
-  s+=at([cx,m.y-size*.94],box(-w/2,-size*.73,w,size*1.46,'#0d7162',.24)+lettering(0,0,boardRef(m),size,'white','middle',600));
+  const top=Math.min(...d.boards.filter(n=>group.has(n.id)&&n.x<cx+w/2&&bounds(n).r>cx-w/2).map(n=>n.y));
+  s+=at([cx,top-size*.94-.4],box(-w/2,-size*.73,w,size*1.46,'#0d7162',.24)+lettering(0,0,boardRef(m),size,'white','middle',600));
  }
  return s;
 }
@@ -73,24 +84,38 @@ function boardInspector(){
  if(!m)return '';
  const ids=groupOf(d,id);
  const linked=d.joints.filter(j=>j.includes(id)).map(j=>byId(d,j.find(n=>n!==id)));
- const eligible=d.boards.filter(n=>!ids.has(n.id)&&n.kind!=='uno');
+ const others=d.boards.filter(n=>!ids.has(n.id)&&n.kind!=='uno');
+ const directions=[['left','←','左侧'],['right','→','右侧'],['top','↑','上方'],['bottom','↓','下方']];
+ const eligible=others.filter(n=>directions.some(([side])=>canMate(m,n,side)));
  const [w,h]=dimensions(m);
  const pins=socketsOf(m).length;
  let s='<section class="block assembly">'+configHead(tr('板件'),btn('select',tr('取消选择'),'close'))+boardChooser(d,id)+
- '<p class="note">'+pins+' '+tr(m.kind==='uno'?'接点':'孔')+' · '+round(w*2.54)+' × '+round(h*2.54)+' mm</p>';
+ '<p class="note">'+pins+' '+tr(m.kind==='uno'?'接点':'孔')+' · '+round(w*2.54)+' × '+round(h*2.54)+' mm</p>'+
+ row(tr('朝向'),choices('boardRot',m.rot||0,[0,1,2,3].map(i=>[i,i*90+'°']),'board-angles'));
+ if(ids.size>1)s+='<p class="note">'+tr('已拼接的板件一起旋转。')+'</p>';
+ if(m.kind!=='uno')s+=row(tr('公母接头'),sw('connectors',!!m.connectors,tr('公母接头')));
+ if(m.connectors){
+  const arrows=male=>directions.filter(([side])=>hasTab(m,side)===male).map(([,arrow])=>arrow).join(' ');
+  s+='<div class="couplers"><span>'+tr('公榫')+' <b>'+arrows(true)+'</b></span><span>'+tr('母槽')+' <b>'+arrows(false)+'</b></span></div>';
+ }
  const unit=D.boards&&adjustableAssembly(d,m);
  if(unit)s+=row(tr('电源轨'),choices('assemblyRails',unit.mode,[[1,tr('单列')],[2,tr('双列')]]));
- if(m.kind==='uno')s+='<p class="note">'+tr('USB 口朝上。点选排针接线，悬停可查看针脚名。')+'</p>';
+ if(m.kind==='uno')s+='<p class="note">'+tr('点选排针接线，悬停可查看针脚名。')+'</p>';
  if(m.kind!=='uno'&&eligible.length){
   if(!eligible.some(n=>n.id===dockTarget))dockTarget=(eligible.find(n=>!isStrip(n))||eligible[0]).id;
   s+=row(tr('拼接到'),'<select aria-label="'+tr('拼接到')+'" data-field="dock">'+eligible.map(n=>'<option value="'+n.id+'" '+(dockTarget===n.id?'selected':'')+'>'+boardRef(n)+' · '+moduleTitle(n)+'</option>').join('')+'</select>')+
-  '<div class="subtools">'+[['left','←','左侧'],['right','→','右侧'],['top','↑','上方'],['bottom','↓','下方']].map(([side,arrow,title])=>'<button data-dock="'+side+'" title="'+tr(title)+'">'+arrow+' '+tr(title)+'</button>').join('')+'</div>';
+  '<div class="subtools">'+directions.map(([side,arrow,title])=>'<button data-dock="'+side+'" '+(canMate(m,byId(d,dockTarget),side)?'':'disabled')+' title="'+tr(title)+'">'+arrow+' '+tr(title)+'</button>').join('')+'</div>';
+ }else if(m.kind!=='uno'&&others.length){
+  const compatible=others.some(n=>directions.some(([side])=>edgesFit(m,n,side)));
+  const hint=compatible?'卡扣方向不匹配，请旋转板件或关闭公母接头。':
+   others.some(n=>sameLength(m,n))?'请旋转板件，让两条拼接边等长。':'板件长度不同，无法拼接。';
+  s+='<p class="note">'+tr(hint)+'</p>';
  }
  if(linked.length){
   const related=linked.map(n=>'<button data-release="'+n.id+'">'+icon('minus')+tr('拆开')+' '+boardRef(n)+' · '+moduleTitle(n)+'</button>').join('');
   s+='<div class="seams">'+related+(linked.length>1?'<button data-release="all">'+tr('拆开全部接缝')+'</button>':'')+'</div>';
  }
- if(m.kind!=='uno')s+='<p class="note">'+tr('拖动板面可联动已拼接的板件。按住 Alt 拖动可关闭吸附。')+'</p>';
+ if(m.kind!=='uno')s+='<p class="note">'+tr('按 R 旋转板件。拖动可移动整组，按住 Alt 可关闭吸附。')+'</p>';
  if(D.boards&&['core','single','rail'].includes(m.kind)&&!m.standard){
   s+=row(tr('孔位行数'),'<input type="number" data-field="moduleRows" value="'+m.rows+'" min="6" max="100">');
  }
@@ -101,7 +126,13 @@ function boardInspector(){
 function moduleOption(key,v){
  const d=workspace(D),id=boardSelection;
  if(key==='module'){v?selectBoard(Number(v)):pick(null);return}
- if(key==='dock'){dockTarget=Number(v);return}
+ if(key==='dock'){dockTarget=Number(v);inspect();return}
+ if(key==='boardRot'){turnSelection(Number(v)-(byId(d,id).rot||0));return}
+ if(key==='connectors'){
+  const next=setConnectors(d,id,v==='true');
+  if(!next){toast(tr('接头方向冲突，请先拆开接缝。'));return}
+  setBoards(next,id,!D.boards);return;
+ }
  if(key==='assemblyRails'){
   const unit=adjustableAssembly(d,byId(d,id));
   const {next,conflict}=changeRails(d,unit,Number(v));
@@ -122,9 +153,14 @@ function moduleOption(key,v){
   const rows=Number(v);
   if(!Number.isInteger(rows)||rows<6||rows>100){toast(tr('行数范围为 6 到 100'));inspect();return}
   const unit=byId(d,id);
-  const match=m=>m.id===id||unit.kind==='core'&&isStrip(m)&&!m.standard&&m.y===unit.y&&m.rows===unit.rows&&
-    d.joints.some(j=>j.includes(id)&&j.includes(m.id));
-  modules=d.boards.map(m=>match(m)?{...m,rows}:m);
+  if(rows===unit.rows)return;
+  const match=m=>m.id===id||unit.kind==='core'&&isStrip(m)&&!m.standard&&sameLength(unit,m)&&
+    d.joints.some(j=>j.includes(id)&&j.includes(m.id))&&boardLocal(unit,boardCorner(m))[1]===0;
+  modules=d.boards.map(m=>match(m)?anchorModule({...m,rows},[0,0],boardCorner(m)):m);
+  const resized={...d,boards:modules};
+  if(d.joints.some(pair=>pair.some(n=>match(byId(d,n)))&&!seam(...pair.map(n=>byId(resized,n))))){
+   toast(tr('行数会影响接缝或已连接的引脚'));inspect();return;
+  }
  }
  if(modules){
   const next={...d,boards:modules};
@@ -157,6 +193,7 @@ function splitBoard(key){
 }
 function dockBoard(side){
  const d=workspace(D),id=boardSelection;
+ if(!canMate(byId(d,id),byId(d,dockTarget),side))return;
  let next=dock(d,id,dockTarget,side);
  // If a power strip borders the selected edge, join the exposed edges of
  // the two assemblies. This also permits stacking two complete dual boards.
@@ -166,7 +203,7 @@ function dockBoard(side){
   const offset=precise(({left:[b.x-a.r,b.y-a.y],right:[b.r-a.x,b.y-a.y],top:[b.x-a.x,b.y-a.b],bottom:[b.x-a.x,b.b-a.y]})[side]);
   const moved=relocate(d,left,offset);
   if(moved)for(const i of left)for(const j of right){
-   if(!next&&seam(byId(moved,i),byId(moved,j)))next=relocate(d,left,offset,[i,j]);
+   if(!next&&touchingSide(byId(moved,i),byId(moved,j))===side&&seam(byId(moved,i),byId(moved,j)))next=relocate(d,left,offset,[i,j]);
   }
  }
  if(!next){toast(tr('板件重叠或超出范围，请先挪出空间'));return}

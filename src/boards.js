@@ -12,10 +12,32 @@ const boardRef=m=>({uno:'UNO',mini:'M',core:'B',single:'B',rail:'P'})[m.kind]+m.
 const isStrip=m=>m.kind==='rail';
 const bareField=m=>m.kind==='core'||m.kind==='mini';
 const hasField=m=>['core','single','mini'].includes(m.kind);
-function dimensions(m){
+function localSize(m){
  if(m.kind==='uno')return [21,27];
  const extra=m.standard?(m.rows===30?3:2):1;
  return [({core:14,single:17,mini:14,rail:m.shared?4:3.5})[m.kind],m.rows+extra];
+}
+// x and y always locate the bounding box. Socket names, rail shoulders and
+// the drawing all use the same local frame, with row 1 at the unturned top.
+function dimensions(m){
+ const size=localSize(m);
+ return m.rot%2?size.reverse():size;
+}
+const boardVector=(m,delta)=>turn(delta,m.rot||0);
+function boardCorner(m){
+ if(!m.rot)return origin(m);
+ const [w,h]=dimensions(m);
+ return shifted(origin(m),m.rot===1?[w,0]:m.rot===2?[w,h]:[0,h]);
+}
+const boardPoint=(m,point)=>shifted(boardCorner(m),boardVector(m,point));
+const boardLocal=(m,point)=>precise(turn(minus(point,boardCorner(m)),(4-(m.rot||0))%4));
+function anchorModule(m,local,world){
+ const [dx,dy]=minus(world,boardPoint(m,local));
+ return {...m,x:round(m.x+dx),y:round(m.y+dy)};
+}
+function worldRect(m,x,y,w,h){
+ const [x1,y1]=boardPoint(m,[x,y]),[x2,y2]=boardPoint(m,[x+w,y+h]);
+ return {x:Math.min(x1,x2),y:Math.min(y1,y2),r:Math.max(x1,x2),b:Math.max(y1,y2)};
 }
 function bounds(m){
  const [w,h]=dimensions(m);
@@ -44,22 +66,76 @@ function over(a,b){
 function physicalRegions(m){
  const regions=[bounds(m)];
  if(m.kind==='uno')for(const [x,w,h] of [[12.68,4.64,2.5],[1.3,3.54,.71]]){
-  regions.push({x:round(m.x+x),r:round(m.x+x+w),y:round(m.y-h),b:m.y});
+  regions.push(worldRect(m,x,-h,w,h));
  }
  return regions;
 }
-function seam(a,b){
- if(a.kind==='uno'||b.kind==='uno')return false;
+const edges={left:[-1,0],right:[1,0],top:[0,-1],bottom:[0,1]};
+const opposite={left:'right',right:'left',top:'bottom',bottom:'top'};
+const localNormal=(m,side)=>turn(edges[side],(4-(m.rot||0))%4);
+// At 0 degrees the left and top carry tabs. Opposite sides carry slots.
+const hasTab=(m,side)=>!!m.connectors&&localNormal(m,side).includes(-1);
+const connectorsFit=(a,b,side)=>!a.connectors||!b.connectors||hasTab(a,opposite[side])!==hasTab(b,side);
+function sameLength(a,b){
+ return a.rows===b.rows&&localSize(a)[1]===localSize(b)[1];
+}
+function edgesFit(a,b,side){
+ if(!a||!b||a.kind==='uno'||b.kind==='uno'||!edges[side]||!sameLength(a,b))return false;
+ const i=edges[side][0]?1:0;
+ return dimensions(a)[i]===dimensions(b)[i];
+}
+function canMate(a,b,side){
+ return edgesFit(a,b,side)&&connectorsFit(a,b,side);
+}
+// The side of b facing a. Old projects can have partial seams. Keep those
+// movable and detachable, but never create one through a new join.
+function touchingSide(a,b){
  const u=bounds(a),v=bounds(b);
- return ((u.x===v.r||u.r===v.x)&&Math.min(u.b,v.b)-Math.max(u.y,v.y)>=3)||
-        ((u.y===v.b||u.b===v.y)&&Math.min(u.r,v.r)-Math.max(u.x,v.x)>=3);
+ if(Math.min(u.b,v.b)-Math.max(u.y,v.y)>=3){
+  if(u.x===v.r)return 'right';
+  if(u.r===v.x)return 'left';
+ }
+ if(Math.min(u.r,v.r)-Math.max(u.x,v.x)>=3){
+  if(u.y===v.b)return 'bottom';
+  if(u.b===v.y)return 'top';
+ }
+ return null;
+}
+function seam(a,b){
+ const side=touchingSide(a,b);
+ return !!side&&canMate(a,b,side)&&eq(dockDelta(a,b,side),[0,0]);
 }
 function validLayout(d){
  if(!d.boards.length||d.boards.length>maxModules)return false;
  const regions=d.boards.map(physicalRegions);
  return d.boards.every((m,i)=>Math.abs(m.x)<900&&Math.abs(m.y)<900&&
   !regions.slice(0,i).some(prev=>prev.some(a=>regions[i].some(b=>over(a,b)))))&&
-  d.joints.every(([a,b])=>seam(byId(d,a),byId(d,b)));
+  d.joints.every(pair=>{
+   const [a,b]=pair.map(id=>byId(d,id));
+   const side=a&&b&&touchingSide(a,b);
+   return side&&a.kind!=='uno'&&b.kind!=='uno'&&connectorsFit(a,b,side);
+  });
+}
+// The two mounted strips on a dual board form its outside edges. A loose
+// or shared strip can still be configured separately from either board.
+function setConnectors(d,id,enabled){
+ const board=byId(d,id);
+ if(!board||board.kind==='uno')return null;
+ const ids=new Set([id]);
+ if(board.kind==='core')for(const pair of d.joints){
+  if(!pair.includes(id))continue;
+  const m=byId(d,pair.find(n=>n!==id));
+  if(isStrip(m)&&!m.shared&&(m.rot||0)===(board.rot||0)&&sameLength(m,board)&&
+     localNormal(board,touchingSide(m,board))[0])ids.add(m.id);
+ }
+ const boards=d.boards.map(m=>{
+  if(!ids.has(m.id))return m;
+  const q={...m};
+  if(enabled)q.connectors=true;else delete q.connectors;
+  return q;
+ });
+ const next={...d,boards};
+ return validLayout(next)?next:null;
 }
 // A mechanical tree is independent of electrical wiring. A seam can always
 // be released without guessing which of the two sides a board belongs to.
@@ -71,7 +147,7 @@ function groupOf(d,id){
  }
  return ids;
 }
-function fieldOrigin(m){return [m.kind==='single'?3:1.5,(dimensions(m)[1]-m.rows+1)/2]}
+function fieldOrigin(m){return [m.kind==='single'?3:1.5,(localSize(m)[1]-m.rows+1)/2]}
 function railOrigin(m){return [m.right||m.shared?1.5:1,fieldOrigin(m)[1]+(m.standard?(m.rows===63?2:.5):0)]}
 function railRows(m){
  return range(m.standard?(m.rows===63?59:29):m.rows).filter(y=>y%6!==5);
@@ -95,7 +171,7 @@ const modulePins=new WeakMap();
 function socketsOf(m){
  if(modulePins.has(m))return modulePins.get(m);
  const pins=[];
- const put=(x,y,name,bus,main=false)=>pins.push({local:[x,y],at:shifted(origin(m),[x,y]),name,bus,main,m});
+ const put=(x,y,name,bus,main=false)=>pins.push({local:[x,y],at:boardPoint(m,[x,y]),name,bus,main,m});
  if(m.kind==='uno'){
   for(const [x,y,names] of unoHeaders)names.forEach((name,i)=>put(x,round(y+i),name==='GND'?name+' ('+(x===1?i-4:'D')+')':name,'H'+x+'-'+(y+i)));
   for(const [header,pts] of unoAux)pts.forEach(([x,y],i)=>{
@@ -181,6 +257,14 @@ function readModules(d,obj,bad){
   if(![x,y].every(n=>Number.isFinite(n)&&round(n)===n)||!Number.isInteger(rows)||rows<6||rows>100)bad();
   if(kind==='mini'&&rows!==17||kind==='uno'&&rows!==27)bad();
   const m={id,kind,x,y,rows};
+  if(src.rot!==undefined){
+   if(![0,1,2,3].includes(src.rot))bad();
+   m.rot=src.rot;
+  }
+  if(src.connectors!==undefined){
+   if(typeof src.connectors!=='boolean'||kind==='uno')bad();
+   if(src.connectors)m.connectors=true;
+  }
   if(src.standard){
    if(!['core','rail'].includes(kind)||![30,63].includes(rows))bad();
    m.standard=true;
@@ -237,8 +321,10 @@ function supplyPins(m){
 function shortRailEdge(a,b){
  const strip=isStrip(a)?a:b,field=strip===a?b:a;
  if(!isStrip(strip)||strip.shared||!bareField(field))return null;
- const left=bounds(strip).r===field.x,right=bounds(field).r===strip.x;
- if(!(left||right)||right===!!strip.right)return null;
+ const side=touchingSide(field,strip);
+ if(!side)return null;
+ const [x]=localNormal(strip,side),right=x===-1;
+ if(!x||right===!!strip.right)return null;
  return {strip,field,right};
 }
 function railSide(m,right){
@@ -248,13 +334,15 @@ function railSide(m,right){
 }
 // Resolve ownership BEFORE moving anything. Pins on the other board stay put,
 // even if the moving board passes over a previous pin's world position.
-function relocate(d,ids,delta,joint=null,preview=false){
+function relocate(d,ids,delta,joint=null,preview=false,repair=false){
  const moving=h=>ids.has(socket(d,h)?.m.id);
  const move=h=>shifted(h,delta);
  const translate=m=>ids.has(m.id)?{...m,x:round(m.x+delta[0]),y:round(m.y+delta[1])}:m;
  let stripId=0,inset=0,expanded=null;
  if(joint){
-  const edge=shortRailEdge(...joint.map(id=>translate(byId(d,id))));
+  const pair=joint.map(id=>translate(byId(d,id)));
+  if(!repair&&!seam(...pair))return null;
+  const edge=shortRailEdge(...pair);
   if(edge){
    const {strip,field,right}=edge;
    if(groupOf(d,strip.id).size===1){
@@ -263,14 +351,17 @@ function relocate(d,ids,delta,joint=null,preview=false){
    }else{
     expanded=strip.id;
     const dx=(right?-.5:.5)*(ids.has(field.id)?1:-1);
-    delta=plus(delta,[dx,0]);
+    delta=plus(delta,boardVector(strip,[dx,0]));
    }
   }
  }
  const boards=d.boards.map(m=>{
   const q=translate(m);
   if(q.id===stripId)return railSide(q,inset>0);
-  if(q.id===expanded)return {...q,shared:true,x:round(q.x-(q.right?0:.5))};
+  if(q.id===expanded){
+   const wide={...q,shared:true};
+   return anchorModule(wide,railOrigin(wide),boardPoint(q,railOrigin(q)));
+  }
   return q;
  });
  const next={...d,boards,joints:joint?[...d.joints,joint]:d.joints};
@@ -279,7 +370,7 @@ function relocate(d,ids,delta,joint=null,preview=false){
   if(p.type==='text')return ids.has(moduleAt(d,p.a)?.id)?{...p,a:move(p.a)}:p;
   const shift=h=>{
    const v=moving(h)?delta:[0,0];
-   return stripId&&socket(d,h).m.id===stripId?plus(v,[inset,0]):v;
+   return stripId&&socket(d,h).m.id===stripId?plus(v,boardVector(byId(d,stripId),[inset,0])):v;
   };
   return repositionPart(d,p,shift);
  });
@@ -294,7 +385,7 @@ function upgradeRailSpacing(d){
   const edge=shortRailEdge(...joint.map(id=>byId(d,id)));
   if(!edge)continue;
   const split={...d,joints:d.joints.filter(j=>j!==joint)};
-  const attach=id=>relocate(split,groupOf(split,id),[0,0],joint);
+  const attach=id=>relocate(split,groupOf(split,id),[0,0],joint,false,true);
   const next=attach(edge.field.id)||attach(edge.strip.id);
   // A crowded drawing must remain loadable even if neither side can move.
   if(next)d={...next,joints:d.joints};
@@ -308,14 +399,14 @@ function trimRailEdges(d){
  const boards=d.boards.map(m=>{
   if(!m.shared)return m;
   const neighbors=d.joints.filter(j=>j.includes(m.id)).map(j=>byId(d,j.find(id=>id!==m.id)));
-  const onLeft=neighbors.some(n=>bounds(n).r===m.x);
-  const onRight=neighbors.some(n=>bounds(m).r===n.x);
+  const normals=neighbors.map(n=>localNormal(m,touchingSide(n,m))[0]);
+  const onLeft=normals.includes(-1),onRight=normals.includes(1);
   if(onLeft&&onRight)return m;
   const right=onLeft||!onRight&&!!m.right,q=railSide(m,right);
   delete q.shared;
-  if(!right)q.x=round(q.x+.5);
-  if(!neighbors.every(n=>seam(q,n)))return m;
-  changed=true;return q;
+  const narrow=anchorModule(q,railOrigin(q),boardPoint(m,railOrigin(m)));
+  if(!neighbors.every(n=>touchingSide(narrow,n)))return m;
+  changed=true;return narrow;
  });
  return changed?{...d,boards}:d;
 }
@@ -333,6 +424,63 @@ function repositionPart(d,p,shift){
  }
  return q;
 }
+// A longer board or a protruding USB socket may swing into a neighbor.
+// When that happens, find the shortest clear slide along either axis.
+function rotationShift(boards,ids){
+ const moving=boards.filter(m=>ids.has(m.id)).flatMap(physicalRegions);
+ const fixed=boards.filter(m=>!ids.has(m.id)).flatMap(physicalRegions);
+ if(!moving.some(u=>fixed.some(v=>over(u,v))))return [0,0];
+ const candidates=[];
+ for(const [lo,hi,cross,end] of [['x','r','y','b'],['y','b','x','r']]){
+  const spans=[];
+  for(const u of moving)for(const v of fixed){
+   if(u[cross]<v[end]&&u[end]>v[cross])spans.push([v[lo]-u[hi],v[hi]-u[lo]]);
+  }
+  for(const dir of [-1,1]){
+   let step=0;
+   for(const [a,b] of spans.sort((p,q)=>dir>0?p[0]-q[0]:q[1]-p[1])){
+    if(a<step&&step<b)step=dir*Math.ceil((dir>0?b:-a)*2+1)/2;
+   }
+   candidates.push(lo==='x'?[step,0]:[0,step]);
+  }
+ }
+ return candidates.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b))[0];
+}
+// Rotate a connected assembly as one rigid body. Always look up ownership
+// on the original drawing, including when two sockets exchange positions.
+function rotateBoard(d,id,steps=1){
+ if(!byId(d,id)||!Number.isInteger(steps))return null;
+ const n=(steps%4+4)%4;
+ if(!n)return d;
+ const ids=groupOf(d,id),box=extent(d.boards.filter(m=>ids.has(m.id)));
+ const pivot=mid([box.x,box.y],[box.r,box.b]);
+ const spin=pt=>shifted(pivot,turn(minus(pt,pivot),n));
+ const turned=d.boards.map(m=>{
+  if(!ids.has(m.id))return m;
+  const q={...m,rot:((m.rot||0)+n)%4};
+  if(!q.rot)delete q.rot;
+  return anchorModule(q,[0,0],spin(boardCorner(m)));
+ });
+ const delta=rotationShift(turned,ids);
+ const boards=turned.map(m=>ids.has(m.id)?{...m,x:round(m.x+delta[0]),y:round(m.y+delta[1])}:m);
+ const rotate=pt=>shifted(spin(pt),delta);
+ const next={...d,boards};
+ if(!validLayout(next))return null;
+ const moving=h=>ids.has(socket(d,h)?.m.id);
+ next.items=d.items.map(p=>{
+  const a=p.type==='text'?ids.has(moduleAt(d,p.a)?.id):moving(p.a);
+  const b=p.b?moving(p.b):a;
+  if(!a&&!b)return p;
+  if(a!==b)return repositionPart(d,p,h=>moving(h)?minus(rotate(h),h):[0,0]);
+  const q={...p,a:rotate(p.a),rot:(p.rot+n)%4};
+  if(p.b)q.b=rotate(p.b);
+  if(p.via)q.via=p.via.map(rotate);
+  if(p.body)q.body=turn(p.body,n).map(x=>x||0);
+  if(p.offset)q.offset=turn(p.offset,n).map(x=>x||0);
+  return q;
+ });
+ return next.items.every(p=>fitsModules(next,p))?next:null;
+}
 function dockDelta(a,b,side){
  const u=bounds(a),v=bounds(b);
  return precise(({left:[v.x-u.r,v.y-u.y],right:[v.r-u.x,v.y-u.y],
@@ -342,6 +490,7 @@ function dock(d,id,target,side){
  const ids=groupOf(d,id);
  if(ids.has(target))return null;
  const a=byId(d,id),b=byId(d,target);
+ if(!canMate(a,b,side))return null;
  return relocate(d,ids,dockDelta(a,b,side),[id,target]);
 }
 function slide(d,id,delta,snap=true,preview=false){
@@ -350,14 +499,11 @@ function slide(d,id,delta,snap=true,preview=false){
   if(!ids.has(m.id)||m.kind==='uno')continue;
   for(const n of d.boards){
    if(ids.has(n.id)||n.kind==='uno')continue;
-   for(const side of ['left','right','top','bottom']){
-    const offset=dockDelta(m,n,side),axis=side==='left'||side==='right'?0:1;
-    const gap=Math.abs(delta[axis]-offset[axis]);
-    if(gap>1.05)continue;
-    const along=delta[1-axis]-offset[1-axis];
-    const shift=Math.abs(along)<=1.05?0:Math.round(along);
-    offset[1-axis]=round(offset[1-axis]+shift);
-    candidates.push({offset,joint:[m.id,n.id],score:gap+Math.abs(along-shift)*.1+(shift?.18:0)+(isStrip(m)?.04:0)});
+   for(const side of Object.keys(edges)){
+    if(!canMate(m,n,side))continue;
+    const offset=dockDelta(m,n,side);
+    if(delta.some((v,i)=>Math.abs(v-offset[i])>1.05))continue;
+    candidates.push({offset,joint:[m.id,n.id],score:dist(offset,delta)+(isStrip(m)?.04:0)});
    }
   }
  }
@@ -449,8 +595,8 @@ function adjustableAssembly(d,m){
  const members=d.boards.filter(q=>ids.has(q.id));
  const core=members.find(q=>q.kind==='core'&&!q.standard);
  if(!core)return null;
- const strip=right=>members.find(q=>isStrip(q)&&!q.standard&&!!q.right===right&&q.rows===core.rows&&q.y===core.y&&
-  (right?bounds(core).r===q.x:bounds(q).r===core.x));
+ const strip=right=>members.find(q=>isStrip(q)&&!q.standard&&!q.shared&&!!q.right===right&&q.rows===core.rows&&
+  eq(boardLocal(core,boardCorner(q)),[right?14:-3.5,0]));
  const left=strip(false),right=strip(true);
  return left&&right?{core,left,right,mode:2}:null;
 }
@@ -458,22 +604,23 @@ function changeRails(d,unit,mode){
  if(!unit||unit.mode===mode)return {next:d};
  const {core,left,right}=unit,ids=groupOf(d,core.id);
  const next={...d,boards:d.boards.filter(q=>!ids.has(q.id)),joints:d.joints.filter(([id])=>!ids.has(id))};
- const x=core.x,y=core.y,rows=core.rows,id=core.id;
+ const {rows,id}=core;
+ const piece=(id,kind,dx,extra={})=>anchorModule({id,kind,x:0,y:0,rows,...(core.rot?{rot:core.rot}:{}),
+  ...(core.connectors?{connectors:true}:{}),...extra},
+  [0,0],boardPoint(core,[dx,0]));
  const shifts=new Map();
  if(mode===1){
   for(const m of [left,right])for(const pin of socketsOf(m)){
    const inner=pin.bus===(m.right?'P0':'P1');
-   shifts.set(pin.at.join(),inner?null:[m.right?-2:2,0]);
+   shifts.set(pin.at.join(),inner?null:boardVector(core,[m.right?-2:2,0]));
   }
   const conflict=d.items.find(p=>contacts(p).some(h=>shifts.get(h.join())===null));
   if(conflict)return {conflict};
-  next.boards.push({id,kind:'single',x:round(x-1.5),y,rows,...(left.supply||right.supply?{supply:true}:{})});
+  next.boards.push(piece(id,'single',-1.5,left.supply||right.supply?{supply:true}:{}));
  }else{
-  for(const pin of socketsOf(core))if(!pin.main)shifts.set(pin.at.join(),[pin.bus==='P0'?-2:2,0]);
+  for(const pin of socketsOf(core))if(!pin.main)shifts.set(pin.at.join(),boardVector(core,[pin.bus==='P0'?-2:2,0]));
   const start=Math.max(...d.boards.map(q=>q.id))+1,feed=core.supply?{supply:true}:{};
-  next.boards.push({id,kind:'core',x:round(x+1.5),y,rows},
-   {id:start,kind:'rail',x:round(x-2),y,rows,...feed},
-   {id:start+1,kind:'rail',x:round(x+15.5),y,rows,right:true,...feed});
+  next.boards.push(piece(id,'core',1.5),piece(start,'rail',-2,feed),piece(start+1,'rail',15.5,{right:true,...feed}));
   next.joints.push([id,start],[id,start+1]);
  }
  next.items=d.items.map(p=>p.type==='text'?p:repositionPart(d,p,h=>shifts.get(h.join())||[0,0]));

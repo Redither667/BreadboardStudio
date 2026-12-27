@@ -110,7 +110,7 @@ function boardFit(p){
  return fits(D,p)&&(D.boards||!p.via||p.via.every(h=>inside(project(D,h))));
 }
 function setOption(key,raw){
- if(['module','dock','supply','moduleRows','assemblyRails'].includes(key)){moduleOption(key,raw);return}
+ if(['module','dock','supply','moduleRows','assemblyRails','boardRot','connectors'].includes(key)){moduleOption(key,raw);return}
  if(key==='artwork'){changeArtwork(raw);return}
  const p=current();
  const v=['ed','rails','rows','size','count','positions','bits','bit'].includes(key)?Number(raw):['power','boxed','wide','socket'].includes(key)?raw==='true':raw;
@@ -153,11 +153,12 @@ function setOption(key,raw){
   if(p.type==='chip'&&dipWidth(next)!==dipWidth(p)){
    const m=D.boards?socket(D,p.a).m:null;
    const allowed=m?groupOf(D,m.id):null;
-   const gap=(m?m.x+fieldOrigin(m)[0]:0)+5.5;
-   const straddles=(q,a)=>(a[0]-gap)*(a[0]+turn([dipWidth(q),0],q.rot)[0]-gap)<0;
+   const gap=(m?fieldOrigin(m)[0]:0)+5.5;
+   const column=h=>(m?boardLocal(m,h):h)[0]-gap;
+   const straddles=(q,a)=>column(a)*column(plus(a,turn([dipWidth(q),0],q.rot)))<0;
    const across=straddles(p,p.a);
    for(const dx of [0,1,-1,2,-2,3,-3]){
-    const a=shifted(p.a,turn([dx,0],p.rot));
+    const a=shifted(p.a,m?boardVector(m,[dx,0]):[dx,0]);
     if(across&&!straddles(next,a))continue;
     if(allowed&&!allowed.has(socket(D,a)?.m.id))continue;
     if(fits(D,{...next,a})){next.a=a;break}
@@ -197,8 +198,9 @@ function placeCandidate(type,pos){
  if(D.boards){
   if(!h||dist(h,pos)>(leadParts.includes(type)?1.15:3))return null;
   const module=socket(D,h).m;
+  p.rot=(placingRot+(module.rot||0))%4;
   if(leadParts.includes(type)){
-   const v=turn([types[type][3],0],placingRot);
+   const v=turn([types[type][3],0],p.rot);
    const allowed=bridgeTypes.includes(type)?null:groupOf(D,module.id);
    const goals=[plus(h,v),minus(h,v),plus(h,turn(v,1)),minus(h,turn(v,1))];
    let score=Infinity;
@@ -210,16 +212,17 @@ function placeCandidate(type,pos){
    return p.b?p:null;
   }
   // Rigid parts use the local field of the board under the pointer.
-  const ref=shifted(origin(module),fieldOrigin(module));
+  const ref=fieldOrigin(module),local=boardLocal(module,pos);
   const offsets=localPins(p).map(pt=>turn(pt,placingRot));
   const minX=Math.min(...offsets.map(t=>t[0])),maxX=Math.max(...offsets.map(t=>t[0]));
   const minY=Math.min(...offsets.map(t=>t[1])),maxY=Math.max(...offsets.map(t=>t[1]));
   let best,score=Infinity;
   for(const x of strips){
    if(overGap(p)&&placingRot%2===0&&(x+minX>4||x+maxX<7))continue;
-   const y=clamp(Math.round(pos[1]-ref[1]-(minY+maxY)/2),-minY,module.rows-1-maxY);
-   p.a=shifted(ref,[x,y]);
-   const cost=dist(pos,plus(p.a,[(minX+maxX)/2,(minY+maxY)/2]));
+   const y=clamp(Math.round(local[1]-ref[1]-(minY+maxY)/2),-minY,module.rows-1-maxY);
+   const anchor=shifted(ref,[x,y]);
+   p.a=boardPoint(module,anchor);
+   const cost=dist(local,plus(anchor,[(minX+maxX)/2,(minY+maxY)/2]));
    if(cost<score&&fits(D,p)){score=cost;best=p.a}
   }
   p.a=best;return best?p:null;
@@ -266,7 +269,7 @@ function occupied(p){
  const used=new Set(D.items.filter(q=>p.id!==q.id).flatMap(q=>contacts(q).map(h=>h.join())));
  if(D.power&&D.view!=='parts'){
   if(D.boards){
-   for(const m of D.boards)for(const [x,y] of supplyPins(m))used.add(shifted(origin(m),[x,y]).join());
+   for(const m of D.boards)for(const [x,y] of supplyPins(m))used.add(boardPoint(m,[x,y]).join());
   }else outer.forEach(x=>used.add([x,0].join()));
  }
  return contacts(p).find(h=>used.has(h.join()));
@@ -305,6 +308,7 @@ function tryMove(p,delta){
  return best;
 }
 function rotateCurrent(){
+ if(boardSelection){turnSelection(1);return}
  const p=current();
  if(!p){if(types[tool]){placingRot=(placingRot+1)%4;toast(formatText(tr('放置角度 {0}°'),placingRot*90),950)}return}
  const q=clone(p);
@@ -914,7 +918,7 @@ function bomDialog(){
  });
 }
 function helpDialog(){
- const lines=[[tr('添加板件'),tr('新板会放在空白处。拖到另一块板的长边或短边即可拼接。')],[tr('拼接与拆卸'),tr('选中板面或双列电源轨，可以在属性面板中指定拼接方向或拆开接缝。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
+ const lines=[[tr('添加板件'),tr('新板默认无接头。等长板件可沿长边或短边对齐拼接，公母接头可在板件属性中开启。')],[tr('拼接与拆卸'),tr('选中板件按 R 顺时针旋转 90°，也可直接选择朝向。等长板件整边对齐即可拼接。只有双方都开启接头时才需要公榫对准母槽。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
  const scroll=row(tr('滚动操作'),choose('scrollMode',scrollMode,[['auto',tr('自动')],['pan',tr('触控板平移')],['zoom',tr('鼠标滚轮缩放')]]));
  dialog(tr('操作指南'),scroll+'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
  $dialog.querySelector('[data-field="scrollMode"]').onchange=e=>{

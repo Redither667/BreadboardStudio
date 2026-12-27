@@ -4,7 +4,9 @@ const bookExamples=[
  {id:'delay',book:'Make: Electronics',source:'第三版 · 实验 10 · 图 10-21',create:relayDelay,
   hint:'用透视图追踪电位器的滑动端，看看它怎样接到三极管基极。'},
  {id:'light-sound',book:'Make: More Electronics',source:'实验 3 · 图 3-2',create:lightSound,
-  hint:'沿绿色跳线找到 555 的 2、6 脚，再看光敏三极管怎样接到 5 脚。'}
+  hint:'沿绿色跳线找到 555 的 2、6 脚，再看光敏三极管怎样接到 5 脚。'},
+ {id:'amplifier',book:'Make: More Electronics',source:'实验 12 · 图 12-2、12-3',create:audioAmplifier,
+  hint:'沿绿色跳线，从音量电位器的滑动端追踪到 LM386 的 3 脚。'}
 ];
 function experiment(title,ed,rails,rows,voltage){
  const d={...blank(),title,ed,rails,rows,voltage};
@@ -63,5 +65,48 @@ function lightSound(){
  put('ceramic',[1,9],[1,16],{value:'10μF',offset:[-1.98,.03]});
  resistor('100',[9,16],[15,16],[.15,.98]);
  put('speaker',[3,16],[8,16],{value:'50Ω',body:[0,3.26],offset:[4.37,3.24]});
+ return d;
+}
+function audioAmplifier(){
+ // Make: More Electronics, pp. 87–89. Follow Fig. 12-2 electrically.
+ // Keep the stage order of Fig. 12-3, with room for the feedback loop,
+ // the speaker omitted from the photo, and labels in either style.
+ const {d,put,wire,resistor}=experiment('双级音频放大器',3,1,41,'9VDC');
+ wire('blue',[10,2],[15,2]);
+ wire('yellow',[3,6],[3,11]);
+ wire('red',[-4,7],[9,10],[9,7]);
+ wire('blue',[3,12],[15,13],[3,13.25],[12,13.25]);
+ wire('orange',[2,10],[2,15]);
+ wire('orange',[8,11],[8,15]);
+ wire('blue',[11,19],[15,19]);
+ wire('blue',[0,19],[0,23]);
+ wire('red',[-4,20],[9,24],[0,20.38],[9,20.38]);
+ wire('green',[7,18],[3,24],[3,18]);
+ wire('blue',[1,23],[1,25]);
+ wire('blue',[2,25],[15,26],[2,26.32],[12,26.32]);
+
+ // MIC1 positive feeds the coupling capacitor. The 68K pair biases U1.3.
+ put('microphone',[4,2],[7,2],{body:[0,-1.14],offset:[2.69,-1.12]});
+ resistor('4.7K',[-4,2],[2,2],[0,-1]);
+ resistor('68K',[-4,6],[1,6],[0,-1]);
+ resistor('68K',[4,6],[15,6],[0,-1]);
+ put('ceramic',[3,2],[2,6],{value:'0.68μF',offset:[2.93,0]});
+ put('chip',[4,9],null,preset('chip','LM741'));
+ // R4 returns the output to the inverting input. The two 10 μF parts
+ // use the unpolarized symbols in the schematic.
+ resistor('100K',[3,15],[7,15],[0,1.03]);
+ resistor('10K',[0,10],[0,14],[-1.76,0]);
+ put('ceramic',[1,14],[1,19],{value:'10μF',offset:[-2.29,0]});
+ put('ceramic',[10,11],[11,17],{value:'10μF',body:[.13,.78],offset:[2.33,.78]});
+ put('trimmer',[8,18],null,{value:'10K',offset:[3.14,.03]});
+
+ // U2.5 feeds two separate branches. R6 and the polarized C5 go to
+ // the speaker. C4 and R7 return to the negative rail.
+ put('chip',[4,22],null,preset('chip','LM386'));
+ resistor('100',[8,25],[8,32],[-1.8,0]);
+ put('ceramic',[10,25],[9,30],{value:'0.047μF',body:[.03,.71],offset:[2.63,.7]});
+ resistor('22',[10,30],[15,30],[0,1]);
+ put('electrolytic',[7,32],[2,32],{value:'330μF',offset:[-3.67,-1.13]});
+ put('speaker',[1,32],[15,32],{value:'50Ω',body:[-1.5,5.39],offset:[2.85,5.99]});
  return d;
 }

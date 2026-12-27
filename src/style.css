@@ -166,13 +166,13 @@ dialog .background-options button{height:35px}
 dialog .template{border:1px solid var(--border);flex-direction:column;height:154px;gap:6px;width:100%;padding:8px;font-size:13px}
 dialog .template:hover{border-color:var(--green)}
 .template svg{height:111px;width:100%}
-dialog:has(.templates){width:min(770px,95vw)}
+dialog:has(.templates){width:min(928px,95vw)}
 .templates .basics{grid-template-columns:repeat(3,minmax(0,1fr))}
 .templates h3{font-weight:600;font-size:14px;color:var(--text);margin:19px 0 9px}
-.templates .books{grid-template-columns:repeat(2,minmax(0,1fr))}
-.templates .experiment{height:auto;display:grid;grid-template-columns:38% 1fr;gap:12px;padding:10px;border:1px solid var(--border);text-align:left;white-space:normal}
+.templates .books{grid-template-columns:repeat(3,minmax(0,1fr))}
+.templates .experiment{height:auto;display:grid;grid-template-columns:36% 1fr;gap:10px;padding:10px;border:1px solid var(--border);text-align:left;white-space:normal}
 .experiment:hover{border-color:var(--green)}
-.experiment svg{width:100%;height:auto}
+.experiment svg{width:100%;height:auto;max-height:184px}
 .experiment strong,.experiment b,.experiment small,.experiment em{display:block}
 .experiment strong{font-size:14px;font-weight:600;margin-bottom:5px}
 .experiment b,.experiment small,.experiment em{font-weight:400;font-size:12px;line-height:1.45}
@@ -187,6 +187,7 @@ dialog:has(.templates){width:min(770px,95vw)}
  dialog:has(.templates){padding:15px}
  .templates .books{grid-template-columns:minmax(0,1fr)}
  .templates .experiment{grid-template-columns:90px 1fr}
+ .templates .experiment svg{max-height:96px}
  .templates .template{font-size:12px;padding:4px;line-height:1.25;white-space:normal}
  .templates .template svg{height:65px}
  .templates .template span{min-height:32px;display:grid;align-items:center}

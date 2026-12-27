@@ -8,12 +8,13 @@
 
 ## 書中實驗
 
-在「新增 → 書中實驗」開啟可編輯的接線圖。下方兩個連結各有獨立的草稿，不會覆蓋主編輯器的草稿。要恢復初始接線，可在「新增」裡重選實驗。按 **2** 追蹤銅條，按 **3** 查看元件參數，按 **1** 回到接線圖。
+在「新增 → 書中實驗」開啟可編輯的接線圖。下方每個連結都有獨立的草稿，不會覆蓋主編輯器的草稿。要恢復初始接線，可在「新增」裡重選實驗。按 **2** 追蹤銅條，按 **3** 查看元件參數，按 **1** 回到接線圖。
 
 - [可調延時燈](https://redither667.github.io/BreadboardStudio/?example=delay&lang=zh-TW) · [可編輯 SVG](docs/examples/delay.svg)。Charles Platt，*Make: Electronics* 第三版，實驗 10，第 96 頁圖 10-21、10-22。在 9 V 雙列電源軌板上，從 10K 可變電阻的滑動端追蹤到 1000 μF 電容及 2N3904 基極。按住 Alt 拖動電晶體外殼，接腳仍留在原孔位。
 - [光控變調器](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=zh-TW) · [可編輯 SVG](docs/examples/light-sound.svg)。Charles Platt，*Make: More Electronics*，實驗 3，第 18 頁圖 3-2 及附錄 B 第 343–344 頁。用第二版單列畫法呈現 5 V 電路。綠色跳線連接 555 的第 2、6 腳。PT334-6C 光電晶體的短腳為集極 C，長腳接第 5 腳。採用原理圖的 100 Ω 串聯電阻及 50 Ω 揚聲器。圖 3-3 的照片改用 63 Ω 揚聲器並省略這顆電阻。
+- [雙級音訊放大器](https://redither667.github.io/BreadboardStudio/?example=amplifier&lang=zh-TW) · [可編輯 SVG](docs/examples/amplifier.svg)。Charles Platt，*Make: More Electronics*，實驗 12，第 88–89 頁圖 12-2、12-3。這塊 9 V 單列電源軌板由上往下排列麥克風、LM741 前置放大器、10 kΩ 音量可變電阻與 LM386 功率放大器。按 **2**，沿橘色跳線找出 100 kΩ 回授電阻，再沿綠色跳線從滑動端找到 LM386 的第 3 腳。照片只露出揚聲器引線，接線圖依圖 12-2 補全輸出支路，揚聲器選用附錄 B 第 345 頁建議的最低阻抗 50 Ω。
 
-兩張圖皆以內建元件繪製，可修改接線及匯出元件清單和圖片。工坊不模擬計時、發光或聲音。
+這些接線圖以內建元件繪製，可修改接線及匯出元件清單和圖片。工坊不模擬計時、發光或聲音。
 
 ## 《Make: More Electronics》元件
 

@@ -8,12 +8,13 @@ The editor starts in the first supported browser language. Switch between Englis
 
 ## Book experiments
 
-Open **New → Book experiments** to start from either circuit. Each direct link has its own draft and leaves your main drawing alone. To restore the original, choose the experiment again under **New**. Press **2** for X-ray, **3** for values and **1** to return to wiring.
+Open **New → Book experiments** to choose a circuit. Each direct link has its own draft and leaves your main drawing alone. To restore the original, choose the experiment again under **New**. Press **2** for X-ray, **3** for values and **1** to return to wiring.
 
 - [Adjustable delay light](https://redither667.github.io/BreadboardStudio/?example=delay&lang=en) · [Editable SVG](docs/examples/delay.svg). Charles Platt, *Make: Electronics*, third edition, experiment 10, p. 96, Figs. 10-21 and 10-22. On this 9 V board, trace the 10K trimmer wiper to the 1000 μF capacitor and 2N3904 base. Hold Alt and move the transistor body to leave its leads in place.
 - [Light-controlled tone](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=en) · [Editable SVG](docs/examples/light-sound.svg). Charles Platt, *Make: More Electronics*, experiment 3, p. 18, Fig. 3-2 and Appendix B, pp. 343–344. This 5 V layout uses the second-edition style. Follow the green jumper from 555 pin 2 to 6 and the PT334-6C emitter to pin 5. The short collector lead is marked C. The layout keeps the 100 Ω resistor from the schematic in series with a 50 Ω speaker. The 63 Ω speaker in the photo in Fig. 3-3 omits the resistor.
+- [Two-stage audio amplifier](https://redither667.github.io/BreadboardStudio/?example=amplifier&lang=en) · [Editable SVG](docs/examples/amplifier.svg). Charles Platt, *Make: More Electronics*, experiment 12, pp. 88–89, Figs. 12-2 and 12-3. On this 9 V board, follow the microphone signal through the LM741 preamp, 10 kΩ volume control and LM386 power amp. Press **2** to trace the orange jumpers to the 100 kΩ feedback resistor and the green jumper from the wiper to LM386 pin 3. The photo shows only the speaker wires. The drawing includes the full output branch from Fig. 12-2 and uses a 50 Ω speaker, the minimum impedance listed in Appendix B, p. 345.
 
-Both are editable drawings made with the built-in parts. The editor does not simulate the circuits or play audio.
+All drawings use the built-in parts and can be edited. The editor does not simulate the circuits or play audio.
 
 ## Parts from Make: More Electronics
 

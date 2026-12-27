@@ -10,17 +10,18 @@
 
 ## 书中实验
 
-在「新建 → 书中实验」打开可编辑的接线图。下方两个直达链接分别保存自己的草稿，不影响主编辑器。要恢复初始接线，在「新建」里重选该实验。按 **2** 追踪铜条，按 **3** 查看元件参数，按 **1** 回到接线图。
+在「新建 → 书中实验」打开可编辑的接线图。下方每个直达链接都有独立的草稿，不影响主编辑器。要恢复初始接线，在「新建」里重选该实验。按 **2** 追踪铜条，按 **3** 查看元件参数，按 **1** 回到接线图。
 
-| [可调延时灯](https://redither667.github.io/BreadboardStudio/?example=delay) | [光控变调器](https://redither667.github.io/BreadboardStudio/?example=light-sound) |
-| --- | --- |
-| [![9 V 可调延时灯](docs/examples/delay.svg)](https://redither667.github.io/BreadboardStudio/?example=delay) | [![5 V 光控变调器](docs/examples/light-sound.svg)](https://redither667.github.io/BreadboardStudio/?example=light-sound) |
-| Charles Platt，*Make: Electronics* 第三版，实验 10，第 96 页图 10-21、10-22。[可编辑 SVG](docs/examples/delay.svg) | Charles Platt，*Make: More Electronics*，实验 3，第 18 页图 3-2 和附录 B 第 343–344 页。[可编辑 SVG](docs/examples/light-sound.svg) |
+| [可调延时灯](https://redither667.github.io/BreadboardStudio/?example=delay) | [光控变调器](https://redither667.github.io/BreadboardStudio/?example=light-sound) | [双级音频放大器](https://redither667.github.io/BreadboardStudio/?example=amplifier) |
+| --- | --- | --- |
+| [![9 V 可调延时灯](docs/examples/delay.svg)](https://redither667.github.io/BreadboardStudio/?example=delay) | [![5 V 光控变调器](docs/examples/light-sound.svg)](https://redither667.github.io/BreadboardStudio/?example=light-sound) | [![9 V 双级音频放大器](docs/examples/amplifier.svg)](https://redither667.github.io/BreadboardStudio/?example=amplifier) |
+| Charles Platt，*Make: Electronics* 第三版，实验 10，第 96 页图 10-21、10-22。[可编辑 SVG](docs/examples/delay.svg) | Charles Platt，*Make: More Electronics*，实验 3，第 18 页图 3-2 和附录 B 第 343–344 页。[可编辑 SVG](docs/examples/light-sound.svg) | Charles Platt，*Make: More Electronics*，实验 12，第 88–89 页图 12-2、12-3。[可编辑 SVG](docs/examples/amplifier.svg) |
 
 - **可调延时灯**用第三版双列电源轨。从开关中脚经 1K 电阻找到 10K 电位器的滑动端。再沿电位器下方的黄色跳线，找到与 1000 μF 电容正极相连的 2N3904 基极。按住 Alt 拖动管壳，观察引脚怎样保持在原来的孔里。
 - **光控变调器**把原理图排成第二版单列接线图。绿色跳线接通 555 的 2、6 脚。PT334-6C 光敏三极管的短脚标为 C，长脚接 5 脚的控制电压节点。采用图 3-2 的 100 Ω 串联电阻和清单中的 50 Ω 扬声器。图 3-3 照片采用 63 Ω 扬声器，省略了这颗电阻。
+- **双级音频放大器**按图 12-3 从上往下排列驻极体麦克风、LM741 前置放大器、10 kΩ 音量电位器和 LM386 功率放大器。按 **2**，沿两根橙色跳线找出 LM741 的 100 kΩ 反馈电阻，再沿绿色跳线从电位器滑动端找到 LM386 的 3 脚。照片只露出扬声器引线，接线图按图 12-2 补全输出支路，扬声器选用附录 B 第 345 页建议的最低阻抗 50 Ω。
 
-这两张图用工坊内置元件绘制，支持改线、切换版式、导出元件清单和图片。工坊不模拟计时、发光或声音。
+这些接线图用工坊内置元件绘制，支持改线、切换版式、导出元件清单和图片。工坊不模拟计时、发光或声音。
 
 ## 《Make: More Electronics》元件
 

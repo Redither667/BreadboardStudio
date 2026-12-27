@@ -173,12 +173,12 @@ async function test(){
   await click('dialog [data-module=mini]');await act('settings');await shot('mobile-settings');
   assert.equal((await draft()).boards.length,3);assert.deepEqual(errors,[]);
   await act('new');await shot('books-mobile');
-  assert.equal(await page.locator('dialog [data-example]').count(),2);
+  assert.equal(await page.locator('dialog [data-example]').count(),3);
   assert(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
-  await click('[data-example=delay]');
-  assert.equal(await page.locator('#name').innerText(),'可調延時燈');
+  await click('[data-example=amplifier]');
+  assert.equal(await page.locator('#name').innerText(),'雙級音訊放大器');
   await page.setViewportSize({width:1440,height:920});await page.selectOption('#language','zh-CN');
-  for(const [id,name,ed] of [['delay','可调延时灯',3],['light-sound','光控变调器',2]]){
+  for(const [id,name,ed] of [['delay','可调延时灯',3],['light-sound','光控变调器',2],['amplifier','双级音频放大器',3]]){
    await act('new');await shot('books');
    await click('[data-example="'+id+'"]');
    const original=await draft();
@@ -196,13 +196,22 @@ async function test(){
     const before=await sensor();await act('flip');assert.deepEqual((await sensor()).b,before.a);
     await act('undo');assert.deepEqual(await sensor(),before);
    }
+   if(id==='amplifier'){
+    await tap([9,18]);
+    const volume=page.locator('[data-field=value]');
+    assert.equal(await volume.inputValue(),'10K');
+    await volume.fill('20K');await press('Enter');
+    assert.equal((await draft()).items.find(p=>p.ref==='VR1').value,'20K');
+    await act('undo');assert.deepEqual(await draft(),original);
+    await press('Escape');
+   }
    const file=await saved(async()=>{await act('export');await click('#exportNow')});
    await load(0);await page.setInputFiles('#import',file);
    await page.waitForFunction(n=>document.getElementById('name').innerText===n,name);
    assert.deepEqual(await draft(),original);
   }
   const last=await draft();
-  for(const [id,title] of [['delay','Adjustable delay light'],['light-sound','Light-controlled tone']]){
+  for(const [id,title] of [['delay','Adjustable delay light'],['light-sound','Light-controlled tone'],['amplifier','Two-stage audio amplifier']]){
    const link=new URL(url);link.searchParams.set('example',id);link.searchParams.set('lang','en');
    await page.goto(link.href);assert.equal(await page.locator('#name').innerText(),title);
    await click('[data-mode=parts]');await page.reload();
@@ -213,7 +222,7 @@ async function test(){
    await press('Escape');await page.setViewportSize({width:1440,height:920});
   }
   assert.deepEqual(errors,[]);
-  console.log('OK book experiments, both styles, three views, sensor polarity, SVG round-trip, localized links and draft isolation');
+  console.log('OK book experiments, both styles, three views, sensor polarity, trimmer editing, SVG round-trip, localized links and draft isolation');
   console.log('OK in Chrome: board drag, release, join, blocked spans, external callout, Uno wires, SVG and PNG, templates and mobile');
  }catch(e){
   await shot('failure');

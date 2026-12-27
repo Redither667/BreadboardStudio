@@ -20,6 +20,16 @@ const schematics={
   // Fig. 3-2. Q1: collector, emitter. DIP pin numbers run counterclockwise.
   nets:['+ U1.4 U1.8 R1.1 Q1.1','- U1.1 C1.2 R3.2 R4.2',
     'U1.7 R1.2 R2.1','U1.2 U1.6 R2.2 C1.1','U1.5 Q1.2 R3.1','U1.3 C2.1','C2.2 LS1.1','LS1.2 R4.1']
+ },
+ amplifier:{
+  voltage:'9VDC',values:{MIC1:'ECM',R1:'4.7K',R2:'68K',R3:'68K',C1:'0.68μF',U1:'LM741',
+   R4:'100K',R5:'10K',C2:'10μF',C3:'10μF',VR1:'10K',U2:'LM386',R6:'100',C4:'0.047μF',
+   R7:'22',C5:'330μF',LS1:'50Ω'},
+  // Fig. 12-2. MIC1 and C5 use positive pin 1. U1.1/5/8 and U2.1/7/8 float.
+  nets:['+ R1.1 R2.1 U1.7 U2.6','- MIC1.2 R3.2 U1.4 C2.2 VR1.3 U2.2 U2.4 R7.2 LS1.2',
+   'MIC1.1 R1.2 C1.1','C1.2 R2.2 R3.1 U1.3','U1.2 R4.1 R5.1','R5.2 C2.1',
+   'U1.6 R4.2 C3.1','C3.2 VR1.2','VR1.1 U2.3','U2.5 R6.1 C4.1','C4.2 R7.1',
+   'R6.2 C5.1','C5.2 LS1.1','U1.1','U1.5','U1.8','U2.1','U2.7','U2.8']
  }
 };
 function connections(d){
@@ -44,10 +54,15 @@ function connections(d){
  }
  return [...new Set(strips.values())].map(s=>[...s].sort().join(' ')).sort();
 }
-assert.equal(bookExamples.length,2);
+assert.deepEqual(bookExamples.map(e=>e.id),Object.keys(schematics));
 for(const {id,create} of bookExamples){
  const d=create(),expected=schematics[id];
  assert.equal(d.voltage,expected.voltage);assert(d.power);
+ if(id==='amplifier'){
+  assert.deepEqual(d.items.filter(p=>p.type==='electrolytic').map(p=>p.ref),['C5']);
+  assert.deepEqual(d.items.filter(p=>p.type==='ceramic').map(p=>p.ref),['C1','C2','C3','C4']);
+  assert.deepEqual(d.items.filter(p=>p.type==='chip').map(p=>p.count),[8,8]);
+ }
  assert.deepEqual(Object.fromEntries(d.items.filter(p=>p.type!=='wire').map(p=>[p.ref,p.value])),expected.values);
  assert.deepEqual(readProject(JSON.parse(JSON.stringify(d))),d);
  const svg=fs.readFileSync(path.join(__dirname,'../docs/examples',id+'.svg'),'utf8');

@@ -35,7 +35,9 @@ async function check(){
    await page.keyboard.press('Escape');
   }
   await page.locator('#query').fill('電晶體');
-  assert.equal(await page.locator('#tiles [data-kind]').count(),1);
+  assert.equal(await page.locator('#tiles [data-kind=transistor]').count(),1);
+  await page.locator('#query').fill('PT334');
+  assert.equal(await page.locator('#tiles [data-kind=phototransistor] span').innerText(),'Phototransistor');
   await page.locator('#query').fill('');
   for(const [w,h] of [[1024,768],[860,660],[390,825],[360,720]]){
    await page.setViewportSize({width:w,height:h});await screenshot('en-'+w);

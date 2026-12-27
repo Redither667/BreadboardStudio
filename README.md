@@ -8,6 +8,20 @@
 
 [四种版式](四种版式.svg)　[元件对照](元件对照.svg)　[短引脚](引脚对照.svg)　[主体位置](主体位置.svg)　[芯片缺口](芯片缺口.svg)
 
+## 书中实验
+
+在「新建 → 书中实验」打开可编辑的接线图。下方两个直达链接分别保存自己的草稿，不影响主编辑器。要恢复初始接线，在「新建」里重选该实验。按 **2** 追踪铜条，按 **3** 查看元件参数，按 **1** 回到接线图。
+
+| [可调延时灯](https://redither667.github.io/BreadboardStudio/?example=delay) | [光控变调器](https://redither667.github.io/BreadboardStudio/?example=light-sound) |
+| --- | --- |
+| [![9 V 可调延时灯](docs/examples/delay.svg)](https://redither667.github.io/BreadboardStudio/?example=delay) | [![5 V 光控变调器](docs/examples/light-sound.svg)](https://redither667.github.io/BreadboardStudio/?example=light-sound) |
+| Charles Platt，*Make: Electronics* 第三版，实验 10，第 96 页图 10-21、10-22。[可编辑 SVG](docs/examples/delay.svg) | Charles Platt，*Make: More Electronics*，实验 3，第 18 页图 3-2 和附录 B 第 343–344 页。[可编辑 SVG](docs/examples/light-sound.svg) |
+
+- **可调延时灯**用第三版双列电源轨。从开关中脚经 1K 电阻找到 10K 电位器的滑动端。再沿电位器下方的黄色跳线，找到与 1000 μF 电容正极相连的 2N3904 基极。按住 Alt 拖动管壳，观察引脚怎样保持在原来的孔里。
+- **光控变调器**把原理图排成第二版单列接线图。绿色跳线接通 555 的 2、6 脚。PT334-6C 光敏三极管的短脚标为 C，长脚接 5 脚的控制电压节点。采用图 3-2 的 100 Ω 串联电阻和清单中的 50 Ω 扬声器。图 3-3 照片采用 63 Ω 扬声器，省略了这颗电阻。
+
+这两张图用工坊内置元件绘制，支持改线、切换版式、导出元件清单和图片。工坊不模拟计时、发光或声音。
+
 ## 画图
 
 1. 在右侧独立选择第二版或第三版、每侧单列或双列电源轨。色线可单独开关。单击空白处能看到行数、电源文字、标签和背景设置。
@@ -78,6 +92,7 @@ LED、陶瓷电容、电解电容、电阻、整流二极管、信号二极管�
 node build.mjs
 node tests/model.cjs
 node tests/assemblies.cjs
+node tests/experiments.cjs
 node tests/browser.cjs
 node tests/boards.cjs
 node tests/locales.cjs
@@ -88,4 +103,4 @@ node tests/performance.cjs
 
 GitHub Pages 从 main 分支的 docs 目录发布。构建时会更新 docs/index.html、对照图和本地的面包板工坊.html。若根目录有 artwork.local.json，只有本地 HTML 会内嵌该文件。请保持本地文件处于 Git 忽略列表内。
 
-[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。
+[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[experiments.js](src/experiments.js) 定义书中实验，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。

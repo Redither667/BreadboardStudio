@@ -6,6 +6,15 @@
 
 首次使用時會依照瀏覽器偏好選擇語言。右上角可切換繁體中文、簡體中文與英文，並保留畫布、復原紀錄和自訂文字。網址指定的語言優先。
 
+## 書中實驗
+
+在「新增 → 書中實驗」開啟可編輯的接線圖。下方兩個連結各有獨立的草稿，不會覆蓋主編輯器的草稿。要恢復初始接線，可在「新增」裡重選實驗。按 **2** 追蹤銅條，按 **3** 查看元件參數，按 **1** 回到接線圖。
+
+- [可調延時燈](https://redither667.github.io/BreadboardStudio/?example=delay&lang=zh-TW) · [可編輯 SVG](docs/examples/delay.svg)。Charles Platt，*Make: Electronics* 第三版，實驗 10，第 96 頁圖 10-21、10-22。在 9 V 雙列電源軌板上，從 10K 可變電阻的滑動端追蹤到 1000 μF 電容及 2N3904 基極。按住 Alt 拖動電晶體外殼，接腳仍留在原孔位。
+- [光控變調器](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=zh-TW) · [可編輯 SVG](docs/examples/light-sound.svg)。Charles Platt，*Make: More Electronics*，實驗 3，第 18 頁圖 3-2 及附錄 B 第 343–344 頁。用第二版單列畫法呈現 5 V 電路。綠色跳線連接 555 的第 2、6 腳。PT334-6C 光電晶體的短腳為集極 C，長腳接第 5 腳。採用原理圖的 100 Ω 串聯電阻及 50 Ω 揚聲器。圖 3-3 的照片改用 63 Ω 揚聲器並省略這顆電阻。
+
+兩張圖皆以內建元件繪製，可修改接線及匯出元件清單和圖片。工坊不模擬計時、發光或聲音。
+
 ## 繪製電路
 
 1. 在右側分別選擇第二版或第三版畫法、單列或雙列電源軌。切換成單列前，請先移開連到內側電源軌的接腳。
@@ -35,7 +44,7 @@
 
 選擇「繪圖樣式 → 元件外觀 → 匯入外觀…」可載入本機外觀 JSON。專案與外觀都在瀏覽器內處理。JSON 專案不包含外觀包，匯出的 SVG 則包含已繪製的圖形及專案資料。
 
-執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs` 和 `node tests/assemblies.cjs`，瀏覽器測試（包含 `tests/boards.cjs`）另需 Playwright 與 Chrome。
+執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs`、`node tests/assemblies.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/boards.cjs`）另需 Playwright 與 Chrome。
 
 執行 `node tests/performance.cjs` 可量測拖曳效能並檢查 SVG 元素是否重複使用。也可在指令後加上舊版 HTML 的路徑來比較。
 

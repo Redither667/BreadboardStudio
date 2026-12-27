@@ -18,6 +18,7 @@ const types = {
  speaker: ['扬声器','LS','8Ω',7,'喇叭 speaker'],
  external: ['外接元件','X','',3,'外接 引线 感应线圈 coil external off-board connector'],
  ldr: ['光敏电阻','R','LDR',2,'光电 photo'],
+ phototransistor: ['光敏三极管','Q','PT334-6C',2,'光电晶体管 光電晶體 光敏管 phototransistor sensor PT334'],
  regulator: ['稳压器','U','LM7805',0,'regulator'],
  display: ['数码管','DS','',0,'七段 数字 display'],
  text: ['文字标注','T','标注',0,'文字 text']

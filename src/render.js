@@ -123,7 +123,7 @@ function autoSize(p){
 function packageSize(p){return p.pack||autoSize(p)}
 // A manual body position is relative to the center of the pin holes on the
 // page. It follows the whole part on translation but never changes a contact.
-const radialTypes=['led','ceramic','electrolytic'];
+const radialTypes=['led','phototransistor','ceramic','electrolytic'];
 function orient([x,y],angle){
  const t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
  return [round(c*x-s*y),round(s*x+c*y)];
@@ -133,8 +133,8 @@ function pinAngle(d,p){
  return Math.atan2(y,x)*180/Math.PI;
 }
 function mounting(d,p,r=dist(project(d,p.a),project(d,p.b))/2,angle=pinAngle(d,p)){
- const size=p.type==='led'?'S':packageSize(p),idx=['S','M','L'].indexOf(size);
- const el=p.type==='electrolytic',lamp=p.type==='led',old=d.ed===2;
+ const lamp=p.type==='led'||p.type==='phototransistor',el=p.type==='electrolytic',old=d.ed===2;
+ const size=lamp?'S':packageSize(p),idx=['S','M','L'].indexOf(size);
  // Use the same axis for both capacitor styles. The smaller LED in Fig. 2-108
  // can already sit between pads two pitches apart.
  const axial=lamp?(old?1:1.56):(el?[1.26,1.61,2.04]:[1.08,1.28,1.30])[idx];
@@ -160,7 +160,8 @@ function mounting(d,p,r=dist(project(d,p.a),project(d,p.b))/2,angle=pinAngle(d,p
  let leads='';
  for(const sign of [-1,1]){
   const tip=[sign*r,0],foot=plus(body,[sign*end,0]);
-  const control=[sign*r+body[0]*.37,body[1]*.54];
+  const sideways=clamp((Math.abs(body[0])-r)*.18,0,.28);
+  const control=[sign*r+body[0]*.37,body[1]*(.54-sign*sideways)];
   leads+=body[1]?leadCurve(tip,control,foot):lead(tip,foot);
  }
  return {size,idx,side,body,bent:!!body[1],leads};
@@ -185,6 +186,19 @@ function capacitor(d,p,r,angle){
  }
  return s;
 }
+// A clear two-lead light sensor uses the LED footprint but exposes the
+// receiver die. The C marker follows the collector when the pins swap.
+function phototransistor(d,p,r,angle){
+ const {body,bent,leads,side}=mounting(d,p,r,angle),old=d.ed===2;
+ const lens=dot(0,0,.75,old?'#dceaf2':grad('sensor'),ink,.06)+
+  dot(0,0,.58,'none','#748fa2',.045)+
+  path('M-.18 -.67V-.35H.18V-.67 M-.15 .67V.31H.15V.67','#8a94a0','#55626d',.034)+
+  box(-.31,-.3,.62,.63,'#5d737d',.065,ink,.04)+box(-.21,-.21,.42,.43,'#1e394d',.03)+
+  path('M-.61 -.06Q-.5 -.54 -.05 -.61','none','white',.078);
+ const mark=plus(body,[old?-.48:-.88,bent?-side*(old?.33:.48):0]);
+ const shell=old?lens:dot(-.08,.12,1,'#91a9bb',ink,.06)+group('scale(1.22)',lens);
+ return leads+at(body,shell,-angle)+at(mark,dot(0,0,.32,'white',ink,.04)+lettering(0,0,'C',.47,ink,'middle',700),-angle);
+}
 function led(d,p,r,angle){
  const {body,bent,leads,side}=mounting(d,p,r,angle);
  if(d.ed===2){
@@ -197,7 +211,10 @@ function led(d,p,r,angle){
  const tilt=Math.abs(Math.sin(angle*Math.PI/180))>.7?dir*25:0;
  const dome=at(body,group('scale('+dir+' 1)',profile('led3',p.color)),tilt-angle);
  const inset=Math.min(.90,Math.max(0,Math.abs(body[1])-.57));
- const mark=bent?[-Math.min(.79,Math.max(.44,r*.73)),-side*inset]:[-1.08,-side*.30];
+ // When the body extends past the cathode, the longer lead enters
+ // from below the rim. Keep the + on that lead, clear of the other leg.
+ const pull=clamp((body[0]-r*.7)/1.6,0,1);
+ const mark=bent?[-Math.min(.79,Math.max(.44,r*.73))-.4*pull,-side*inset*(1-pull)]:[-1.08,-side*.30];
  return leads+dome+at(plus(body,mark),profile('plus3'),-angle);
 }
 const glassDiode=p=>/4148|914/i.test(p.value)||(p.type==='signal'&&!/400[1-7]/.test(p.value));
@@ -239,7 +256,10 @@ function twoPin(d,p,hit){
  if(t==='wire')return cable(wirePoints(d,p),colorMap[p.color],hit);
  if(t==='external')return externalArt(d,p,hit);
  let s=hit&&!p.body?line(left,right,'transparent',.68):'';
- if(radialTypes.includes(t))return at(ctr,s+(t==='led'?led(d,p,r,angle):capacitor(d,p,r,angle)),angle);
+ if(radialTypes.includes(t)){
+  const draw=t==='led'?led:t==='phototransistor'?phototransistor:capacitor;
+  return at(ctr,s+draw(d,p,r,angle),angle);
+ }
  const body=orient(bodyOffset(d,p),-angle);
  const join=(len,h=0)=>{
   const link=sign=>{
@@ -298,12 +318,7 @@ function fixedPart(d,p){
   s+=box(-.75,-.88,1.5,3.76,'#797a7a',0,ink,.05)+box(.75,-.88,.26,3.76,'#eeeeea',0,ink,.05);
   for(const [x,y] of localPins(p))s+=pinMark(x,y,false);
  }else if(t==='display'){
-  s+=box(-.52,-.55,5.04,7.1,old?'#ffffff':'#797a7b',0,ink,.068);
-  const c=old?'#696b70':'#fafafa';
-  const segment=path('M-1.32 0L-.98 -.32H.98L1.32 0 .98 .32H-.98Z',c,old?'#48494c':'#aeabaa',.033);
-  for(const y of [.24,3,5.76])s+=at([2.02-.085*(y-3),y],segment);
-  for(const y of [1.62,4.38])for(const x of [.63,3.41])s+=at([x-.085*(y-3),y],segment,95);
-  s+=dot(3.92,5.78,.23,c);
+  s+=displayCase(old);
   for(const [x,y] of localPins(p))s+=pinMark(x,y,old);
  }else s+=profile(t+d.ed);
  return at(project(d,p.a),s,p.rot*90);
@@ -344,7 +359,7 @@ function labelInfo(d,p,rect=null){
   const horizontal=p.b&&Math.abs(p.a[0]-p.b[0])>=Math.abs(p.a[1]-p.b[1]);
   offset=horizontal?[0,-1.01]:[1+w/2,0];
   if(!p.b)offset=[0,-(Math.max(...contacts(p).map(a=>a[1]))-Math.min(...contacts(p).map(a=>a[1])))/2-1.22];
-  if(p.type==='led'||p.type==='electrolytic'||p.type==='ceramic'){
+  if(radialTypes.includes(p.type)){
    const a=project(d,p.a), b=project(d,p.b), v=minus(b,a), sign=p.side||1;
    offset=scale([-v[1],v[0]],-sign*(horizontal?1.07:.66+w/2)/(dist(a,b)||1));
   }
@@ -354,7 +369,7 @@ function labelInfo(d,p,rect=null){
   // captions stay anchored to the pins for deliberate callout layouts.
   if(p.type==='transistor'||p.body){
    const [x,y]=bodyOffset(d,p),cy=c[1]+y;
-   const radius=({transistor:d.ed===2?1:1.59,led:d.ed===2?.79:1.32,speaker:3.06,
+   const radius=({transistor:d.ed===2?1:1.59,led:d.ed===2?.79:1.32,phototransistor:d.ed===2?.79:1.13,speaker:3.06,
     electrolytic:({S:1.04,M:1.63,L:2.12})[packageSize(p)],ceramic:1.06,thermistor:1.02,resistor:1.14})[p.type]||1.03;
    const dy=radius+.82;
    let dir=p.type==='transistor'||y>=0?1:-1;

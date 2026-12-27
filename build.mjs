@@ -1,6 +1,6 @@
 import {readFileSync, writeFileSync, mkdirSync, existsSync} from 'node:fs';
 const src = name => readFileSync(new URL('src/'+name,import.meta.url),'utf8');
-const core = ['locale','model','boards','artwork','profiles','render','panels'].map(n=>src(n+'.js')).join('\n');
+const core = ['locale','model','boards','artwork','profiles','render','panels','experiments'].map(n=>src(n+'.js')).join('\n');
 const script = [core, ...['ui','board-ui','canvas','editor'].map(n=>src(n+'.js'))].join('\n');
 const page=src('index.html').replace('/*STYLES*/',()=>src('style.css')).replace('/*CODE*/',()=>script);
 mkdirSync(new URL('docs/',import.meta.url),{recursive:true});
@@ -13,9 +13,9 @@ const offline=existsSync(kit)?page.replace('const bundledArtwork=null;',()=>
 writeFileSync(new URL('面包板工坊.html', import.meta.url),offline);
 
 // Generate the same small circuit in each style, directly from the drawing code.
-const {sample,svgText,pageBox,unoExample,externalExample}=Function(core+'\nreturn {sample,svgText,pageBox,unoExample,externalExample}')();
+const {sample,svgText,pageBox,unoExample,externalExample,bookExamples}=Function(core+'\nreturn {sample,svgText,pageBox,unoExample,externalExample,bookExamples}')();
 mkdirSync(new URL('docs/examples/',import.meta.url),{recursive:true});
-for(const [name,example] of [['uno',unoExample],['external',externalExample]]){
+for(const [name,example] of [['uno',unoExample],['external',externalExample],...bookExamples.map(e=>[e.id,e.create])]){
  writeFileSync(new URL('docs/examples/'+name+'.svg',import.meta.url),svgText(example(),true,'',24));
 }
 const plate=['<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="1160" viewBox="0 0 1160 1160"><rect width="1160" height="1160" fill="#f6f8f8"/>'];

@@ -11,9 +11,9 @@ module.exports=async function visibleLeads(browser){
   let count=0;
   const spans=[];
   for(let x=-4;x<=4;x++)for(let y=-4;y<=4;y++)if(x||y)spans.push([x,y]);
-  for(const ed of [2,3])for(const type of ['led','ceramic','electrolytic']){
+  for(const ed of [2,3])for(const type of ['led','phototransistor','ceramic','electrolytic']){
    const d={...blank(),ed};
-   for(const pack of type==='led'?['S']:['S','M','L'])for(const side of [-1,1]){
+   for(const pack of ['led','phototransistor'].includes(type)?['S']:['S','M','L'])for(const side of [-1,1]){
     for(const [x,y] of spans){
      const p=makePart(d,type,[6,6],[6+x,6+y],{side,pack});
      svg.innerHTML=partArt(d,p);

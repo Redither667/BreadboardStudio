@@ -6,6 +6,15 @@ Draw solderless breadboard layouts in your browser. Start with the editable 555 
 
 The editor starts in the first supported browser language. Switch between English, Simplified Chinese and Traditional Chinese using the menu in the top right. Your drawing, custom labels and undo history stay in place. A language specified in the URL takes priority.
 
+## Book experiments
+
+Open **New → Book experiments** to start from either circuit. Each direct link has its own draft and leaves your main drawing alone. To restore the original, choose the experiment again under **New**. Press **2** for X-ray, **3** for values and **1** to return to wiring.
+
+- [Adjustable delay light](https://redither667.github.io/BreadboardStudio/?example=delay&lang=en) · [Editable SVG](docs/examples/delay.svg). Charles Platt, *Make: Electronics*, third edition, experiment 10, p. 96, Figs. 10-21 and 10-22. On this 9 V board, trace the 10K trimmer wiper to the 1000 μF capacitor and 2N3904 base. Hold Alt and move the transistor body to leave its leads in place.
+- [Light-controlled tone](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=en) · [Editable SVG](docs/examples/light-sound.svg). Charles Platt, *Make: More Electronics*, experiment 3, p. 18, Fig. 3-2 and Appendix B, pp. 343–344. This 5 V layout uses the second-edition style. Follow the green jumper from 555 pin 2 to 6 and the PT334-6C emitter to pin 5. The short collector lead is marked C. The layout keeps the 100 Ω resistor from the schematic in series with a 50 Ω speaker. The 63 Ω speaker in the photo in Fig. 3-3 omits the resistor.
+
+Both are editable drawings made with the built-in parts. The editor does not simulate the circuits or play audio.
+
 ## Drawing a circuit
 
 1. Choose a drawing style and single or dual power rails independently. Disconnect the inner rails before switching to a single rail on each side.
@@ -35,7 +44,7 @@ The two built-in styles are drawn in code and inspired by Charles Platt’s *Mak
 
 Import an optional local artwork JSON file via **Drawing style → Part artwork → Import**. Projects and artwork are processed in the browser. The JSON project does not include the artwork pack. Exported SVGs include the rendered shapes and project metadata.
 
-Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs` and `node tests/assemblies.cjs` with Node.js. The browser tests in `tests/browser.cjs`, `tests/boards.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
+Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs`, `node tests/assemblies.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/browser.cjs`, `tests/boards.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
 
 Run `node tests/performance.cjs` to measure drag performance and verify that the editor reuses SVG elements. Pass a previous HTML build as the first argument for comparison.
 

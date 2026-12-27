@@ -334,7 +334,7 @@ function action(cmd){
   case 'copy':duplicate();break;
   case 'trash':change(()=>{D.items=D.items.filter(q=>q!==p);resetTool()});break;
   case 'front':case 'back':change(()=>{D.items=D.items.filter(q=>q!==p);D.items[cmd==='front'?'push':'unshift'](p)});break;
-  case 'flip':change(()=>{[p.a,p.b]=[p.b,p.a];if(p.via)p.via.reverse();if(['led','ceramic','electrolytic','signal'].includes(p.type))p.side=-(p.side||1)});break;
+  case 'flip':change(()=>{[p.a,p.b]=[p.b,p.a];if(p.via)p.via.reverse();if(radialTypes.includes(p.type)||p.type==='signal')p.side=-(p.side||1)});break;
   case 'side':change(()=>{
    if(p.body){
     const a=p.type==='transistor'?p.rot*90-90:pinAngle(D,p);
@@ -655,7 +655,18 @@ function loadDrawing(d){
 function newDialog(){
  const options=[blank(),sample(1),sample(2),sample(3),unoExample(),externalExample()];
  Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows,bg:D.bg});
- dialog(tr('新建图纸'),'<div class="grid">'+options.map((d,i)=>'<button class="template" data-template="'+i+'">'+svgText(d,false,'tpl'+i)+'<span>'+esc(projectTitle(d))+'</span></button>').join('')+'</div><p class="note">'+tr('空白画板沿用当前样式和行数。打开新图会替换本机草稿，可撤销返回。建议先保存需要保留的工程。')+'</p>','',el=>{
+ const preview=(d,i)=>svgText(d,false,'tpl'+i)+'<span>'+esc(projectTitle(d))+'</span>';
+ const basics=options.map((d,i)=>'<button class="template" data-template="'+i+'">'+preview(d,i)+'</button>').join('');
+ const books=bookExamples.map(e=>{
+  const d=e.create(),i=options.push(d)-1;
+  return '<button class="experiment" data-template="'+i+'" data-example="'+e.id+'">'+
+   svgText(d,false,'tpl'+i)+'<span><strong>'+esc(projectTitle(d))+'</strong><b>'+e.book+'</b>'+
+   '<small>'+tr(e.source)+'</small><em>'+tr(e.hint)+'</em></span></button>';
+ }).join('');
+ const body='<section class="templates"><div class="grid basics">'+basics+'</div><h3>'+tr('书中实验')+
+  '</h3><div class="grid books">'+books+'</div></section><p class="note">'+
+  tr('空白画板沿用当前样式和行数。打开新图会替换本机草稿，可撤销返回。建议先保存需要保留的工程。')+'</p>';
+ dialog(tr('新建图纸'),body,'',el=>{
   const i=Number(el.dataset.template);
   if(i===0)options[0].title=blank().title;
   $dialog.close();loadDrawing(options[i]);

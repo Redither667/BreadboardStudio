@@ -76,7 +76,7 @@ assert.deepEqual(terminalMap(onUno),terminalMap(uno));
 assert.deepEqual(onUno.items[0].b,uno.items[0].b);
 assert.deepEqual(onUno.items.slice(2),uno.items.slice(2));
 const [a,b]=contacts(separate.items[0]);
-for(const type of ['led','resistor','electrolytic','ldr','diode','thermistor','ceramic']){
+for(const type of ['led','phototransistor','resistor','electrolytic','ldr','diode','thermistor','ceramic']){
  const p=makePart(separate,type,a,b);
  assert(!fits(separate,p));assert.throws(()=>readProject({...separate,items:[p]}));
 }

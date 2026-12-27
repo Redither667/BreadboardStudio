@@ -172,6 +172,48 @@ async function test(){
   await act('library');await click('#addBoard');await shot('mobile-add');
   await click('dialog [data-module=mini]');await act('settings');await shot('mobile-settings');
   assert.equal((await draft()).boards.length,3);assert.deepEqual(errors,[]);
+  await act('new');await shot('books-mobile');
+  assert.equal(await page.locator('dialog [data-example]').count(),2);
+  assert(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await click('[data-example=delay]');
+  assert.equal(await page.locator('#name').innerText(),'可調延時燈');
+  await page.setViewportSize({width:1440,height:920});await page.selectOption('#language','zh-CN');
+  for(const [id,name,ed] of [['delay','可调延时灯',3],['light-sound','光控变调器',2]]){
+   await act('new');await shot('books');
+   await click('[data-example="'+id+'"]');
+   const original=await draft();
+   assert.equal(original.title,name);assert.equal(original.ed,ed);
+   await shot(id);await click('[data-set=ed][data-val="'+(5-ed)+'"]');
+   assert.deepEqual((await draft()).items,original.items);
+   await act('undo');
+   for(const view of ['xray','parts','board']){
+    await click('[data-mode="'+view+'"]');await shot(id+'-'+view);
+   }
+   if(id==='light-sound'){
+    await tap([5.5,14]);await shot('phototransistor');
+    assert.equal(await page.locator('[data-field=value]').inputValue(),'PT334-6C');
+    const sensor=async()=>(await draft()).items.find(p=>p.type==='phototransistor');
+    const before=await sensor();await act('flip');assert.deepEqual((await sensor()).b,before.a);
+    await act('undo');assert.deepEqual(await sensor(),before);
+   }
+   const file=await saved(async()=>{await act('export');await click('#exportNow')});
+   await load(0);await page.setInputFiles('#import',file);
+   await page.waitForFunction(n=>document.getElementById('name').innerText===n,name);
+   assert.deepEqual(await draft(),original);
+  }
+  const last=await draft();
+  for(const [id,title] of [['delay','Adjustable delay light'],['light-sound','Light-controlled tone']]){
+   const link=new URL(url);link.searchParams.set('example',id);link.searchParams.set('lang','en');
+   await page.goto(link.href);assert.equal(await page.locator('#name').innerText(),title);
+   await click('[data-mode=parts]');await page.reload();
+   assert.equal(await page.locator('#name').innerText(),title);
+   assert.deepEqual(await draft(),last,'Direct example link must preserve the main draft');
+   await page.setViewportSize({width:360,height:720});await act('new');await shot('books-en');
+   assert(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
+   await press('Escape');await page.setViewportSize({width:1440,height:920});
+  }
+  assert.deepEqual(errors,[]);
+  console.log('OK book experiments, both styles, three views, sensor polarity, SVG round-trip, localized links and draft isolation');
   console.log('OK in Chrome: board drag, release, join, blocked spans, external callout, Uno wires, SVG and PNG, templates and mobile');
  }catch(e){
   await shot('failure');

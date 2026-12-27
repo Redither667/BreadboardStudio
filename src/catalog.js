@@ -1,14 +1,14 @@
 // Standalone visual check for both sets of component shapes.
 function componentCatalog(){
  const rows=[
-  [['wire',{color:'green'}],['resistor',{value:'4.7K'}],['led',{color:'red'}],['diode'],['signal'],['ceramic',{pack:'S'}],['ceramic',{pack:'M'}],['ceramic',{pack:'L'}],['electrolytic',{pack:'S'}],['electrolytic',{pack:'M'}],['electrolytic',{pack:'L'}]],
-  [['chip'],['chip',{count:14,value:'74HC01',notch:'deep'}],['transistor'],['trimmer'],['slider'],['button'],['regulator'],['relay'],['display'],['speaker'],['thermistor']]
+  [['wire',{color:'green'}],['resistor',{value:'4.7K'}],['led',{color:'red'}],['diode'],['signal'],['ceramic',{pack:'S'}],['ceramic',{pack:'M'}],['ceramic',{pack:'L'}],['electrolytic',{pack:'S'}],['electrolytic',{pack:'M'}],['electrolytic',{pack:'L'}],['phototransistor']],
+  [['chip'],['chip',{count:14,value:'74HC01',notch:'deep'}],['transistor'],['trimmer'],['slider'],['button'],['regulator'],['relay'],['display'],['speaker'],['thermistor'],['ldr']]
  ];
  const f='PingFang SC, Microsoft YaHei, sans-serif';
- const s=[box(0,0,1272,1380,'#f7f9fa'),lettering(39,47,'面包板工坊　元件对照',28,'#193f3d','start',600,f)];
+ const s=[box(0,0,1272,1488,'#f7f9fa'),lettering(39,47,'面包板工坊　元件对照',28,'#193f3d','start',600,f)];
  for(const [col,spec] of rows.entries()){
   const x=34+col*608;
-  s.push(box(x,90,594,1250,'#fff',9),box(x+155,150,214,1188,'#bfceec'),box(x+376,150,214,1188,'#ced8f0'));
+  s.push(box(x,90,594,1358,'#fff',9),box(x+155,150,214,1296,'#bfceec'),box(x+376,150,214,1296,'#ced8f0'));
   for(const [t,p] of [['元件',69],['第二版',262],['第三版',483]])s.push(lettering(x+p,119,t,19,'#36484a','middle',600,f));
   for(const [i,[type,extra={}]] of spec.entries()){
    const y=204+108*i;
@@ -17,28 +17,28 @@ function componentCatalog(){
    if(i>0)s.push(line([x+12,y-54],[x+155,y-54],'#e7eeee',1)+line([x+155,y-54],[x+593,y-54],'white',4));
    for(const ed of [2,3]){
     const d={...blank(),ed};
-    const len=({resistor:4,wire:5,diode:3.8,signal:3,led:2.5,thermistor:3.65,speaker:7.4})[type]||(extra.pack==='S'?1:2);
+    const len=({resistor:4,wire:5,diode:3.8,signal:3,led:2.5,phototransistor:2.5,ldr:3,thermistor:3.65,speaker:7.4})[type]||(extra.pack==='S'?1:2);
     const p=makePart(d,type,[0,0],leadParts.includes(type)?[len,0]:null,extra);
     if(type==='wire'){p.a=[0,.7];p.b=[len,-.7];p.via=[[2,.7],[2,-.7]]}
     if(type==='chip'||type==='relay'||type==='display')p.rot=3;
-    const cap=!!extra.pack;
-    if(type==='led'||cap){
+    const radial=radialTypes.includes(type);
+    if(radial){
      p.b=[0,len];p.side=-1;
     }
     const offset=[0,0];
-    if(cap||type==='led')offset[0]=bodyOffset(d,p)[0]*.74;
+    if(radial)offset[0]=bodyOffset(d,p)[0]*.74;
     if(type==='transistor')offset[0]=ed===2?-.875:-1.36;
     if(type==='thermistor')offset[1]=-1.85;
     if(type==='signal'&&ed===3)offset[1]=.64;
     if(type==='transistor'&&ed===3)offset[1]=-.35;
-    const z=({display:16,speaker:14,relay:20,chip:19,thermistor:21,transistor:24,button:28,slider:21,regulator:22,trimmer:23})[type]||(cap?24:28);
+    const z=({display:16,speaker:14,relay:20,chip:19,thermistor:21,transistor:24,button:28,slider:21,regulator:22,trimmer:23})[type]||(extra.pack?24:28);
     const id='cat'+ed+col+'k'+i;
     const body=partArt(d,p);
     s.push(at([x+(ed===2?262:483),y],group('scale('+z+')',namespaced(definitions(body)+at(scale(plus(center(d,p),offset),-1),body),id))));
    }
   }
  }
- return '<svg xmlns="http://www.w3.org/2000/svg" width="1272" height="1380" viewBox="0 0 1272 1380">'+s.join('')+'</svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="1272" height="1488" viewBox="0 0 1272 1488">'+s.join('')+'</svg>';
 }
 function leadComparison(){
  const width=936,height=216;

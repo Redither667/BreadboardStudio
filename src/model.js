@@ -1,0 +1,206 @@
+// All saved pin positions use a common coordinate system. One unit is one pin pitch.
+// Only the renderer compresses the two outer margins for single-bus boards.
+const types = {
+ wire: ['跳线','W','',3,'导线 连接线 jumper wire'],
+ resistor: ['电阻','R','10K',4,'电阻器 resistor 色环'],
+ led: ['发光二极管','D','LED',2,'led 灯'],
+ diode: ['整流二极管','D','1N4001',4,'diode 整流'],
+ signal: ['信号二极管','D','1N4148',3,'diode 玻璃'],
+ thermistor: ['热敏电阻','RT','10K',4,'ntc thermistor'],
+ ceramic: ['陶瓷电容','C','0.01μF',1,'瓷片 capacitor cap'],
+ electrolytic: ['电解电容','C','10μF',2,'polar capacitor cap'],
+ chip: ['集成电路','U','555',0,'芯片 ic dip 定时器 74hc'],
+ transistor: ['三极管','Q','2N3904',0,'晶体管 transistor npn pnp'],
+ button: ['轻触按钮','S','',0,'开关 按键 button'],
+ trimmer: ['电位器','VR','100K',0,'微调 trimmer potentiometer'],
+ slider: ['滑动开关','S','SPDT',0,'拨动 switch'],
+ relay: ['继电器','K','DPDT',0,'relay'],
+ speaker: ['扬声器','LS','8Ω',7,'喇叭 speaker'],
+ ldr: ['光敏电阻','R','LDR',2,'光电 photo'],
+ regulator: ['稳压器','U','LM7805',0,'regulator'],
+ display: ['数码管','DS','',0,'七段 数字 display'],
+ text: ['文字标注','T','标注',0,'文字 text']
+};
+const leadParts = Object.keys(types).filter(k=>types[k][3]);
+const movableBody=p=>p.type==='transistor'||(leadParts.includes(p.type)&&p.type!=='wire');
+const colorMap={red:'#ed1e25',blue:'#4a71c1',green:'#4bbd3d',yellow:'#f8ec0c',orange:'#ff8c19',purple:'#ac60c4',black:'#41414a',white:'#ffffff',brown:'#8c3944'};
+const colorNames={red:'红',blue:'蓝',green:'绿',yellow:'黄',orange:'橙',purple:'紫',black:'黑',white:'白',brown:'棕'};
+const stripL=[0,1,2,3,4], stripR=[7,8,9,10,11], strips=stripL.concat(stripR);
+const inner=[-3,14], outer=[-4,15];
+const isRail=x=>x<0||x>11;
+const rails=d=>d.rails===2 ? [-4,-3,14,15] : outer;
+const colorLabel=key=>tr(colorNames[key]+'色');
+const railName=x=>tr({'-4':'左＋','-3':'左−',14:'右＋',15:'右−'}[x]);
+const pinName=([x,y])=>(railName(x)||'ABCDEFGHIJ'[strips.indexOf(x)])+(y+1);
+const pitchX=(d,x)=>d.rails===2?x:x<0?x/2:x>11?11+(x-11)/2:x;
+const canonicalX=(d,x)=>d.rails===2?x:x<0?x*2:x>11?11+(x-11)*2:x;
+const project=(d,[x,y])=>[pitchX(d,x),y];
+const unproject=(d,[x,y])=>[canonicalX(d,x),y];
+const clamp=(n,a,b)=>Math.min(b,Math.max(n,a));
+const round=n=>Math.round(n*1000)/1000;
+const plus=([x,y],[a,b])=>[x+a,y+b];
+const minus=([x,y],[a,b])=>[x-a,y-b];
+const scale=([x,y],k)=>[x*k,y*k];
+const dist=(a,b)=>Math.hypot(...minus(a,b));
+const mid=(a,b)=>scale(plus(a,b),.5);
+const eq=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+const turn=([x,y],rot)=>[[x,y],[-y,x],[-x,-y],[y,-x]][rot%4];
+const clone=obj=>JSON.parse(JSON.stringify(obj));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+const range=n=>Array.from({length:n},(_,i)=>i);
+const isHole=(d,[x,y])=>Number.isInteger(y)&&y>=0&&y<d.rows&&(strips.includes(x)||rails(d).includes(x)&&y%6!==5);
+function holes(d){
+ const result=[];
+ for(const x of [...rails(d),...strips]) for(let y=0;y<d.rows;y++) if(isHole(d,[x,y]))result.push([x,y]);
+ return result;
+}
+function nearest(d,pos,main=false){
+ let best,score=Infinity;
+ for(const x of main?strips:[...strips,...rails(d)]){
+  const y=clamp(Math.round(pos[1]),0,d.rows-1);
+  for(const yy of [y,y-1,y+1]){
+   if(!isHole(d,[x,yy]))continue;
+   const s=dist(pos,[pitchX(d,x),yy]);
+   if(s<score){score=s;best=[x,yy]}
+  }
+ }
+ return best;
+}
+function localPins(p){
+ switch(p.type){
+  case 'chip': return [...range(p.count/2).map(i=>[0,i]),...range(p.count/2).reverse().map(i=>[3,i])];
+  case 'transistor': case 'slider': case 'regulator': return [[0,0],[0,1],[0,2]];
+  case 'trimmer': return [[0,0],[2,-1],[2,1]];
+  case 'button': return [[0,0],[0,2]];
+  case 'relay': return [0,2,4,7].flatMap(i=>[[0,i],[3,i]]);
+  case 'display':return range(5).flatMap(i=>[[i,0],[i,6]]);
+  default:return [];
+ }
+}
+function contacts(p){
+ if(p.b)return [p.a,p.b];
+ if(p.type==='text')return [];
+ return localPins(p).map(pt=>plus(p.a,turn(pt,p.rot)));
+}
+function center(d,p){
+ if(p.b)return mid(project(d,p.a),project(d,p.b));
+ const pins=contacts(p);
+ return pins.length?scale(pins.reduce(plus,[0,0]),1/pins.length):project(d,p.a);
+}
+function fits(d,p){
+ if(p.type==='text'){
+  const [x,y]=p.a;return x>=-10&&x<=21&&y>=-4.5&&y<=d.rows+1.5;
+ }
+ if(p.b&&eq(p.a,p.b))return false;
+ if(p.body){
+  const b=pageBox(d),[x,y]=plus(center(d,p),p.body);
+  if(x<b.x||x>b.x+b.w||y<b.y||y>b.y+b.h)return false;
+ }
+ return contacts(p).every(h=>isHole(d,h)&&(p.b||!isRail(h[0])));
+}
+function pageBox(d){
+ const old=d.ed===2;
+ const l=d.rails===2?-5:-3, r=11-l;
+ const pad=old?2.35:1.94, top=d.power&&d.view!=='parts'?(old?-3.82:-4.26):-1.86;
+ const bottom=d.rows+(old?1.23:d.view==='parts'?.75:0);
+ return {x:l-pad,y:top,w:r-l+2*pad,h:bottom-top,l,r};
+}
+function makePart(d,type,a,b,props={}){
+ const ids=new Set(d.items.map(p=>p.ref));
+ const prefix=types[type][1];let ix=1;while(ids.has(prefix+ix))ix++;
+ const p={id:Math.max(0,...d.items.map(p=>p.id))+1,type,a,rot:0,ref:prefix+ix,value:types[type][2]};
+ if(b)p.b=b;
+ if(type==='wire')Object.assign(p,{color:'green',via:[]});
+ if(type==='chip')Object.assign(p,{count:8,notch:'shallow'});
+ if(type==='led')p.color='red';
+ if(type==='text')Object.assign(p,{value:tr('标注'),color:'black',size:.85,boxed:true});
+ return Object.assign(p,props);
+}
+function blank(){
+ return {format:'BreadboardStudio',version:1,title:'未命名电路',defaultTitle:true,ed:3,rails:2,rows:20,view:'board',bg:'blue',marks:'auto',power:true,voltage:'9VDC',labels:'auto',items:[]};
+}
+function projectTitle(d){return d.defaultTitle?tr(d.title):d.title}
+function sample(n){
+ const d=blank();
+ const put=(kind,a,b,opts={})=>d.items.push(makePart(d,kind,a,b,opts));
+ const w=(color,a,b,...via)=>put('wire',a,b,{color,via});
+ const r=(value,a,b,offset)=>put('resistor',a,b,{value,offset});
+ const cap=(value,a,b,offset,side=1)=>put('electrolytic',a,b,{value,offset,side});
+ if(n===1){
+  d.title='555 双灯交替闪烁'; d.rows=19;
+  w('red',[-4,1],[0,1]); w('red',[4,1],[7,1]);
+  w('blue',[15,2],[4,2]); w('blue',[0,2],[1,7],[0,3.4],[1,4.4]);
+  w('red',[8,1],[9,7],[8,3.8],[9,5]); w('yellow',[10,4],[10,8]);
+  w('green',[3,8],[8,9],[3,5],[8,5]);
+  w('red',[-4,10],[0,10]); w('blue',[11,12],[15,12]);
+  w('orange',[2,9],[2,13]); w('yellow',[4,13],[7,13]);
+  w('red',[-4,16],[0,16]); w('blue',[11,16],[15,16]);
+  put('chip',[4,7]);
+  r('10K',[9,1],[9,4],[1.79,.43]);
+  r('100K',[11,4],[11,9],[1.65,.42]);
+  cap('4.7μF',[1,1],[1,2],[3.44,-1.5],-1);
+  cap('10μF',[0,8],[0,7],[-2.53,-1.27],-1);
+  put('ceramic',[10,10],[10,12],{offset:[-1.98,.82],side:-1});
+  r('1K',[1,13],[1,17],[-1.37,-.84]); r('1K',[10,13],[10,17],[1.37,-.84]);
+  put('led',[2,16],[3,17],{side:-1,offset:[.5,1.65]});put('led',[8,17],[9,16],{color:'green',side:-1,offset:[-.5,1.65]});
+ }else if(n===2){
+  d.title='双管交替闪光';d.rows=16;d.ed=2;d.rails=1;
+  w('red',[-4,1],[2,1],[-4,.62],[-2.8,-.05],[2,-.05]); w('red',[4,1],[7,1]);
+  w('blue',[4,13],[7,13]);w('blue',[10,13],[15,14],[10,14]);
+  w('green',[4,9],[7,12]); w('green',[7,9],[4,12]);
+  for(const flip of [false,true]){
+   const s=flip?-1:1, pt=(x,y)=>[flip?11-x:x,y];
+   put('led',pt(0,1),pt(0,3),{side:s,offset:[1.6*s,0]});
+   r('1K',pt(1,3),pt(1,8),[-1.35*s,0]);
+   r('100K',pt(3,1),pt(3,6),[1.26*s,-.45]);
+   w('yellow',pt(2,6),pt(2,12));
+   put('transistor',pt(0,11),null,{side:flip?1:-1,offset:[-1.35*s,3.03]});
+   w('green',pt(0,8),pt(1,11),[pt(0,8)[0],10],[pt(1,11)[0],10]);
+   cap('10μF',pt(3,8),pt(3,9),[.65*s,-1.82],-s);
+  }
+ }else if(n===3){
+  d.title='按钮点亮 LED';d.rows=10;d.rails=1;
+  w('red',[-4,1],[0,1]);put('button',[2,1]);r('470',[4,3],[7,3],[0,-1.04]);
+  put('led',[9,3],[9,7],{side:-1,offset:[-1.63,0]});w('blue',[11,7],[15,7]);
+ }
+ return d;
+}
+// A project file only supplies validated drawing data. SVG markup is never executed.
+function readProject(obj){
+ if(obj?.format!=='BreadboardStudio'||obj.version!==1||!Array.isArray(obj.items)||obj.items.length>1200)throw Error(tr('请选择本工具保存的工程或 SVG 文件'));
+ const bad=()=>{throw Error(tr('工程的孔位、元件或参数不合法，当前图纸未改变'))};
+ const one=(v,allowed)=>allowed.includes(v)?v:bad();
+ const str=(v,max=48)=>typeof v==='string'&&v.length<=max&&!/[\x00-\x1f]/.test(v)?v:bad();
+ const pt=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<400)?v:bad();
+ const d=blank(); d.title=str(obj.title,64);d.defaultTitle=obj.defaultTitle===true; d.ed=one(obj.ed,[2,3]);d.rails=one(obj.rails,[1,2]);
+ d.view=one(obj.view,['board','xray','parts']);d.bg=one(obj.bg,['blue','white','clear']);
+ d.marks=one(obj.marks,['auto','on','off']);d.labels=one(obj.labels,['auto','show','hide','ref']);
+ d.power=!!obj.power;d.voltage=str(obj.voltage,18);
+ if(!Number.isInteger(obj.rows)||obj.rows<6||obj.rows>100)bad();d.rows=obj.rows;
+ for(const q of obj.items){
+  const k=one(q.type,Object.keys(types));
+  const p=makePart(d,k,pt(q.a),leadParts.includes(k)?pt(q.b):null);
+  p.rot=one(q.rot,[0,1,2,3]);p.ref=str(q.ref,16);p.value=str(q.value,48);
+  if(q.offset)p.offset=pt(q.offset);
+  if(q.pack)p.pack=one(q.pack,['S','M','L']);
+  if(q.mount)p.mount=one(q.mount,['bend']);
+  if(q.side)p.side=one(q.side,[1,-1]);
+  if(q.lab)p.lab=one(q.lab,['show','hide','ref']);
+  if(k==='chip'){
+   p.count=one(q.count,[4,6,8,10,12,14,16,18,20,22,24,28]);
+   if(q.notch!==undefined)p.notch=one(q.notch,['shallow','deep']);
+  }
+  if(q.body!==undefined){
+   if(!movableBody(p))bad();
+   p.body=pt(q.body);
+  }
+  if(k==='wire'){
+   if(!Array.isArray(q.via)||q.via.length>64)bad();
+   p.via=q.via.map(pt);
+  }
+  if(p.color)p.color=one(q.color,Object.keys(colorMap));
+  if(k==='text'){p.boxed=!!q.boxed;p.size=one(q.size,[.65,.85,1,1.25,1.5])}
+  if(!fits(d,p))bad();d.items.push(p);
+ }
+ return d;
+}

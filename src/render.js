@@ -1,0 +1,377 @@
+// Shapes are built in pin-pitch units. SVG in the editor and SVG on disk share this code.
+const ink='#141313', sans='Arial, PingFang SC, Microsoft YaHei, sans-serif',serif='Times New Roman, Songti SC, serif';
+const box=(x,y,w,h,c,rad=0,line='none',sw=.06)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rad+'" fill="'+c+'" stroke="'+line+'" stroke-width="'+sw+'"/>';
+const oval=(x,y,rx,ry,c,line='none',sw=.06)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+c+'" stroke="'+line+'" stroke-width="'+sw+'"/>';
+const dot=(x,y,r,c,line='none',sw=.06)=>oval(x,y,r,r,c,line,sw);
+const path=(d,c='none',line=ink,sw=.06,cap='round')=>'<path d="'+d+'" fill="'+c+'" stroke="'+line+'" stroke-width="'+sw+'" stroke-linecap="'+cap+'" stroke-linejoin="round"/>';
+const line=(a,b,color=ink,sw=.06,cap='round')=>path('M'+a+' L'+b,'none',color,sw,cap);
+const group=(t,content,props='')=>'<g transform="'+t+'" '+props+'>'+content+'</g>';
+const at=(p,html,r=0,props='')=>group('translate('+p+')'+(r?' rotate('+r+')':''),html,props);
+const stringWidth=(s,size)=>Array.from(s).reduce((w,c)=>w+(/[\u2e80-\uffef]/u.test(c)?1:/[. il1]/.test(c)?.37:/[MWΩ%]/.test(c)?.86:.61)*size,0);
+function lettering(x,y,s,size,fill=ink,anchor='middle',weight=400,font=sans,more=''){
+ return '<text x="'+x+'" y="'+round(y+size*.34)+'" font-family="'+font+'" font-size="'+size+'" font-weight="'+weight+'" text-anchor="'+anchor+'" fill="'+fill+'" '+more+'>'+esc(s)+'</text>';
+}
+const grad=n=>'url(#bb-'+n+')';
+function namespaced(s,id){return s.replace(/(id="|href="#|url\(#)bb-/g,(_,p)=>p+'bb-'+id+'-')}
+function tracks(d){
+ const active=new Set();
+ const key=([x,y])=>isRail(x)?'rail'+x:(x<5?'A':'F')+y;
+ d.items.forEach(p=>contacts(p).forEach(h=>active.add(key(h))));
+ if(d.power)outer.forEach(x=>active.add('rail'+x));
+ return h=>active.has(key(h));
+}
+function board(d){
+ const old=d.ed===2,dual=d.rails===2,xray=d.view==='xray',parts=d.view==='parts';
+ const {x,y,w,h,l,r}=pageBox(d), height=d.rows+1;
+ const back=d.bg==='blue'?(old?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
+ let s=box(x,y,w,h,back);
+ s+=box(l,-1,r-l,height,xray?'#78797d':'white');
+ if(xray){
+  const active=tracks(d),cu=a=>a?'#ff9c15':'#90551d';
+  for(const center of [dual?-2:-1,5.5,dual?13:12]){
+   const breadth=center===5.5?1.48:dual?.98:.48;
+   s+=box(center-breadth/2,-1,breadth,height,'#454649');
+  }
+  for(const cx of [0,7])for(let i=0;i<d.rows;i++)s+=box(cx-.22,i-.245,4.44,.49,cu(active([cx,i])));
+  for(const rail of rails(d))s+=box(pitchX(d,rail)-.245,-.46,.49,d.rows-.08,cu(active([rail,0])));
+ }else{
+  if(!old&&!parts){
+   for(const [c,b] of [[dual?-2:-1,dual?1.48:.76],[5.5,1.49],[dual?13:12,dual?1.48:.76]]){
+    s+=box(c-b/2,-1,b,height,'#eaeaea')+box(c-b/2,-1,.23,height,'#bdbcbc')+box(c+b/2-.23,-1,.23,height,'#d3d2d2');
+   }
+   s+=box(l,-1,.28,height,'#c4c3c2')+box(r-.28,-1,.28,height,'#969594');
+  }
+  const lines=d.marks==='on'||(d.marks==='auto'&&!old&&dual);
+  if(lines&&!(parts&&old)){
+   const xs=dual?[[-4.63,1],[-2.37,0],[13.37,1],[15.63,0]]:[[-2.65,1],[13.65,0]];
+   for(const [xp,pos] of xs)s+=line([xp,-.33],[xp,d.rows-.45],pos?(old?'#ed6977':'#f673bf'):(old?'#6da5e3':'#81d4f5'),old?.14:.2);
+  }
+  if(!(old&&parts)){
+   const stamp=parts?box(-.17,-.17,.34,.34,'#eee'):
+    box(-.335,-.335,.67,.67,old?'#cfcfcf':'#dedddd')+path('M-.335 .335V-.335H.335L-.335 .335Z',old?'#8c8e93':'#b2b0b0','none')+
+    box(-.17,-.17,.34,.34,old?'#3b3c41':'#918f8f');
+   s+='<defs><g id="bb-hole">'+stamp+'</g></defs>';
+   for(const [cx,cy] of holes(d))s+='<use href="#bb-hole" xlink:href="#bb-hole" x="'+pitchX(d,cx)+'" y="'+cy+'"/>';
+  }
+ }
+ s+=path('M'+l+' '+d.rows+' V-1 H'+r+' V'+d.rows+(parts?'Z':''),'none',ink,old?.064:.079,'butt');
+ if(d.power&&!parts){
+  const yy=old?-2:-2.43, R=old?.75:.53;
+  for(const cx of outer){
+   const x=pitchX(d,cx),pos=cx<0,color=pos?colorMap.red:colorMap.blue;
+   s+=lead([x,0],[x,yy])+line([x,-.1],[x,yy],ink,.46,'butt')+line([x,-.1],[x,yy],color,.35,'butt');
+   s+=dot(x,yy,R,color,old?'none':ink,.065);
+   s+=line([x-R*.63,yy],[x+R*.63,yy],'white',R*.24,'butt');
+   if(pos)s+=line([x,yy-R*.63],[x,yy+R*.63],'white',R*.24,'butt')+
+    lettering(x+R+.18,yy,d.voltage,Math.min(.75,10/Math.max(1,stringWidth(d.voltage,1))),ink,'start',400,old?serif:sans);
+  }
+ }
+ return s;
+}
+function lead(a,b){return line(a,b,ink,.32)+line(a,b,'white',.19)}
+function leadCurve(a,m,b){
+ const route='M'+a+'Q'+m+' '+b;
+ return path(route,'none',ink,.31)+path(route,'none','white',.188);
+}
+function trim(a,b,t){return plus(a,scale(minus(b,a),Math.min(.49,t/(dist(a,b)||1))))}
+function routePath(points){
+ const pts=points.filter((p,i)=>i===0||dist(points[i-1],p)>.001);
+ if(pts.length<2)return '';
+ let s='M'+pts[0];
+ for(let i=1;i<pts.length-1;i++){
+  const p=pts[i],a=trim(p,pts[i-1],.92),b=trim(p,pts[i+1],.92);
+  s+=' L'+a+' Q'+p+' '+b;
+ }
+ return s+' L'+pts.at(-1);
+}
+const wirePoints=(d,p)=>[p.a,...p.via,p.b].map(pt=>project(d,pt));
+function cable(pts,color,hit=false){
+ const body=pts.slice();
+ body[0]=trim(pts[0],pts[1],.16);body[pts.length-1]=trim(pts.at(-1),pts.at(-2),.16);
+ const route=routePath(body);
+ return (hit?path(route,'none','transparent',.73):'')+lead(pts[0],body[0])+lead(pts.at(-1),body.at(-1))+
+ path(route,'none',ink,.46,'butt')+path(route,'none',color,.337,'butt');
+}
+const bands=['#100f0d','#8d3938','#ec2226','#fa8a0b','#f6e716','#2ba549','#3462b6','#a75db5','#a3a4a5','#fff',grad('gold'),'#bcc0c4'];
+function resistCode(value){
+ const v=value.trim().replace(/\s/g,'').replace(/(Ω|ohms?)$/i,'').replace(/^(\d+)([kKmMrR])(\d+)$/,'$1.$3$2');
+ const m=/^(\d*\.?\d+)([KkMmRr]?)$/.exec(v);
+ if(!m)return null;
+ const ohms=Number(m[1])*({K:1000,k:1000,M:1e6,m:.001}[m[2]]||1);
+ if(ohms===0)return [0];
+ const [mant,e]=ohms.toExponential(1).split('e');
+ const n=Number(e)-1;
+ if(n< -2||n>9||Math.abs(Number(mant)*10**Number(e)-ohms)>ohms*1e-8)return null;
+ const digits=Math.round(Number(mant)*10);
+ return [Math.floor(digits/10),digits%10,n<0?9-n:n];
+}
+// A drawing convention, independent of lead spacing. A bare number denotes μF.
+function microfarads(raw){
+ const s=String(raw).normalize('NFKC').replace(/\s+/g,'')
+  .replace(/皮法(拉)?$/,'pF').replace(/[纳納]法(拉)?$/,'nF').replace(/微法(拉)?$/,'uF').replace(/毫法(拉)?$/,'mF')
+  .replace(/[µμ]/g,'u').replace(/^(\d+)([pnum])(\d+)f?$/i,'$1.$3$2F');
+ const match=/^((?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)([pnum]?f|[pnum])?$/i.exec(s);
+ if(!match)return null;
+ const u=(match[2]||'u').toLowerCase()[0],cap=Number(match[1])*({p:1e-6,n:1e-3,u:1,m:1e3,f:1e6})[u];
+ return Number.isFinite(cap)&&cap>0?Number(cap.toPrecision(12)):null;
+}
+function autoSize(p){
+ const value=microfarads(p.value);
+ if(value===null)return 'M';
+ const [small,medium]=p.type==='ceramic'?[.01,.1]:[10,100];
+ return value<=small?'S':value<=medium?'M':'L';
+}
+function packageSize(p){return p.pack||autoSize(p)}
+// A manual body position is relative to the center of the pin holes on the
+// page. It follows the whole part on translation but never changes a contact.
+const radialTypes=['led','ceramic','electrolytic'];
+function orient([x,y],angle){
+ const t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+ return [round(c*x-s*y),round(s*x+c*y)];
+}
+function pinAngle(d,p){
+ const [x,y]=minus(project(d,p.b),project(d,p.a));
+ return Math.atan2(y,x)*180/Math.PI;
+}
+function mounting(d,p,r=dist(project(d,p.a),project(d,p.b))/2,angle=pinAngle(d,p)){
+ const size=p.type==='led'?'S':packageSize(p),idx=['S','M','L'].indexOf(size);
+ const el=p.type==='electrolytic',lamp=p.type==='led',old=d.ed===2;
+ // Use the same axis for both capacitor styles. The smaller LED in Fig. 2-108
+ // can already sit between pads two pitches apart.
+ const axial=lamp?(old?1:1.56):(el?[1.26,1.61,2.04]:[1.08,1.28,1.30])[idx];
+ const bent=p.mount==='bend'||r<axial;
+ // Distance from the pad to a circular shell, allowing a short exposed tip.
+ const circle=reach=>Math.sqrt(Math.max(0,reach*reach-r*r));
+ let height;
+ if(lamp)height=old?Math.max(.66,circle(1.12)):Math.max(.92,circle(1.59));
+ else if(el){
+  const radius=[.95,1.16,1.25][idx];
+  // Third edition Fig. 8-5: the face centers are about 1.0, 1.9 and 2.5
+  // pitches from the pad line for the illustrated one- and two-pitch spans.
+  height=old?Math.max(.65,circle(radius+.33)):
+   Math.max([.83,1.22,1.66][idx],circle([1.19,2.09,2.62][idx]));
+ }else{
+  const rx=(old?[.75,.78,.88]:[.69,1,1])[idx],ry=(old?[.34,.5,.746]:[.465,.75,1])[idx];
+  height=Math.max(.49,.33+ry*Math.sqrt(Math.max(0,1-(r/(rx+.32))**2)));
+ }
+ const body=p.body?orient(p.body,-angle):[0,bent?round(height)*(p.side||1):0];
+ const side=Math.sign(body[1])||p.side||1;
+ const half=lamp?.55:(el?[.39,.68,.81]:[.27,.43,.50])[idx];
+ const end=Math.min(r*.80,half);
+ let leads='';
+ for(const sign of [-1,1]){
+  const tip=[sign*r,0],foot=plus(body,[sign*end,0]);
+  const control=[sign*r+body[0]*.37,body[1]*.54];
+  leads+=body[1]?leadCurve(tip,control,foot):lead(tip,foot);
+ }
+ return {size,idx,side,body,bent:!!body[1],leads};
+}
+function capacitor(d,p,r,angle){
+ const {size,idx,body,leads,bent,side}=mounting(d,p,r,angle),el=p.type==='electrolytic';
+ if(d.ed===2){
+  const radius=(el?[.95,1.16,1.25]:[.75,.78,.88])[idx];
+  const shell=el?
+   dot(0,0,radius,'#3b59b1','#0e0f0e',.07)+dot(0,0,.72*radius,'#b0b0b2')+
+   at([-.46*radius,bent?-side*.14:0],path('M0 -.21V.21M-.21 0H.21','none','#0e0f0e',.093,'butt'),-angle):
+   oval(0,0,radius,[.34,.5,.746][idx],'#3b59b1','#0e0f0e',.07);
+  return leads+at(body,shell);
+ }
+ let s=leads+at(body,group('rotate(-90) scale('+(-side)+' 1)',profile(p.type+'3'+size)));
+ if(el){
+  const nearB=bent?[[.79,.28],[.99,.82],[1.25,1.25]][idx]:[[.67,.18],[1.08,.25],[1.48,.35]][idx];
+  // The symbol stays upright even when the pins are on a diagonal. Leave
+  // room for the full rotated half-width and a visible white tip.
+  const inset=bent?Math.min(nearB[1],Math.max(0,Math.abs(body[1])-.69)):nearB[1];
+  s+=at(plus(body,[nearB[0],-side*inset]),profile('minus3'),-angle);
+ }
+ return s;
+}
+function led(d,p,r,angle){
+ const {body,bent,leads,side}=mounting(d,p,r,angle);
+ if(d.ed===2){
+  // The highlight stays at the upper left when the contacts are swapped.
+  const dome=profile('led2',p.color);
+  return leads+at(body,dome,(localArtwork()?.led2?61.9:0)-angle)+
+   at(plus(body,[-.37,bent?-side*.09:0]),path('M-.18 0H.18M0 -.18V.18','none','#0e0f0e',.075,'butt'),-angle);
+ }
+ const dir=-Math.sin(angle*Math.PI/180)*side<-.03?-1:1;
+ const tilt=Math.abs(Math.sin(angle*Math.PI/180))>.7?dir*25:0;
+ const dome=at(body,group('scale('+dir+' 1)',profile('led3',p.color)),tilt-angle);
+ const inset=Math.min(.90,Math.max(0,Math.abs(body[1])-.57));
+ const mark=bent?[-Math.min(.79,Math.max(.44,r*.73)),-side*inset]:[-1.08,-side*.30];
+ return leads+dome+at(plus(body,mark),profile('plus3'),-angle);
+}
+const glassDiode=p=>/4148|914/i.test(p.value)||(p.type==='signal'&&!/400[1-7]/.test(p.value));
+function transistorCenter(old,right){
+ return old?[right?1:-1,0]:right?[1.44,-.52]:[-1.63,-.41];
+}
+function bodyOffset(d,p){
+ if(p.body)return p.body;
+ if(p.type==='transistor')return turn(transistorCenter(d.ed===2,p.side===1),p.rot);
+ let off=[0,0];
+ if(radialTypes.includes(p.type))off=mounting(d,p).body;
+ if((p.type==='diode'||p.type==='signal')&&glassDiode(p)&&d.ed===3)off=[0,p.side||1];
+ if(p.type==='thermistor')off=[0,(p.side||-1)*2.9];
+ return orient(off,pinAngle(d,p));
+}
+function transistor(d,p){
+ const old=d.ed===2,body=turn(bodyOffset(d,p),4-p.rot);
+ const right=body[0]>0,shift=minus(body,transistorCenter(old,right));
+ // Three independent terminals connect to the face shown on the corresponding
+ // side of Fig. 11-2. Their physical order never changes when the case moves.
+ const sockets=old?(right?[[.97,.27],[.97,1],[.97,1.73]]:[[-.38,.216],[-.38,1],[-.38,1.784]]):
+   right?[[.80,.068],[.784,.765],[.80,1.43]]:[[-.946,.099],[-.933,.796],[-.946,1.462]];
+ const legs=sockets.map((pt,i)=>lead([0,i],plus(pt,shift))).join('');
+ const shell=old?at([right?2:0,0],profile('transistor2')):profile(right?'transistorRight3':'transistorLeft3');
+ return legs+at(shift,shell);
+}
+function twoPin(d,p,hit){
+ const old=d.ed===2,a=project(d,p.a),b=project(d,p.b),ctr=mid(a,b),angle=pinAngle(d,p);
+ const t=p.type,r=dist(a,b)/2, left=[-r,0],right=[r,0],side=p.side||1;
+ if(t==='wire')return cable(wirePoints(d,p),colorMap[p.color],hit);
+ let s=hit&&!p.body?line(left,right,'transparent',.68):'';
+ if(radialTypes.includes(t))return at(ctr,s+(t==='led'?led(d,p,r,angle):capacitor(d,p,r,angle)),angle);
+ const body=orient(bodyOffset(d,p),-angle);
+ const join=(len,h=0)=>{
+  const link=sign=>{
+   const pt=[sign*r,0],foot=plus(body,[sign*len,h]);
+   return foot[1]?leadCurve(pt,[pt[0]+body[0]*.38,foot[1]],foot):lead(pt,foot);
+  };
+  return link(-1)+link(1);
+ };
+ if(t==='resistor'){
+  const z=Math.min(1,(r-.08)/1.14);
+  s+=join(.96*z)+at(body,group('scale('+z+' 1)',resistor(p.value,old)));
+ }else if(t==='diode'||t==='signal'){
+  const glass=glassDiode(p),len=glass?.625:old?.75:1;
+  const scaleX=Math.min(1,(r-.06)/len);
+  s+=join(len*scaleX*.75)+at(body,group('scale('+scaleX+' 1)',profile((glass?'glass':'rectifier')+d.ed)));
+  if(!old)s+=at(plus(body,[len*scaleX+.17,glass?.33:-.69]),profile('minus3'),-angle);
+ }else if(t==='thermistor'){
+  const sign=-(Math.sign(body[1])||p.side||-1);
+  s+=join(.84,2.9*sign)+at(plus(body,[0,2.9*sign]),group('scale(1 '+sign+')',profile('thermistor2')));
+ }else if(t==='speaker'){
+  s+=cable([left,body,right],'#575757')+at(body,dot(0,0,3.04,'white',ink,.04)+dot(0,0,2.92,old?'#bda37a':grad('cone'),ink,.065)+dot(0,0,.97,'#906c45',ink,.04));
+ }else if(t==='ldr'){
+  s+=join(.77)+at(body,dot(0,0,.92,'#dca775',ink)+dot(0,0,.75,'#f9daac','#8e593c',.04)+path('M-.6 -.38H.36Q.7 -.38 .56 -.2H-.38Q-.68 -.2 -.58 0H.42Q.75 0 .56 .21H-.39Q-.64 .21 -.51 .41H.55','none','#954635',.113));
+ }
+ return at(ctr,s,angle);
+}
+function pinMark(x,y,old){
+ return dot(x,y,.163,old?'white':'#c757b0',old?ink:'white',.05);
+}
+function fixedPart(d,p){
+ const old=d.ed===2,t=p.type;
+ let s='';
+ if(t==='chip'){
+  const n=p.count/2,deep=p.notch==='deep';
+  for(const [x,y] of localPins(p)){
+   const flipped=x===3;
+   s+=at([x,y],old?lead([0,0],[.67,0]):path('M0 -.185L.54 -.358V.358L0 .185Z','white','#100f0d',.064),flipped?180:0);
+  }
+  if(old){
+   s+=box(.4,-.4,2.2,n-.2,'#5c5d66',0,ink,.068)+
+    path(deep?'M1.13 -.4v.23a.37 .37 0 0 0 .74 0v-.23':'M1.13 -.4a.37 .37 0 0 0 .74 0','none',ink,.075);
+  }else{
+   // Pin 1 is at (0,0). The bevel must meet the top of the case exactly.
+   const top=-.846,bottom=n-.146;
+   s+=box(.48,top+.015,2.04,bottom-top-.03,'#4a4a4c')+box(.5,top,2,bottom-top,'#4a4a4c')+
+    path('M.25 '+(top+.136)+'L.5 '+top+'V'+bottom+'L.25 '+(bottom-.138)+'Z','#818283','none')+
+    path('M2.5 '+top+'L2.75 '+(top+.136)+'V'+(bottom-.138)+'L2.5 '+bottom+'Z','#100f0d','none')+
+    at([1.5,top],profile(deep?'notchDeep3':'notch3'));
+  }
+  const width=Math.max(1,stringWidth(p.value,1));
+  const fs=Math.min(old?1.13:1.017,(n-(deep?1.13:.83))/width);
+  const textY=Math.max((n-1)/2+(old?.12:0),width*fs/2+(old?(deep?.34:.04):(deep?.12:-.24)));
+  s+=at([1.5,textY],lettering(0,0,p.value,fs,old?'white':'#f9a50d','middle',old?400:700),90);
+ }else if(t==='transistor')s+=transistor(d,p);
+ else if(t==='regulator'&&!old){
+  s+=box(-.75,-.88,1.5,3.76,'#797a7a',0,ink,.05)+box(.75,-.88,.26,3.76,'#eeeeea',0,ink,.05);
+  for(const [x,y] of localPins(p))s+=pinMark(x,y,false);
+ }else if(t==='display'){
+  s+=box(-.52,-.55,5.04,7.1,old?'#ffffff':'#797a7b',0,ink,.068);
+  const c=old?'#696b70':'#fafafa';
+  const segment=path('M-1.32 0L-.98 -.32H.98L1.32 0 .98 .32H-.98Z',c,old?'#48494c':'#aeabaa',.033);
+  for(const y of [.24,3,5.76])s+=at([2.02-.085*(y-3),y],segment);
+  for(const y of [1.62,4.38])for(const x of [.63,3.41])s+=at([x-.085*(y-3),y],segment,95);
+  s+=dot(3.92,5.78,.23,c);
+  for(const [x,y] of localPins(p))s+=pinMark(x,y,old);
+ }else s+=profile(t+d.ed);
+ return at(project(d,p.a),s,p.rot*90);
+}
+function textShape(p,str,d){
+ const fs=p.size, bg=d.ed===2?'#fafa70':'#e0f4f6',w=stringWidth(str,fs)+.7;
+ return (p.boxed?box(-w/2,-fs*.8,w,fs*1.6,bg,0,ink,.05):'')+lettering(0,0,str,fs,p.color==='black'?ink:colorMap[p.color]);
+}
+function partArt(d,p,hit=false){
+ if(p.type==='text'){
+  const b=pageBox(d),[cx,cy]=project(d,p.a),odd=p.rot%2;
+  const width=stringWidth(p.value,p.size)+.7, factor=Math.min(1,((odd?b.h:b.w)-.22)/width);
+  const dx=(odd?p.size*.8:width/2)*factor+.06,dy=(odd?width/2:p.size*.8)*factor+.06;
+  const pos=[clamp(cx,b.x+dx,b.x+b.w-dx),clamp(cy,b.y+dy,b.y+b.h-dy)];
+  return at(pos,group('scale('+factor+')',textShape(p,p.value,d)),90*p.rot);
+ }
+ return p.b?twoPin(d,p,hit):fixedPart(d,p);
+}
+function labelString(d,p){
+ if(['wire','text'].includes(p.type))return '';
+ let mode=p.lab||d.labels;
+ if(mode==='auto')mode=d.view==='parts'||d.ed===3?'show':'hide';
+ if(mode==='hide')return '';
+ if(mode==='ref')return p.ref;
+ if(['chip','led','display','slider','relay'].includes(p.type)&&!p.lab&&d.view!=='parts'&&d.labels==='auto')return '';
+ if(p.type==='chip'&&mode==='show'&&p.value)return d.view==='parts'?p.ref:'';
+ if(p.type==='resistor'&&d.ed===2&&resistCode(p.value))return p.value.replace(/(\d)[kK]$/,'$1 k').replace(/(\d)M$/,'$1 M').replace(/(\d)$/,'$1 ')+(p.value.endsWith('Ω')?'':'Ω');
+ return p.value||(d.view==='parts'?tr(types[p.type][0]):'');
+}
+function labelInfo(d,p){
+ const content=labelString(d,p);if(!content)return null;
+ const simple=d.ed===2&&d.view==='parts',fs=simple?.79:.69;
+ const rect=pageBox(d),w=Math.min(rect.w-.4,stringWidth(content,fs)+(simple?.24:.53)), h=1.03;
+ const c=center(d,p);
+ let offset=p.offset;
+ if(!offset){
+  const horizontal=p.b&&Math.abs(p.a[0]-p.b[0])>=Math.abs(p.a[1]-p.b[1]);
+  offset=horizontal?[0,-1.01]:[1+w/2,0];
+  if(!p.b)offset=[0,-(Math.max(...contacts(p).map(a=>a[1]))-Math.min(...contacts(p).map(a=>a[1])))/2-1.22];
+  if(p.type==='led'||p.type==='electrolytic'||p.type==='ceramic'){
+   const a=project(d,p.a), b=project(d,p.b), v=minus(b,a), sign=p.side||1;
+   offset=scale([-v[1],v[0]],-sign*(horizontal?1.07:.66+w/2)/(dist(a,b)||1));
+  }
+  if(p.type==='speaker')offset=[0,1.8];
+  if(p.type==='thermistor')offset=[0,(p.side||-1)*-1.12];
+  // A floating case carries its automatic caption with it. Hand-positioned
+  // captions stay anchored to the pins for deliberate callout layouts.
+  if(p.type==='transistor'||p.body){
+   const [x,y]=bodyOffset(d,p),cy=c[1]+y;
+   const radius=({transistor:d.ed===2?1:1.59,led:d.ed===2?.79:1.32,speaker:3.06,
+    electrolytic:({S:1.04,M:1.63,L:2.12})[packageSize(p)],ceramic:1.06,thermistor:1.02,resistor:1.14})[p.type]||1.03;
+   const dy=radius+.82;
+   let dir=p.type==='transistor'||y>=0?1:-1;
+   if(cy+dy*dir<rect.y+.7||cy+dy*dir>rect.y+rect.h-.7)dir=-dir;
+   offset=[x,y+dir*dy];
+  }
+ }
+ const [cx,cy]=plus(c,offset);
+ const pos=[clamp(cx,rect.x+w/2+.12,rect.x+rect.w-w/2-.12),clamp(cy,rect.y+.64,rect.y+rect.h-.64)];
+ const fs2=Math.min(fs,(w-.22)/stringWidth(content,1));
+ return {pos,html:at(pos,(simple?'':box(-w/2,-h/2,w,h,d.ed===2?'#f9f66a':'#e0f4f6',h/2,ink,.06))+
+  lettering(0,-.02,content,fs2,ink,'middle',400,simple?serif:sans))};
+}
+function art(d,interactive=false){
+ let content=board(d), labels='';
+ for(const p of d.items){
+  if(d.view==='parts'&&p.type==='wire')continue;
+  const tag=interactive?' data-part="'+p.id+'"':'';
+  content+='<g'+tag+'>'+partArt(d,p,interactive)+'</g>';
+  const label=labelInfo(d,p);
+  if(label)labels+='<g'+tag+(interactive?' data-label="1"':'')+'>'+label.html+'</g>';
+ }
+ return definitions(interactive?'':content)+content+labels;
+}
+function svgText(d,metadata=true,scope='',mult=40,bounds=null){
+ const {x,y,w,h}=bounds||pageBox(d);
+ const json=metadata?'<metadata id="breadboard-project">'+esc(JSON.stringify(d))+'</metadata>':'';
+ const content=(bounds?box(x,y,w,h,d.bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none'):'')+art(d);
+ return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+Math.round(w*mult)+'" height="'+Math.round(h*mult)+'" viewBox="'+[x,y,w,h].join(' ')+'"><title>'+esc(projectTitle(d))+'</title>'+json+(scope?namespaced(content,scope):content)+'</svg>';
+}

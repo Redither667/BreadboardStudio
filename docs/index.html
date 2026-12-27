@@ -1,0 +1,2286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Draw and export breadboard circuits offline. Two illustration styles, independent power rails, and movable component bodies.">
+<title>面包板工坊</title>
+<style>:root{font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Arial,sans-serif;color:#202c32;--text:#202c32;--muted:#667479;--border:#e0e5e5;--light:#f3f6f5;--green:#12675d;--mint:#e3f3ee;--shadow:0 2px 4px #192d3310,0 5px 14px #192d3306;--left:226px;--right:266px}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{display:grid;grid-template-rows:64px 1fr 35px;background:#fff;user-select:none;-webkit-user-select:none}
+button,input,select{font:inherit;color:inherit;outline:none}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;background:none;border:0;border-radius:7px;padding:0 10px;white-space:nowrap;height:34px;transition:background-color .14s,border-color .14s,color .14s}
+button:hover{background-color:var(--light);color:var(--green)}
+button:active{background:#e2ebe8}
+button:disabled{color:#b8c2c4;pointer-events:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #258377;outline-offset:2px}
+button.primary{background:var(--green);color:#fff;font-weight:500;padding:0 15px;height:37px}
+button.primary:hover{background:#0d564c}
+button.danger{color:#b0372e}
+button.outline,.outlined{border:1px solid #dbe1e1}
+button.active{background:var(--mint);color:var(--green);font-weight:600}
+button.iconbtn{width:33px;height:33px;padding:0;flex-shrink:0}
+i{display:inline-flex;align-items:center;justify-content:center;font-style:normal;flex-shrink:0}
+i svg,.icon{display:block;width:18px;height:18px;flex-shrink:0}
+input:not([type=search]),select{min-width:0;height:33px;line-height:normal;background:#fff;border:1px solid #d8e0df;border-radius:6px;padding:0 9px;user-select:text;font-size:13px}
+select{cursor:pointer;padding-right:20px;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 18 18' fill='none' stroke='%23586869' stroke-width='1.8'%3E%3Cpath d='M4 7L9 12L14 7'/%3E%3C/svg%3E");background-position:right 7px center;background-repeat:no-repeat}
+input:disabled,select:disabled{color:#a4aeae;background-color:#f6f8f8}
+h1,h2,h3,p{margin:0}
+h1{font-size:17px;letter-spacing:.025em;font-weight:660}
+h2{font-size:15px;line-height:22px;letter-spacing:.012em;font-weight:650}
+h3{font-size:12px;color:var(--muted);font-weight:500}
+header,.brand,.document,nav,footer,.head,.row,.flex{display:flex;align-items:center}
+header{border-bottom:1px solid var(--border);padding:0 22px 0 20px;gap:21px;z-index:4}
+.brand{gap:11px;flex-shrink:0}
+.document{gap:12px;min-width:0;flex:1}
+.document:before{content:"";height:23px;width:1px;background:var(--border);flex-shrink:0}
+#nameBtn{min-width:0;font-size:14px;font-weight:540;gap:10px}
+#nameBtn svg{width:14px;height:14px;color:#839093}
+#name{overflow:hidden;text-overflow:ellipsis;max-width:31vw}
+#saved{font-size:11.5px;color:#82908f;display:flex;align-items:center;gap:5px;white-space:nowrap}
+#saved svg{width:15px;color:#64978c}
+nav{gap:4px;font-size:13px;flex-shrink:0}
+nav .primary{margin-left:8px;gap:8px}
+nav .primary i:last-child svg{width:14px}
+main{min-height:0;display:grid;grid-template-columns:var(--left) 1fr var(--right);position:relative}
+aside{min-height:0;display:flex;flex-direction:column;background:#fff;overflow:hidden;z-index:2}
+#library{border-right:1px solid var(--border)}
+#settings{border-left:1px solid var(--border)}
+.scroll{overflow-y:auto;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:#d7dedd transparent;overscroll-behavior:contain}
+.head{justify-content:space-between}
+#library .head{padding:19px 17px 0}
+.search{display:flex;align-items:center;gap:6px;padding:0 9px;height:34px;margin:14px 15px 2px;border:1px solid var(--border);border-radius:7px;background:#f8faf9;color:#7e8a8c}
+.search input{border:0;width:100%;background:none;outline:none;font-size:13px;min-width:0;color:var(--text)}
+.search:focus-within{border-color:#28897a}
+.search svg{width:16px}
+kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -apple-system,BlinkMacSystemFont,Arial,sans-serif;border:1px solid #dce2e1;background:#fff;border-radius:4px;padding:2px 5px;color:#6b797a}
+#tiles{padding:0 15px 16px}
+#tiles h3{margin:16px 1px 8px;display:flex;align-items:center;justify-content:space-between}
+#tiles h3 span{font-size:11px;color:#93a09f}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{position:relative;flex-direction:column;height:81px;gap:3px;padding:4px 0 6px;border:1px solid #e4e8e7;cursor:grab;border-radius:8px;font-size:12px;color:#364247;touch-action:none;background:#fff}
+.tile:hover,.tile.active{border-color:#72b5a7;background:#f0f9f6;color:var(--green)}
+.tile.active{box-shadow:0 0 0 1px var(--green) inset}
+.tile svg{width:78px;height:45px;max-width:100%;pointer-events:none}
+.tile:active{cursor:grabbing}
+#workspace{overflow:hidden;min-width:0;position:relative;background-color:#f3f5f5;background-image:radial-gradient(#d6dddc .82px,transparent .98px);background-size:18px 18px;background-position:center}
+.bar{position:absolute;display:flex;align-items:center;justify-content:center;gap:3px;left:50%;transform:translateX(-50%);z-index:1;background:#fff;border:1px solid #dce2e2;box-shadow:var(--shadow);border-radius:11px;padding:5px}
+#tools{top:17px;color:#465359}
+#tools .sep{height:20px;width:1px;background:var(--border);margin:0 5px}
+#tools #scaleBtn{font:500 12px/1.2 -apple-system,Arial,sans-serif;min-width:49px;padding:0 4px;font-variant-numeric:tabular-nums}
+#views{bottom:17px;gap:2px;padding:4px}
+#views button{font-size:13px;height:33px;padding:0 17px;color:#566368;gap:7px}
+#views button.active{color:white;background:var(--green);font-weight:500}
+#views svg{width:16px;height:16px}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
+#sheet{position:absolute;display:block;box-shadow:0 2px 6px #20323b0d,0 9px 24px #20323b12;overflow:visible}
+#sheet.clear{background-size:16px 16px;background-image:conic-gradient(#f4f4f4 25%,#fff 0 50%,#f4f4f4 0 75%,#fff 0)}
+#drawing g[data-part]{cursor:move}
+#drawing g[data-label]{cursor:grab}
+#drawing use,#drawing defs{pointer-events:none}
+#stage.draw,#stage.draw *{cursor:crosshair!important}
+#stage.space,#stage.space *{cursor:grab!important}
+#stage.busy,#stage.busy *{cursor:grabbing!important}
+#feedback{pointer-events:none}
+#feedback [data-handle]{pointer-events:all;cursor:crosshair}
+#feedback [data-handle]:hover{fill:#9bffdc}
+#floating{position:absolute;pointer-events:none;display:none;padding:7px 12px;background:#152d32de;color:#fff;font-size:12px;border-radius:6px}
+#toast{position:absolute;bottom:74px;left:50%;transform:translateX(-50%) translateY(4px);opacity:0;transition:.18s;pointer-events:none;border-radius:8px;padding:8px 15px;font-size:13px;background:#1e3236ee;color:#fff;z-index:3;max-width:92%;width:max-content;box-shadow:var(--shadow)}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.block{padding:19px 18px;border-bottom:1px solid #e7ebea}
+.block:last-child{border:0}
+.block .head{margin-bottom:15px;min-height:22px}
+.block .head button{height:24px;width:24px}
+.edition{padding:0;border-radius:8px;border:1px solid var(--border);height:auto;display:block;overflow:hidden;position:relative;min-width:0;font-size:12px}
+.edition svg{display:block;width:100%;height:65px;pointer-events:none}
+.edition span{display:flex;justify-content:center;gap:6px;align-items:center;height:31px}
+.edition.active{background:#f0f9f6;border-color:#127164;box-shadow:inset 0 0 0 .5px var(--green)}
+.edition.active:after{content:"";position:absolute;inset:0;border:1px solid var(--green);border-radius:7px;pointer-events:none}
+.edition .check{position:absolute;top:5px;right:5px;color:white;background:var(--green);height:17px;width:17px;border-radius:100%}
+.edition .check svg{width:12px;height:12px}
+.row{justify-content:space-between;gap:10px;min-height:32px;font-size:13px;margin-top:13px;color:#485658}
+.row>input,.row>select,.row>.seg,.row>.number{width:122px;color:var(--text)}
+.row>span:first-child{flex-shrink:0}
+.number{display:flex;align-items:center;justify-content:space-between;border:1px solid #dae1e0;border-radius:6px;padding:1px}
+.number input[type=number]{appearance:textfield;-moz-appearance:textfield;width:45px;text-align:center;height:27px;padding:0;border:0}
+.number input::-webkit-inner-spin-button{-webkit-appearance:none}
+.number button{height:29px;width:29px;padding:0}
+.number button svg{width:15px}
+.seg{display:flex;padding:3px;gap:2px;background:#f0f3f2;border-radius:7px}
+.seg button{flex:1;height:27px;font-size:12px;padding:0 3px;border-radius:5px;color:#64706e}
+.seg button.active{background:#fff;color:var(--green);box-shadow:0 1px 3px #22363122}
+.seg.full{margin:10px 0 0}
+.toggle{position:relative;display:flex;align-items:center;flex-direction:row-reverse;width:32px;height:19px;border-radius:12px;background:#c3cbca;padding:0}
+.toggle:before{content:"";width:15px;height:15px;position:absolute;left:2px;top:2px;background:#fff;box-shadow:0 1px 2px #0002;border-radius:50%;transition:transform .14s}
+.toggle.active{background:var(--green)}
+.toggle.active:before{transform:translateX(13px)}
+.paints{display:flex;gap:9px;align-items:center;margin:12px 2px 1px;flex-wrap:wrap}
+.paint{width:22px;height:22px;border-radius:50%;border:1px solid #0002;padding:0;box-shadow:inset 0 0 0 1px #ffffff26}
+.paint.active{outline:1.5px solid var(--green);outline-offset:2px}
+#background{display:flex;align-items:center;gap:7px}
+#background button{padding:0 10px;gap:7px;height:31px;font-size:12px;border:1px solid #dee3e2;flex:1}
+#background button.active{border-color:#5b9d8d;background:#edf8f4}
+#background b{border:1px solid #0002;width:14px;height:14px;border-radius:50%}
+#background .clear{background:conic-gradient(#d5dad9 25%,white 0 50%,#d5dad9 0 75%,white 0)}
+.bomlink{padding:13px 17px;border-top:1px solid var(--border)}
+.bomlink button{border:1px solid #dfe6e4;width:100%;justify-content:flex-start;font-size:13px;height:36px}
+.bomlink i:last-child{margin-left:auto}
+.bomlink svg{width:16px}
+#total{color:#70817e;font-size:12px}
+.note{font-size:12px;color:var(--muted);line-height:1.65;margin:9px 0 0}
+.setup .note{margin-top:11px}
+.subtools{display:flex;gap:6px;margin-top:13px}
+.subtools button{border:1px solid #dfe6e4;padding:0;flex:1;height:30px;font-size:12px}
+.subtools svg{width:16px}
+.tag{font-size:11px;color:#536463;background:var(--light);padding:2px 6px;border-radius:4px;max-width:105px;overflow:hidden;text-overflow:ellipsis}
+footer{border-top:1px solid var(--border);justify-content:flex-end;padding:0 15px;gap:17px;color:#677574;font-size:12px;white-space:nowrap;z-index:4}
+footer span{display:flex;align-items:center;gap:6px}
+footer button{height:27px;padding:0 6px}
+footer svg.icon{width:16px}
+#hint{flex:1;overflow:hidden}
+#hint svg{color:#448478}
+#position{font-variant-numeric:tabular-nums;color:var(--green)}
+#stats{border-right:1px solid var(--border);padding-right:17px}
+dialog{border:1px solid #d6e0dd;border-radius:15px;color:var(--text);padding:22px;box-shadow:0 18px 70px #071d2b27;width:min(440px,93vw);max-height:88vh}
+dialog::backdrop{background:#192b3642;backdrop-filter:blur(2px)}
+dialog .head{margin:0 0 14px}
+dialog .head h2{font-size:17px}
+dialog .head button{margin-right:-6px}
+dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:21px}
+dialog .foot button{min-width:78px}
+dialog input.wide{width:100%;height:39px}
+dialog p{color:#586767;font-size:13px;line-height:1.7}
+dialog .preview{display:flex;align-items:center;justify-content:center;background:#f2f5f5;border-radius:8px;overflow:hidden;padding:10px}
+dialog .preview svg{height:182px;width:100%;display:block}
+dialog .template{border:1px solid var(--border);flex-direction:column;height:154px;gap:6px;width:100%;padding:8px;font-size:13px}
+dialog .template:hover{border-color:var(--green)}
+.template svg{height:111px;width:100%}
+table{border-collapse:collapse;width:100%;font-size:13px;user-select:text}
+th,td{border-bottom:1px solid var(--border);text-align:left;padding:8px 4px;overflow-wrap:anywhere}
+td:last-child,th:last-child{text-align:right}
+th{font-weight:500;color:#606d6b}
+dialog .guide{display:grid;grid-template-columns:114px 1fr;gap:13px 10px;color:#536461;font-size:13px;user-select:text}
+.guide b{font-weight:550;color:#142c2d}
+.closeSide,#tools .openSide{display:none}
+@media(min-width:1550px){:root{--left:248px;--right:292px}.tile{height:91px}.tile svg{height:52px}.block{padding:22px}.edition svg{height:77px}}
+@media(max-width:1100px){:root{--left:192px;--right:239px}.block{padding:16px 13px}#tiles{padding:0 11px 10px}.grid{gap:6px}.tile{height:75px}.tile svg{width:69px;height:39px}#tools{gap:0}#tools .sep{margin:0 4px}#saved{display:none}#background button{padding:0 5px}.bar{padding:4px}header{gap:12px}}
+@media(max-width:930px){#tools .optional{display:none}#tools .iconbtn{width:31px}#views button{padding:0 10px}nav button:not(.primary) span{display:none}#stats{display:none}}
+@media(max-width:830px){:root{--left:218px;--right:260px}main{display:block}#workspace{height:100%;width:100%}aside{display:none;position:absolute;top:0;bottom:0;box-shadow:0 0 20px #2436321c}#library{left:0;width:var(--left)}#settings{right:0;width:var(--right)}aside.visible,.closeSide,#tools .openSide{display:flex}header{padding:0 12px}#nameBtn{padding:0}#name{max-width:32vw}#position{display:none}#hint{font-size:11px}footer{padding:0 9px}#hint svg{display:none}}
+@media(max-width:570px){body{grid-template-rows:54px 1fr 32px}.brand h1,.document:before,#nameBtn svg{display:none}.brand svg{width:30px}nav{gap:0}nav button{width:32px;padding:0}nav button.primary{width:auto;gap:4px;font-size:12px;padding:0 9px;margin-left:5px;height:33px}nav .primary i:last-child{display:none}#nameBtn{font-size:13px}#tools .smallhide,#tools .sep{display:none}#tools .iconbtn{width:29px}#tools #scaleBtn{min-width:39px}#tools{top:12px}#views{bottom:11px}footer{gap:4px}#hint{display:block;text-overflow:ellipsis}}
+@media(max-height:760px){.block{padding-top:13px;padding-bottom:14px}.row{margin-top:9px}.tile{height:70px}.tile svg{height:39px}.block .head{margin-bottom:10px}.edition svg{height:55px}#tools{top:10px}#views{bottom:10px}}
+@media print{body,main,#workspace,#stage{display:block!important;overflow:visible!important;background:#fff;position:static;width:100%;height:auto}header,aside,footer,.bar,#toast,#feedback,#floating{display:none!important}#sheet{position:static!important;width:100%!important;height:auto!important;max-height:94vh;box-shadow:none;background:none!important}}
+.language{position:relative;display:flex;align-items:center;margin-right:8px}
+.language svg{position:absolute;left:8px;color:var(--green);pointer-events:none}
+#language{padding:0 22px 0 31px;max-width:112px;color:#304d4c;background-color:#fafcfc}
+:lang(en) h1{font-size:16px;letter-spacing:-.02em}
+:lang(en) .tile span{font-size:11.5px;line-height:1.1;white-space:normal;overflow-wrap:anywhere;padding:0 3px}
+:lang(en) .tile{height:89px}
+:lang(en) .tile span{min-height:25px;display:grid;place-items:center}
+:lang(en) .row>span:first-child{flex-shrink:1;overflow-wrap:anywhere}
+:lang(en) .row>select,:lang(en) .row>.seg{flex-shrink:0}
+:lang(en) .subtools button{white-space:normal;font-size:11px}
+:lang(en) .seg button{padding:0 4px;font-size:11px}
+:lang(en) .template{white-space:normal}
+:lang(en) .template span{min-height:32px}
+:lang(en) #background button{font-size:11px;padding:0 4px;gap:4px}
+@media(min-width:1101px){:root:lang(en){--right:282px}}
+@media(max-width:1160px){#saved{display:none}header{gap:12px;padding:0 10px}}
+@media(max-width:970px){.language{margin-right:0}nav button:not(.primary) span{display:none}}
+@media(max-width:680px){.brand h1,.document:before{display:none}header{gap:6px}#language{font-size:12px}}
+@media(max-width:490px){.language svg{display:none}#language{padding:0 18px 0 6px;background-position:right 3px center}nav .primary{margin-left:1px}#nameBtn{padding:0;gap:0}#name{max-width:22vw}}
+@media(max-width:380px){.brand{display:none}#tools .iconbtn{width:25px}#views button{padding:0 7px}}
+body{grid-template-columns:minmax(0,1fr)}
+header,main,footer,#hint,.document,#nameBtn{min-width:0}
+@media(max-width:490px){header{padding:0 8px}.document{gap:0}#name{max-width:100%}#nameBtn{width:100%;justify-content:flex-start}#tools{gap:1px}}
+@media(max-width:350px){nav button.primary{font-size:0;gap:0;padding:0 8px}nav button{width:30px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">
+  <svg width="35" height="35" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#12675d"/><g stroke="white" stroke-width="2.1"><path d="M10 12v8q0 4 4 4h5q3.5 0 3.5-3.5V16q0-3 3-3"/><circle cx="10" cy="10.5" r="2.5" fill="#12675d"/><circle cx="26" cy="13" r="2.5" fill="#12675d"/></g><g fill="#95dbba"><circle cx="17.5" cy="10.5" r="1.6"/><circle cx="17.5" cy="17.5" r="1.6"/><circle cx="26" cy="25" r="1.6"/></g></svg>
+  <h1>面包板工坊</h1>
+ </div>
+ <div class="document"><button id="nameBtn" data-cmd="title"><span id="name"></span><i data-icon="pencil"></i></button>
+ <span id="saved"></span></div>
+ <nav>
+  <label class="language">
+   <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="9.4"/><ellipse cx="12" cy="12" rx="4.3" ry="9.4"/><path d="M3 9h18M3 15h18"/></svg>
+   <select id="language" aria-label="界面语言" title="界面语言">
+    <option lang="zh-CN" value="zh-CN">简体中文</option>
+    <option lang="zh-TW" value="zh-TW">繁體中文</option>
+    <option lang="en" value="en">English</option>
+   </select>
+  </label>
+  <button data-cmd="new" title="新建或载入示例"><i data-icon="addfile"></i><span>新建</span></button>
+  <button data-cmd="open" title="打开工程或本工具导出的 SVG"><i data-icon="open"></i><span>打开</span></button>
+  <button data-cmd="save" title="保存工程  ⌘S / Ctrl+S"><i data-icon="save"></i><span>保存</span></button>
+  <button class="primary" data-cmd="export"><i data-icon="download"></i>导出<i data-icon="down"></i></button>
+ </nav>
+ <input hidden id="art-import" type="file" accept=".json,application/json">
+ <input hidden id="import" type="file" accept=".json,.svg,application/json,image/svg+xml">
+</header>
+<main>
+ <aside id="library">
+  <div class="head"><h2>元件库</h2><button class="iconbtn closeSide" data-cmd="close" title="收起面板"><i data-icon="close"></i></button></div>
+  <div class="search"><i data-icon="search"></i><input type="search" id="query" placeholder="搜索元件" aria-label="搜索元件"><kbd>/</kbd></div>
+  <div class="scroll" id="tiles"></div>
+ </aside>
+ <section id="workspace" aria-label="编辑画布">
+  <div class="bar" id="tools"></div>
+  <div id="stage">
+   <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="sheet" role="img" aria-label="面包板电路图">
+    <g id="drawing"></g>
+    <g id="feedback"></g>
+   </svg>
+   <div id="floating"></div>
+  </div>
+  <div class="bar" id="views"></div>
+  <div id="toast" role="status"></div>
+ </section>
+ <aside id="settings">
+  <div class="scroll" id="inspector"></div>
+  <div class="bomlink"><button data-cmd="bom"><i data-icon="list"></i>元件清单<span id="total"></span><i data-icon="right"></i></button></div>
+ </aside>
+</main>
+<footer>
+ <span id="hint"></span><span id="position"></span><span id="stats"></span>
+ <button data-cmd="help" title="快捷键与绘图说明"><i data-icon="keyboard"></i>操作指南</button>
+</footer>
+<dialog id="modal"></dialog>
+<script>
+'use strict';
+(()=>{
+// Source text, Traditional Chinese, English. Only translate interface strings.
+const messages={
+ "面包板工坊": ["麵包板工坊","Breadboard Studio"],
+ "新建": ["新增","New"],
+ "打开": ["開啟","Open"],
+ "保存": ["儲存","Save"],
+ "导出": ["匯出","Export"],
+ "元件库": ["元件庫","Parts library"],
+ "元件清单": ["元件清單","Parts list"],
+ "操作指南": ["操作指南","Help"],
+ "界面语言": ["介面語言","Language"],
+ "新建或载入示例": ["新增或載入範例","New drawing or example"],
+ "打开工程或本工具导出的 SVG": ["開啟專案或用本工具匯出的 SVG","Open a project or a Studio SVG"],
+ "保存工程  ⌘S / Ctrl+S": ["儲存專案  ⌘S / Ctrl+S","Save project  ⌘S / Ctrl+S"],
+ "收起面板": ["收合面板","Close panel"],
+ "搜索元件": ["搜尋元件","Search parts"],
+ "编辑画布": ["編輯畫布","Drawing canvas"],
+ "面包板电路图": ["麵包板電路圖","Breadboard diagram"],
+ "快捷键与绘图说明": ["快速鍵與繪圖說明","Keyboard shortcuts and drawing help"],
+ "跳线": ["跳線","Jumper wire"],
+ "电阻": ["電阻","Resistor"],
+ "发光二极管": ["發光二極體","LED"],
+ "整流二极管": ["整流二極體","Rectifier diode"],
+ "信号二极管": ["訊號二極體","Signal diode"],
+ "热敏电阻": ["熱敏電阻","Thermistor"],
+ "陶瓷电容": ["陶瓷電容","Ceramic capacitor"],
+ "电解电容": ["電解電容","Electrolytic capacitor"],
+ "集成电路": ["積體電路","Integrated circuit"],
+ "三极管": ["電晶體","Transistor"],
+ "轻触按钮": ["輕觸按鈕","Pushbutton"],
+ "电位器": ["可變電阻","Trimmer"],
+ "滑动开关": ["滑動開關","Slide switch"],
+ "继电器": ["繼電器","Relay"],
+ "扬声器": ["揚聲器","Speaker"],
+ "光敏电阻": ["光敏電阻","Photoresistor"],
+ "稳压器": ["穩壓器","Voltage regulator"],
+ "数码管": ["七段顯示器","7-segment display"],
+ "文字标注": ["文字標註","Text label"],
+ "红色": ["紅色","Red"],
+ "蓝色": ["藍色","Blue"],
+ "绿色": ["綠色","Green"],
+ "黄色": ["黃色","Yellow"],
+ "橙色": ["橙色","Orange"],
+ "紫色": ["紫色","Purple"],
+ "黑色": ["黑色","Black"],
+ "白色": ["白色","White"],
+ "棕色": ["棕色","Brown"],
+ "左＋": ["左＋","L+"],
+ "左−": ["左−","L−"],
+ "右＋": ["右＋","R+"],
+ "右−": ["右−","R−"],
+ "未命名电路": ["未命名電路","Untitled circuit"],
+ "555 双灯交替闪烁": ["555 雙燈交替閃爍","555 LED flasher"],
+ "双管交替闪光": ["雙電晶體交替閃光","Two-transistor flasher"],
+ "按钮点亮 LED": ["按鈕點亮 LED","Pushbutton LED"],
+ "标注": ["標註","Label"],
+ "请选择本工具保存的工程或 SVG 文件": ["請選擇本工具儲存的專案或 SVG 檔案","Choose a Studio project or SVG file."],
+ "工程的孔位、元件或参数不合法，当前图纸未改变": ["孔位、元件或參數無效，已保留目前的圖紙","Invalid holes, parts or settings. Your drawing is unchanged."],
+ "选择与移动 (V)": ["選取與移動 (V)","Select and move (V)"],
+ "平移画布 (H 或按住空格)": ["平移畫布 (H 或按住空白鍵)","Pan (H or hold Space)"],
+ "绘制跳线 (W)": ["繪製跳線 (W)","Wire (W)"],
+ "文字标注 (T)": ["文字標註 (T)","Text label (T)"],
+ "撤销 (⌘Z)": ["復原 (⌘Z)","Undo (⌘Z)"],
+ "重做 (⇧⌘Z)": ["重做 (⇧⌘Z)","Redo (⇧⌘Z)"],
+ "旋转 (R)": ["旋轉 (R)","Rotate (R)"],
+ "复制 (⌘D)": ["複製 (⌘D)","Duplicate (⌘D)"],
+ "删除 (Delete)": ["刪除 (Delete)","Delete (Delete)"],
+ "缩小 (-)": ["縮小 (-)","Zoom out (-)"],
+ "适合窗口 (0)": ["符合視窗 (0)","Fit to window (0)"],
+ "放大 (+)": ["放大 (+)","Zoom in (+)"],
+ "图纸设置": ["圖紙設定","Drawing settings"],
+ "常用元件": ["常用元件","Common parts"],
+ "开关与调节": ["開關與調節","Switches and controls"],
+ "其他元件": ["其他元件","Other parts"],
+ "点击或拖到画布": ["點選或拖到畫布","Click or drag onto the board"],
+ "没有匹配的元件": ["找不到相符的元件","No matching parts"],
+ "接线图": ["接線圖","Wiring"],
+ "透视图": ["透視圖","X-ray"],
+ "取值图": ["取值圖","Values"],
+ "本机草稿": ["本機草稿","Local draft"],
+ "请保存工程": ["請儲存專案","Save your project"],
+ "此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。": ["草稿只保存在此瀏覽器。更換裝置或移動工具檔案前，請先儲存專案。","Drafts stay in this browser. Save your project before switching devices or moving the app."],
+ "拖入元件，或选中元件后点击孔位放置": ["拖入元件，或選取元件後點選孔位放置","Drag a part onto the board or select it and click a hole."],
+ "拖动画布平移，滚轮缩放，按 0 适合窗口": ["拖曳畫布平移，滾輪縮放，按 0 符合視窗","Drag to pan, scroll to zoom, or press 0 to fit."],
+ "点击终点完成跳线，Shift 加折点，Esc 取消": ["點選終點完成跳線，Shift 加轉折點，Esc 取消","Click to finish. Shift-click to bend. Esc cancels."],
+ "依次点击两个孔位接线，也可以从起点拖到终点": ["依序點選兩個孔位接線，也可以從起點拖到終點","Click two holes or drag from one to the other."],
+ "单击画布添加文字，双击文字重新编辑": ["點選畫布新增文字，按兩下文字可編輯","Click to add text. Double-click it to edit."],
+ "点击孔位放置，R 旋转，Esc 取消": ["點選孔位放置，R 旋轉，Esc 取消","Click to place. R rotates. Esc cancels."],
+ "仅移动主体 · 插孔保持固定，拖动主体可调整引脚长度": ["僅移動主體 · 孔位保持固定，拖曳主體可調整接腳長度","Drag the body to adjust lead length. The pins stay in place."],
+ "拖动移动整体，按住 ⌥ / Alt 拖动可单独移动主体": ["拖曳可移動整體，按住 ⌥ / Alt 拖曳可單獨移動主體","Drag the part to move it. Hold ⌥ / Alt to move only its body."],
+ "拖动端点改接，拖动中间的圆点弯折，双击折点删除": ["拖曳端點改接，拖曳中間的圓點彎折，按兩下轉折點刪除","Drag ends to reconnect or dots to bend. Double-click a bend to remove it."],
+ "拖动端点调整引脚，拖动标签单独排版，R 旋转": ["拖曳端點調整接腳，拖曳標籤排版，R 旋轉","Drag terminals or labels to reposition. R rotates."],
+ "拖动移动，R 旋转，Esc 取消选择": ["拖曳移動，R 旋轉，Esc 取消選取","Drag to move. R rotates. Esc deselects."],
+ "外壳尺寸": ["外殼尺寸","Case size"],
+ "引脚布局": ["接腳配置","Leads"],
+ "电源轨色线": ["電源軌色線","Rail stripes"],
+ "元件标签": ["元件標籤","Part labels"],
+ "标签": ["標籤","Label"],
+ "引脚数": ["接腳數","Pin count"],
+ "缺口样式": ["缺口樣式","Notch"],
+ "字号": ["字級","Text size"],
+ "直连": ["直連","Direct"],
+ "先横": ["先橫","H first"],
+ "先竖": ["先直","V first"],
+ "绕线": ["繞線","Detour"],
+ "电源轨": ["電源軌","Power rails"],
+ "单列": ["單列","Single"],
+ "双列": ["雙列","Dual"],
+ "绘图样式": ["繪圖樣式","Drawing style"],
+ "第二版": ["第二版","2nd edition"],
+ "第三版": ["第三版","3rd edition"],
+ "跟随版式": ["跟隨版式","By style"],
+ "显示": ["顯示","Show"],
+ "隐藏": ["隱藏","Hide"],
+ "画板设置": ["畫板設定","Board settings"],
+ "孔位行数": ["孔位列數","Rows"],
+ "减少一行": ["減少一列","Remove a row"],
+ "增加一行": ["增加一列","Add a row"],
+ "电源标记": ["電源標記","Power symbols"],
+ "电源文字": ["電源文字","Supply label"],
+ "元件参数": ["元件參數","Values"],
+ "元件位号": ["元件編號","References"],
+ "图纸背景": ["圖紙背景","Background"],
+ "书本蓝": ["書本藍","Book blue"],
+ "透明": ["透明","Clear"],
+ "取消选择": ["取消選取","Deselect"],
+ "导线颜色": ["導線顏色","Wire color"],
+ "重新布线": ["重新佈線","Reroute"],
+ "位号": ["編號","Reference"],
+ "文字": ["文字","Text"],
+ "型号": ["型號","Part number"],
+ "阻值": ["阻值","Resistance"],
+ "容量": ["容量","Capacitance"],
+ "参数": ["參數","Value"],
+ "小": ["小","Small"],
+ "中": ["中","Medium"],
+ "大": ["大","Large"],
+ "自动": ["自動","Auto"],
+ "已手动选定尺寸。改回自动即可跟随容量。": ["已手動指定尺寸。改回自動即可跟隨容量。","Size is locked. Select Auto to follow capacitance."],
+ "未识别容量，暂用中号。可输入 100nF 或 10μF。": ["無法辨識容量，暫用中號。可輸入 100nF 或 10μF。","Unknown capacitance. Using medium. Try 100nF or 10μF."],
+ "尺寸随容量调整。未标单位时按 μF 处理。": ["尺寸隨容量調整。未標單位時以 μF 計算。","Size follows capacitance. The default unit is μF."],
+ "弯脚": ["彎腳","Bent"],
+ "直脚": ["直腳","Straight"],
+ "固定弯脚": ["固定彎腳","Always bent"],
+ "手动定位": ["手動定位","Manual"],
+ "浅缺口": ["淺缺口","Shallow"],
+ "深缺口": ["深缺口","Deep"],
+ "常规": ["一般","Regular"],
+ "特大": ["特大","Extra large"],
+ "文字底框": ["文字底框","Text box"],
+ "色环随阻值更新，可输入 470、4.7K、1M。": ["色環隨阻值更新，可輸入 470、4.7K、1M。","Bands follow resistance. Try 470, 4.7K or 1M."],
+ "此阻值无法用两位有效数字表示，暂不画色环。": ["此阻值無法用兩位有效數字表示，暫不繪製色環。","Color bands require a value with up to two significant digits."],
+ "拖动范围": ["拖曳範圍","Drag"],
+ "整体": ["整體","Part"],
+ "仅主体": ["僅主體","Body only"],
+ "拖动时固定插孔，引脚随主体伸缩。": ["拖曳時固定孔位，接腳隨主體伸縮。","The body moves while the pins stay in their holes."],
+ "按住 ⌥ / Alt 拖动可单独移动主体。": ["按住 ⌥ / Alt 拖曳可單獨移動主體。","Hold ⌥ / Alt and drag to move just the body."],
+ "翻到另一侧": ["翻到另一側","Flip side"],
+ "复位主体": ["重設主體","Reset body"],
+ "跟随画板": ["跟隨畫板","Board default"],
+ "重置标签位置": ["重設標籤位置","Reset label position"],
+ "对调极性": ["對調極性","Swap polarity"],
+ "对调引脚": ["對調接腳","Swap ends"],
+ "正极": ["正極","Positive"],
+ "起点": ["起點","Start"],
+ "负极": ["負極","Negative"],
+ "终点": ["終點","End"],
+ "引脚": ["接腳","Pins"],
+ "旋转": ["旋轉","Rotate"],
+ "复制": ["複製","Duplicate"],
+ "置于顶层": ["移到最上層","Bring to front"],
+ "置于底层": ["移到最下層","Send to back"],
+ "删除": ["刪除","Delete"],
+ "绘制跳线": ["繪製跳線","Jumper wire"],
+ "结束接线": ["結束接線","Finish wiring"],
+ "依次点击两个孔位。按住 Shift 点击可以添加折点。": ["依序點選兩個孔位。按住 Shift 點選可以新增轉折點。","Click two holes. Shift-click to add bends along the way."],
+ "内侧电源轨已连接 {0}。请先移走这些引脚，接线已保留。": ["內側電源軌已連接 {0}。請先移走這些接腳，已保留接線。","Move {0} off the inner rails first. Your wiring is unchanged."],
+ "行数范围为 6 到 100": ["列數範圍為 6 到 100","Enter 6 to 100 rows."],
+ "{0} 会超出画板，请先移动该元件": ["{0} 會超出畫板，請先移動該元件","Move {0} inside the board first."],
+ "{0} 的主体会超出画板，请先调整位置": ["{0} 的主體會超出畫板，請先調整位置","Move the body of {0} inside the board first."],
+ "该封装超出可用孔位，请移动芯片或增加行数": ["此封裝超出可用孔位，請移動晶片或增加列數","The package does not fit. Move the chip or add rows."],
+ "位号不能为空或重复": ["元件編號不能留白或重複","Each part needs a unique reference."],
+ "此处没有足够的孔位": ["此處孔位不足","Not enough holes here."],
+ "添加标注": ["新增標註","Add a label"],
+ "本图已达到 1200 项，请分图绘制": ["本圖已達 1200 個項目，請分圖繪製","Drawing limit reached (1,200 items). Start another drawing."],
+ "已有引脚，当前为叠放绘制": ["已有接腳，目前為重疊放置","is occupied. The pins overlap."],
+ "放置角度 {0}°": ["放置角度 {0}°","Rotation {0}°"],
+ "旋转后无法对准孔位，请先调整跨度": ["旋轉後無法對準孔位，請先調整跨距","The rotated part does not fit. Adjust the pin spacing."],
+ "没有足够的空孔位用于复制": ["沒有足夠的空孔位可供複製","Not enough free holes for a copy."],
+ "翻转后的主体会超出画板": ["翻轉後的主體會超出畫板","Flipping would move the body off the board."],
+ "图纸名称": ["圖紙名稱","Drawing name"],
+ "请选择另一个孔位作为终点": ["請選擇另一個孔位作為終點","Choose a different hole for the other end."],
+ "每根线最多 64 个折点": ["每根線最多 64 個轉折點","Each wire supports up to 64 bends."],
+ "编辑{0}": ["編輯{0}","Edit {0}"],
+ "面包板": ["麵包板","Breadboard"],
+ "关闭": ["關閉","Close"],
+ "取消": ["取消","Cancel"],
+ "确定": ["確定","OK"],
+ "已打开「{0}」，可撤销返回原图": ["已開啟「{0}」，可復原回到原圖","Opened “{0}”. Undo to return to the previous drawing."],
+ "空白画板": ["空白畫板","Blank board"],
+ "新建图纸": ["新增圖紙","New drawing"],
+ "空白画板沿用当前样式和行数。打开新图会替换本机草稿，可撤销返回。建议先保存需要保留的工程。": ["空白畫板沿用目前的樣式和列數。開啟新圖會取代本機草稿，可復原回到原圖。請先儲存要保留的專案。","A blank board keeps your style and row count. Starting a new drawing replaces the local draft. You can undo this or save a copy first."],
+ "工程文件过大": ["專案檔案過大","The project file is too large."],
+ "此 SVG 没有面包板工坊的工程数据": ["此 SVG 沒有麵包板工坊的專案資料","This SVG has no Breadboard Studio project data."],
+ "未能读取工程文件，请检查文件格式": ["無法讀取專案，請檢查檔案格式","Cannot read the project. Check the file format."],
+ "导出图像": ["匯出圖片","Export image"],
+ "格式": ["格式","Format"],
+ "SVG 矢量图": ["SVG 向量圖","SVG vector"],
+ "PNG 位图": ["PNG 點陣圖","PNG bitmap"],
+ "分辨率": ["解析度","Resolution"],
+ "SVG 保留工程数据，可重新打开编辑。": ["SVG 保留專案資料，可重新開啟編輯。","SVG includes the project so you can reopen and edit it."],
+ "PNG 导出失败，请降低分辨率重试。": ["PNG 匯出失敗，請降低解析度再試。","PNG export failed. Try a lower resolution."],
+ "PNG 适合插入讲义或分享。请另存工程以保留编辑能力。": ["PNG 適合插入講義或分享。請另存專案以便日後編輯。","Use PNG for sharing. Save a project file to keep editing."],
+ "元件": ["元件","Part"],
+ "规格": ["規格","Specification"],
+ "数量": ["數量","Qty"],
+ "图纸中暂无元件。": ["圖紙中尚無元件。","There are no parts on the board yet."],
+ "导出 CSV": ["匯出 CSV","Export CSV"],
+ "放置元件": ["放置元件","Place a part"],
+ "从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。": ["從元件庫拖到孔位，或選取元件再點選。按住 Shift 點選可連續放置。","Drag a part to a hole, or select it and click. Shift-click to place more than one."],
+ "绘制跳线 W": ["繪製跳線 W","Wire · W"],
+ "点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。": ["點選起點、終點，途中按住 Shift 點選可加轉折點。拖曳白點調整，按兩下實心轉折點即可刪除。","Click the two ends. Shift-click to add bends between them. Drag a white dot to reshape the wire or double-click a solid dot to remove a bend."],
+ "编辑 V": ["編輯 V","Edit · V"],
+ "单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。": ["點選元件，拖曳接腳或標籤。按兩下元件可編輯參數。方向鍵移動，R 旋轉，Delete 刪除。","Select a part and drag its leads or label. Double-click to edit. Use arrow keys to move, R to rotate and Delete to remove."],
+ "移动主体": ["移動主體","Move the body"],
+ "按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。": ["按住 ⌥ / Alt 拖曳，或將「拖曳範圍」改為「僅主體」，孔位保持固定。方向鍵微調，點選「重設主體」恢復自動位置。","Hold ⌥ / Alt and drag or select Body only to keep the pins fixed. Use the arrow keys for fine adjustments. Reset body restores automatic placement."],
+ "芯片缺口": ["晶片缺口","Chip notch"],
+ "每颗芯片默认使用浅缺口，选中后可改为深缺口。": ["每顆晶片預設為淺缺口，選取後可改為深缺口。","Chips start with a shallow notch. Select a chip to choose a deep one."],
+ "电容尺寸": ["電容尺寸","Capacitor size"],
+ "按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。": ["依容量分為小、中、大。陶瓷電容以 10 nF 和 100 nF 為分界，電解電容以 10 μF 和 100 μF 為分界。可在右側手動選定尺寸。","Automatic sizing uses 10 nF and 100 nF for ceramic capacitors, and 10 μF and 100 μF for electrolytics. Choose a case size to override it."],
+ "文字 T": ["文字 T","Text · T"],
+ "点击画布添加文字，选中后可改字号、颜色和底框。": ["點選畫布新增文字，選取後可修改字級、顏色和底框。","Click to add text. Select it to change the size, color or box."],
+ "查看 1 / 2 / 3": ["檢視 1 / 2 / 3","Views · 1 / 2 / 3"],
+ "切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。": ["切換接線、透視和取值圖。用右側設定來切換畫法和電源軌數量。","Switch between wiring, X-ray and values. Set the style and power rails in the right panel."],
+ "平移与缩放": ["平移與縮放","Pan and zoom"],
+ "按住空格拖动或按 H。滚轮缩放，按 0 还原。": ["按住空白鍵拖曳或按 H。滾輪縮放，按 0 還原。","Hold Space and drag or press H to pan. Scroll to zoom. Press 0 to fit."],
+ "文件与撤销": ["檔案與復原","Files and undo"],
+ "⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。": ["⌘ / Ctrl + S 儲存，O 開啟，D 複製，Z 復原，Shift + Z 重做。Esc 結束目前工具。","Use ⌘ / Ctrl with S to save, O to open, D to duplicate, Z to undo and Shift + Z to redo. Esc exits a tool."],
+ "透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。": ["透視圖顯示已插入接腳的銅條，電源軌沿縱向連通。工坊用於繪製插圖，不模擬電路。草稿存在此瀏覽器，移動檔案前請先匯出專案。","X-ray highlights strips with pins inserted. Power rails are continuous. This is a drawing tool without simulation. Drafts stay in this browser. Save your project before moving the app."],
+ "浏览器草稿不可用，请用「保存」下载工程": ["瀏覽器草稿無法使用，請按「儲存」下載專案","Local drafts are unavailable. Use Save to download your project."],
+ "元件外观": ["元件外觀","Part artwork"],
+ "内置": ["內建","Built-in"],
+ "本地": ["本機","Local"],
+ "导入外观…": ["匯入外觀…","Import…"],
+ "移除本地外观": ["移除本機外觀","Remove local art"],
+ "请选择有效的元件外观 JSON 文件": ["請選擇有效的元件外觀 JSON 檔案","Choose a valid artwork JSON file."],
+ "本地外观已启用，仅保存在此浏览器。": ["已套用本機外觀，僅儲存於此瀏覽器。","Local artwork saved in this browser."],
+ "已启用，关闭页面前请保存文件。": ["已啟用，關閉頁面前請儲存檔案。","In use for this session only. Keep your file."],
+ "数据只在此浏览器中处理。": ["資料只在此瀏覽器中處理。","Files are processed in this browser only."],
+};
+let language='zh-CN';
+const localeKey='breadboard-studio.language.v1';
+const variants=s=>Object.hasOwn(messages,s)?[s,...messages[s]]:[s];
+const tr=s=>language==='zh-CN'||!Object.hasOwn(messages,s)?s:messages[s][language==='zh-TW'?0:1];
+const separator=()=>language==='en'?', ':'、';
+const formatText=(s,...args)=>s.replace(/\{(\d+)\}/g,(_,i)=>args[i]);
+const partCount=n=>language==='en'?n+(n===1?' part':' parts'):n+' '+(language==='zh-TW'?'個元件':'个元件');
+const wireCount=n=>language==='en'?n+(n===1?' wire':' wires'):n+' '+(language==='zh-TW'?'條跳線':'根跳线');
+function asLanguage(tag){
+ const key=String(tag||'').toLowerCase().replaceAll('_','-');
+ if(/^en(-|$)/.test(key))return 'en';
+ if(!/^zh(-|$)/.test(key))return null;
+ return /-hant\b/.test(key)||(!/-hans\b/.test(key)&&/-(hk|mo|tw)\b/.test(key))?'zh-TW':'zh-CN';
+}
+function initialLanguage(){
+ const url=new URL(location.href);
+ let saved;
+ try{saved=localStorage.getItem(localeKey)}catch{}
+ return asLanguage(url.searchParams.get('lang'))||asLanguage(saved)||
+  (navigator.languages||[navigator.language]).map(asLanguage).find(Boolean)||'en';
+}
+// Remember static source labels once, before any drawing, property fields or
+// user-authored text exist in the document. Dynamic views call tr() directly.
+function initLanguage(){
+ const select=$('language'),labels=[];
+ const tree=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ while(tree.nextNode()){
+  const node=tree.currentNode,source=node.nodeValue.trim();
+  if(node.parentElement.closest('script,style,svg,#language')||!Object.hasOwn(messages,source))continue;
+  labels.push(()=>node.nodeValue=tr(source));
+ }
+ for(const attr of ['placeholder','title','aria-label']){
+  for(const el of document.querySelectorAll('['+attr+']')){
+   const key=el.getAttribute(attr);
+   labels.push(()=>el.setAttribute(attr,tr(key)));
+  }
+ }
+ function applyLanguage(value){
+  language=value;
+  document.documentElement.lang=value;
+  select.value=value;
+  labels.forEach(f=>f());
+  document.querySelectorAll('header nav button, .bomlink, footer button').forEach(el=>{
+   el.setAttribute('aria-label',el.title||el.textContent.trim());
+  });
+  toolbar();
+  $('tiles').dataset.ed='';
+  $('toast').classList.remove('show');
+ }
+ applyLanguage(initialLanguage());
+ select.addEventListener('change',()=>{
+  applyLanguage(select.value);
+  try{localStorage.setItem(localeKey,language)}catch{}
+  try{
+   const url=new URL(location.href);
+   if(url.searchParams.has('lang')){
+    url.searchParams.set('lang',language);
+    history.replaceState(null,'',url);
+   }
+  }catch{}
+  select.blur();
+  redraw();
+ });
+}
+
+// All saved pin positions use a common coordinate system. One unit is one pin pitch.
+// Only the renderer compresses the two outer margins for single-bus boards.
+const types = {
+ wire: ['跳线','W','',3,'导线 连接线 jumper wire'],
+ resistor: ['电阻','R','10K',4,'电阻器 resistor 色环'],
+ led: ['发光二极管','D','LED',2,'led 灯'],
+ diode: ['整流二极管','D','1N4001',4,'diode 整流'],
+ signal: ['信号二极管','D','1N4148',3,'diode 玻璃'],
+ thermistor: ['热敏电阻','RT','10K',4,'ntc thermistor'],
+ ceramic: ['陶瓷电容','C','0.01μF',1,'瓷片 capacitor cap'],
+ electrolytic: ['电解电容','C','10μF',2,'polar capacitor cap'],
+ chip: ['集成电路','U','555',0,'芯片 ic dip 定时器 74hc'],
+ transistor: ['三极管','Q','2N3904',0,'晶体管 transistor npn pnp'],
+ button: ['轻触按钮','S','',0,'开关 按键 button'],
+ trimmer: ['电位器','VR','100K',0,'微调 trimmer potentiometer'],
+ slider: ['滑动开关','S','SPDT',0,'拨动 switch'],
+ relay: ['继电器','K','DPDT',0,'relay'],
+ speaker: ['扬声器','LS','8Ω',7,'喇叭 speaker'],
+ ldr: ['光敏电阻','R','LDR',2,'光电 photo'],
+ regulator: ['稳压器','U','LM7805',0,'regulator'],
+ display: ['数码管','DS','',0,'七段 数字 display'],
+ text: ['文字标注','T','标注',0,'文字 text']
+};
+const leadParts = Object.keys(types).filter(k=>types[k][3]);
+const movableBody=p=>p.type==='transistor'||(leadParts.includes(p.type)&&p.type!=='wire');
+const colorMap={red:'#ed1e25',blue:'#4a71c1',green:'#4bbd3d',yellow:'#f8ec0c',orange:'#ff8c19',purple:'#ac60c4',black:'#41414a',white:'#ffffff',brown:'#8c3944'};
+const colorNames={red:'红',blue:'蓝',green:'绿',yellow:'黄',orange:'橙',purple:'紫',black:'黑',white:'白',brown:'棕'};
+const stripL=[0,1,2,3,4], stripR=[7,8,9,10,11], strips=stripL.concat(stripR);
+const inner=[-3,14], outer=[-4,15];
+const isRail=x=>x<0||x>11;
+const rails=d=>d.rails===2 ? [-4,-3,14,15] : outer;
+const colorLabel=key=>tr(colorNames[key]+'色');
+const railName=x=>tr({'-4':'左＋','-3':'左−',14:'右＋',15:'右−'}[x]);
+const pinName=([x,y])=>(railName(x)||'ABCDEFGHIJ'[strips.indexOf(x)])+(y+1);
+const pitchX=(d,x)=>d.rails===2?x:x<0?x/2:x>11?11+(x-11)/2:x;
+const canonicalX=(d,x)=>d.rails===2?x:x<0?x*2:x>11?11+(x-11)*2:x;
+const project=(d,[x,y])=>[pitchX(d,x),y];
+const unproject=(d,[x,y])=>[canonicalX(d,x),y];
+const clamp=(n,a,b)=>Math.min(b,Math.max(n,a));
+const round=n=>Math.round(n*1000)/1000;
+const plus=([x,y],[a,b])=>[x+a,y+b];
+const minus=([x,y],[a,b])=>[x-a,y-b];
+const scale=([x,y],k)=>[x*k,y*k];
+const dist=(a,b)=>Math.hypot(...minus(a,b));
+const mid=(a,b)=>scale(plus(a,b),.5);
+const eq=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+const turn=([x,y],rot)=>[[x,y],[-y,x],[-x,-y],[y,-x]][rot%4];
+const clone=obj=>JSON.parse(JSON.stringify(obj));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+const range=n=>Array.from({length:n},(_,i)=>i);
+const isHole=(d,[x,y])=>Number.isInteger(y)&&y>=0&&y<d.rows&&(strips.includes(x)||rails(d).includes(x)&&y%6!==5);
+function holes(d){
+ const result=[];
+ for(const x of [...rails(d),...strips]) for(let y=0;y<d.rows;y++) if(isHole(d,[x,y]))result.push([x,y]);
+ return result;
+}
+function nearest(d,pos,main=false){
+ let best,score=Infinity;
+ for(const x of main?strips:[...strips,...rails(d)]){
+  const y=clamp(Math.round(pos[1]),0,d.rows-1);
+  for(const yy of [y,y-1,y+1]){
+   if(!isHole(d,[x,yy]))continue;
+   const s=dist(pos,[pitchX(d,x),yy]);
+   if(s<score){score=s;best=[x,yy]}
+  }
+ }
+ return best;
+}
+function localPins(p){
+ switch(p.type){
+  case 'chip': return [...range(p.count/2).map(i=>[0,i]),...range(p.count/2).reverse().map(i=>[3,i])];
+  case 'transistor': case 'slider': case 'regulator': return [[0,0],[0,1],[0,2]];
+  case 'trimmer': return [[0,0],[2,-1],[2,1]];
+  case 'button': return [[0,0],[0,2]];
+  case 'relay': return [0,2,4,7].flatMap(i=>[[0,i],[3,i]]);
+  case 'display':return range(5).flatMap(i=>[[i,0],[i,6]]);
+  default:return [];
+ }
+}
+function contacts(p){
+ if(p.b)return [p.a,p.b];
+ if(p.type==='text')return [];
+ return localPins(p).map(pt=>plus(p.a,turn(pt,p.rot)));
+}
+function center(d,p){
+ if(p.b)return mid(project(d,p.a),project(d,p.b));
+ const pins=contacts(p);
+ return pins.length?scale(pins.reduce(plus,[0,0]),1/pins.length):project(d,p.a);
+}
+function fits(d,p){
+ if(p.type==='text'){
+  const [x,y]=p.a;return x>=-10&&x<=21&&y>=-4.5&&y<=d.rows+1.5;
+ }
+ if(p.b&&eq(p.a,p.b))return false;
+ if(p.body){
+  const b=pageBox(d),[x,y]=plus(center(d,p),p.body);
+  if(x<b.x||x>b.x+b.w||y<b.y||y>b.y+b.h)return false;
+ }
+ return contacts(p).every(h=>isHole(d,h)&&(p.b||!isRail(h[0])));
+}
+function pageBox(d){
+ const old=d.ed===2;
+ const l=d.rails===2?-5:-3, r=11-l;
+ const pad=old?2.35:1.94, top=d.power&&d.view!=='parts'?(old?-3.82:-4.26):-1.86;
+ const bottom=d.rows+(old?1.23:d.view==='parts'?.75:0);
+ return {x:l-pad,y:top,w:r-l+2*pad,h:bottom-top,l,r};
+}
+function makePart(d,type,a,b,props={}){
+ const ids=new Set(d.items.map(p=>p.ref));
+ const prefix=types[type][1];let ix=1;while(ids.has(prefix+ix))ix++;
+ const p={id:Math.max(0,...d.items.map(p=>p.id))+1,type,a,rot:0,ref:prefix+ix,value:types[type][2]};
+ if(b)p.b=b;
+ if(type==='wire')Object.assign(p,{color:'green',via:[]});
+ if(type==='chip')Object.assign(p,{count:8,notch:'shallow'});
+ if(type==='led')p.color='red';
+ if(type==='text')Object.assign(p,{value:tr('标注'),color:'black',size:.85,boxed:true});
+ return Object.assign(p,props);
+}
+function blank(){
+ return {format:'BreadboardStudio',version:1,title:'未命名电路',defaultTitle:true,ed:3,rails:2,rows:20,view:'board',bg:'blue',marks:'auto',power:true,voltage:'9VDC',labels:'auto',items:[]};
+}
+function projectTitle(d){return d.defaultTitle?tr(d.title):d.title}
+function sample(n){
+ const d=blank();
+ const put=(kind,a,b,opts={})=>d.items.push(makePart(d,kind,a,b,opts));
+ const w=(color,a,b,...via)=>put('wire',a,b,{color,via});
+ const r=(value,a,b,offset)=>put('resistor',a,b,{value,offset});
+ const cap=(value,a,b,offset,side=1)=>put('electrolytic',a,b,{value,offset,side});
+ if(n===1){
+  d.title='555 双灯交替闪烁'; d.rows=19;
+  w('red',[-4,1],[0,1]); w('red',[4,1],[7,1]);
+  w('blue',[15,2],[4,2]); w('blue',[0,2],[1,7],[0,3.4],[1,4.4]);
+  w('red',[8,1],[9,7],[8,3.8],[9,5]); w('yellow',[10,4],[10,8]);
+  w('green',[3,8],[8,9],[3,5],[8,5]);
+  w('red',[-4,10],[0,10]); w('blue',[11,12],[15,12]);
+  w('orange',[2,9],[2,13]); w('yellow',[4,13],[7,13]);
+  w('red',[-4,16],[0,16]); w('blue',[11,16],[15,16]);
+  put('chip',[4,7]);
+  r('10K',[9,1],[9,4],[1.79,.43]);
+  r('100K',[11,4],[11,9],[1.65,.42]);
+  cap('4.7μF',[1,1],[1,2],[3.44,-1.5],-1);
+  cap('10μF',[0,8],[0,7],[-2.53,-1.27],-1);
+  put('ceramic',[10,10],[10,12],{offset:[-1.98,.82],side:-1});
+  r('1K',[1,13],[1,17],[-1.37,-.84]); r('1K',[10,13],[10,17],[1.37,-.84]);
+  put('led',[2,16],[3,17],{side:-1,offset:[.5,1.65]});put('led',[8,17],[9,16],{color:'green',side:-1,offset:[-.5,1.65]});
+ }else if(n===2){
+  d.title='双管交替闪光';d.rows=16;d.ed=2;d.rails=1;
+  w('red',[-4,1],[2,1],[-4,.62],[-2.8,-.05],[2,-.05]); w('red',[4,1],[7,1]);
+  w('blue',[4,13],[7,13]);w('blue',[10,13],[15,14],[10,14]);
+  w('green',[4,9],[7,12]); w('green',[7,9],[4,12]);
+  for(const flip of [false,true]){
+   const s=flip?-1:1, pt=(x,y)=>[flip?11-x:x,y];
+   put('led',pt(0,1),pt(0,3),{side:s,offset:[1.6*s,0]});
+   r('1K',pt(1,3),pt(1,8),[-1.35*s,0]);
+   r('100K',pt(3,1),pt(3,6),[1.26*s,-.45]);
+   w('yellow',pt(2,6),pt(2,12));
+   put('transistor',pt(0,11),null,{side:flip?1:-1,offset:[-1.35*s,3.03]});
+   w('green',pt(0,8),pt(1,11),[pt(0,8)[0],10],[pt(1,11)[0],10]);
+   cap('10μF',pt(3,8),pt(3,9),[.65*s,-1.82],-s);
+  }
+ }else if(n===3){
+  d.title='按钮点亮 LED';d.rows=10;d.rails=1;
+  w('red',[-4,1],[0,1]);put('button',[2,1]);r('470',[4,3],[7,3],[0,-1.04]);
+  put('led',[9,3],[9,7],{side:-1,offset:[-1.63,0]});w('blue',[11,7],[15,7]);
+ }
+ return d;
+}
+// A project file only supplies validated drawing data. SVG markup is never executed.
+function readProject(obj){
+ if(obj?.format!=='BreadboardStudio'||obj.version!==1||!Array.isArray(obj.items)||obj.items.length>1200)throw Error(tr('请选择本工具保存的工程或 SVG 文件'));
+ const bad=()=>{throw Error(tr('工程的孔位、元件或参数不合法，当前图纸未改变'))};
+ const one=(v,allowed)=>allowed.includes(v)?v:bad();
+ const str=(v,max=48)=>typeof v==='string'&&v.length<=max&&!/[\x00-\x1f]/.test(v)?v:bad();
+ const pt=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<400)?v:bad();
+ const d=blank(); d.title=str(obj.title,64);d.defaultTitle=obj.defaultTitle===true; d.ed=one(obj.ed,[2,3]);d.rails=one(obj.rails,[1,2]);
+ d.view=one(obj.view,['board','xray','parts']);d.bg=one(obj.bg,['blue','white','clear']);
+ d.marks=one(obj.marks,['auto','on','off']);d.labels=one(obj.labels,['auto','show','hide','ref']);
+ d.power=!!obj.power;d.voltage=str(obj.voltage,18);
+ if(!Number.isInteger(obj.rows)||obj.rows<6||obj.rows>100)bad();d.rows=obj.rows;
+ for(const q of obj.items){
+  const k=one(q.type,Object.keys(types));
+  const p=makePart(d,k,pt(q.a),leadParts.includes(k)?pt(q.b):null);
+  p.rot=one(q.rot,[0,1,2,3]);p.ref=str(q.ref,16);p.value=str(q.value,48);
+  if(q.offset)p.offset=pt(q.offset);
+  if(q.pack)p.pack=one(q.pack,['S','M','L']);
+  if(q.mount)p.mount=one(q.mount,['bend']);
+  if(q.side)p.side=one(q.side,[1,-1]);
+  if(q.lab)p.lab=one(q.lab,['show','hide','ref']);
+  if(k==='chip'){
+   p.count=one(q.count,[4,6,8,10,12,14,16,18,20,22,24,28]);
+   if(q.notch!==undefined)p.notch=one(q.notch,['shallow','deep']);
+  }
+  if(q.body!==undefined){
+   if(!movableBody(p))bad();
+   p.body=pt(q.body);
+  }
+  if(k==='wire'){
+   if(!Array.isArray(q.via)||q.via.length>64)bad();
+   p.via=q.via.map(pt);
+  }
+  if(p.color)p.color=one(q.color,Object.keys(colorMap));
+  if(k==='text'){p.boxed=!!q.boxed;p.size=one(q.size,[.65,.85,1,1.25,1.5])}
+  if(!fits(d,p))bad();d.items.push(p);
+ }
+ return d;
+}
+
+// Local artwork contains data only. Do not parse markup, CSS or executable code.
+// Files may override individual profiles. A drawing never stores the artwork kit.
+const bundledArtwork=null;
+const artworkKey='breadboard-studio.artwork.v1';
+let customArtwork=null,artworkActive=false;
+function parseArtwork(text){
+ const fail=()=>{throw Error('Invalid artwork')};
+ if(typeof text!=='string'||text.length>512000)fail();
+ const data=JSON.parse(text);
+ if(data?.format!=='BreadboardStudioArtwork'||data.version!==1)fail();
+ const {profiles,gradients={}}=data;
+ const color=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
+ const coordinate=v=>(typeof v==='number'||typeof v==='string'&&/^-?\d*\.?\d+$/.test(v))&&Math.abs(Number(v))<=100;
+ const dict=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ if(!dict(profiles)||!Object.keys(profiles).length||!dict(gradients))fail();
+ for(const [id,info] of Object.entries(gradients)){
+  if(!/^\d{1,3}$/.test(id)||!Array.isArray(info)||info.length!==2)fail();
+  const [points,stops]=info;
+  if(!Array.isArray(points)||points.length!==4||!points.every(coordinate))fail();
+  if(!Array.isArray(stops)||!stops.length||stops.length>128)fail();
+  for(const pair of stops)if(!Array.isArray(pair)||pair.length!==2||
+    !Number.isFinite(pair[0])||pair[0]<0||pair[0]>1||!color(pair[1]))fail();
+ }
+ for(const [part,layers] of Object.entries(profiles)){
+  if(!/^[a-z][A-Za-z0-9]{1,40}$/.test(part)||!Array.isArray(layers)||!layers.length||layers.length>200)fail();
+  for(const layer of layers){
+   if(!Array.isArray(layer)||![2,5].includes(layer.length))fail();
+   const [d,fill,stroke,width,cap]=layer;
+   if(typeof d!=='string'||d.length>16000||!/^M[MLCQZHVAST0-9 ,.+-]+$/i.test(d))fail();
+   if(fill!==''&&!color(fill)&&!(typeof fill==='string'&&/^@\d{1,3}$/.test(fill)&&Object.hasOwn(gradients,fill.slice(1))))fail();
+   if(layer.length===5&&(!color(stroke)||!Number.isFinite(width)||width<0||width>5||![0,1].includes(cap)))fail();
+  }
+  if(part.startsWith('resistor')&&layers.length<5)fail();
+  if(part==='led3'&&layers.length>=27&&!layers.slice(4,26).every(v=>color(v[1])))fail();
+ }
+ return {profiles,gradients};
+}
+function setArtwork(data,active=true){
+ customArtwork=data;
+ artworkActive=!!data&&active;
+ profileCache.clear();
+ paints.clear();
+}
+function localArtwork(){
+ return artworkActive?customArtwork.profiles:null;
+}
+const profileCache=new Map();
+function ledTint(c,color){
+ if(color==='red'||!c.startsWith('#'))return c;
+ const parse=s=>s.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16));
+ const [r,g,b]=parse(c);
+ if(Math.abs(r-g)<10&&Math.abs(r-b)<10)return c;
+ const base=parse(colorMap[color]),light=clamp((g-29)/226,0,1),shade=clamp(r/237,0,1);
+ return '#'+base.map(n=>Math.round((n*(1-light)+255*light)*shade).toString(16).padStart(2,'0')).join('');
+}
+function primitive([data,fill,stroke,sw,rounded],color='red'){
+ const paint=fill.startsWith('@')?grad('v'+fill.slice(1)+(fill==='@10'?color:'')):ledTint(fill,color)||'none';
+ return '<path d="'+data+'" fill="'+paint+'"'+(stroke?' stroke="'+stroke+'" stroke-width="'+sw+'"'+(rounded?' stroke-linecap="round"':''):'')+'/>';
+}
+function customProfile(name,color){
+ const profiles=localArtwork();
+ const key=name+'-'+color;
+ if(!profileCache.has(key)){
+  const pieces=profiles[name];
+  let result='';
+  if(name==='led3'&&pieces.length>=27){
+   // Interpolate the concentric highlight contours. The rim glint and the
+   // darker lower reflection are separate paths and must stay above the lens.
+   result=pieces.slice(0,4).map(v=>primitive(v,color)).join('')+
+    dot(.216,-.529,.565,grad('spot-'+color))+
+    pieces.slice(26).map(v=>primitive(v,color)).join('');
+  }else if(name==='led2')result=pieces.slice(0,6).map(v=>primitive(v,color)).join('');
+  else result=pieces.map(part=>primitive(part,color)).join('');
+  profileCache.set(key,result);
+ }
+ return profileCache.get(key);
+}
+function customPaints(){
+ const profiles=localArtwork(),profileGradients=customArtwork.gradients;
+  for(const [key,[points,colors]] of Object.entries(profileGradients)){
+   const [x1,y1,x2,y2]=points;
+   for(const color of key==='10'?Object.keys(colorMap):['red']){
+    const id='v'+key+(key==='10'?color:'');
+    paints.set(id,'<linearGradient gradientUnits="userSpaceOnUse" id="bb-'+id+'" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'">'+
+     colors.map(([t,c])=>'<stop offset="'+t+'" stop-color="'+ledTint(c,color)+'"/>').join('')+'</linearGradient>');
+   }
+  }
+ if(profiles.led3?.length>=27)  for(const color of Object.keys(colorMap)){
+   const stops=profiles.led3.slice(4,26).reverse().map((part,i)=>
+    '<stop offset="'+round(.176+.824*i/21)+'" stop-color="'+ledTint(part[1],color)+'"/>');
+   paints.set('spot-'+color,'<radialGradient id="bb-spot-'+color+'">'+stops.join('')+'</radialGradient>');
+  }
+}
+function customResistor(value,old){
+ const profiles=localArtwork();
+ const template=profiles[old?'resistor2':'resistor3'],code=resistCode(value);
+ let s=primitive(template[0]);
+ if(code?.length===1)s+=box(-.106,-.299,.212,.598,ink);
+ if(code?.length===3){
+  for(let i=0;i<3;i++){
+   const col=(old?{0:'#0e0f0e',1:'#873c48',2:'#ee2329',4:'#ece028',7:'#9e5eb5'}:{0:'#100f0d',1:'#933740',2:'#ed1d24',3:'#f68b11'})[code[i]]||bands[code[i]];
+   s+=primitive([template[1+i][0],col]);
+  }
+  if(!old)for(const stripe of template.slice(4,-1))s+=primitive(stripe);
+ }
+ return s+primitive(template.at(-1));
+}
+
+// Original parametric SVG parts. Lengths are in units of one hole pitch.
+// Profile functions draw only the case. The renderer positions the leads.
+const paints=new Map();
+function definitions(body=''){
+ if(!paints.size){
+  const paint=(key,colors,attributes='x2="0" y2="100%"',radial=false)=>{
+   const tag=radial?'radialGradient':'linearGradient';
+   const stops=colors.map((c,i)=>'<stop offset="'+round(i/(colors.length-1))+'" stop-color="'+c+'"/>');
+   paints.set(key,'<'+tag+' id="bb-'+key+'" '+attributes+'>'+stops.join('')+'</'+tag+'>');
+  };
+  paint('cone',['#997444','#dbbf98'],'gradientTransform="rotate(70 .5 .5)"');
+  paint('gold',['#aa6e19','#f9ed62','#c68d29']);
+  paint('steel',['#626467','#b0b4b7','#f6f7f7','#a5a5ab','#727579'],'x2="38%" y2="100%"');
+  paint('aluminum',['#909093','#d2d3d1','#f7f8fa','#929496'],'x2="70%" y2="100%"');
+  paint('bevel',['#141416','#313237','#a4a5a7'],'x2="79%" y2="84%"');
+  paint('barrel',['#222126','#666569','#434247','#18191b']);
+  paint('glass',['#d26f85','#eba8ba','#e391a8','#ac4056']);
+  paint('pot',['#164b84','#2a5794','#739fdd'],'x2="70%" y2="100%"');
+  paint('rim',['#24202a','#8e8b91','#2b2930'],'x2="95%" y2="38%"');
+  paint('button',['#fff','#d8d8d8','#939498','#272729'],'cx=".35" cy=".22" r=".75"',true);
+  paint('clay',['#ffe096','#f7bb4b','#eea832','#bf6418'],'cx=".77" cy=".35" r=".83"',true);
+  paint('sleeve',['#352454','#55438e','#8a70d0'],'x2="100%" y2="35%"');
+  for(const [name,c] of Object.entries(colorMap)){
+   const dark=mix(c,'#241320',.34);
+   paint('lens-'+name,['#ffffff',mix(c,'#ffffff',.68),mix(c,'#fff',.21),c,c,dark],
+     'cx=".52" cy=".30" r="66%"',true);
+   paint('lip-'+name,[dark,c,mix(c,'#ffffff',.28),dark],'x2="60%" y2="95%"');
+  }
+  if(artworkActive)customPaints();
+ }
+ return '<defs>'+[...paints].filter(([n])=>!body||body.includes(grad(n))).map(([,s])=>s).join('')+'</defs>';
+}
+function mix(a,b,t){
+ const channels=s=>(s.length===4?s.replace(/[^#]/g,c=>c+c):s).slice(1).match(/../g).map(v=>parseInt(v,16));
+ const other=channels(b);
+ return '#'+channels(a).map((v,i)=>Math.round((1-t)*v+t*other[i]).toString(16).padStart(2,'0')).join('');
+}
+function lampCase(old,color){
+ const c=colorMap[color];
+ if(old){
+  return dot(0,0,.75,c,ink,.059)+dot(0,0,.335,mix(c,'#fff',.25))+dot(.018,-.03,.155,mix(c,'#fff',.57))+
+    path('M-.61 -.075A.625 .625 0 0 1 -.185 -.604','none','white',.064)+
+    path('M.39 .478Q.605 .343 .60 .04','none',mix(c,'#181321',.29),.082);
+ }
+ const lip=oval(0,.21,1.01,1.03,grad('lip-'+color),ink,.057);
+ const base=dot(0,0,1,mix(c,'#ffffff',.25),mix(c,'#130828',.4),.035);
+ const lens=oval(0,-.26,.87,1.02,grad('lens-'+color),mix(c,'#1a0f0b',.42),.031);
+ const glint=path('M-.52 -.94Q-.32 -1.19 -.035 -1.19','none',mix(c,'#fff',.8),.052);
+ return group('rotate(20)',lip+base+lens+glint);
+}
+function canCase(index){
+ const radius=[.78,1.21,1.59][index];
+ return group('scale('+radius+')',
+  dot(-.23,.12,1,grad('sleeve'),ink,.045)+
+  dot(0,0,1,'#7057b6',ink,.039)+dot(.022,-.012,.71,grad('aluminum'))+
+  path('M-.92 -.344A.97 .97 0 0 0 -.522 .809','none','#b4a4df',.038));
+}
+function ceramicCase(index){
+ const radius=[.47,.75,1][index],height=[.695,1,1][index];
+ return oval(0,0,radius,height,grad('clay'),ink,.046)+
+  group('scale('+radius+' '+height+')',path('M.26 -.844Q.909 -.583 .807 .19','none','#ffe9b2',.083));
+}
+function notchCase(deep){
+ const depth=deep?.246:0;
+ const slot=(r,y,fill)=>path('M'+(-r)+' 0v'+depth+'a'+r+' '+y+' 0 0 0 '+(2*r)+' 0V0Z',fill,'none');
+ return slot(.55,deep?.58:.49,grad('bevel'))+slot(.455,deep?.48:.393,deep?'#2b2b2d':'#4a4a4c');
+}
+function transistorCase(old,right){
+ if(old)return path('M-.25 .135A1 1 0 1 0 -.25 1.865Z','#5d5c66',ink,.071);
+ const dFace=(x,y,w,h)=>'M'+x+' '+y+'a'+w+' '+h+' 0 1 0 0 '+(1.75*h)+'Z';
+ if(right){
+  const base=path(dFace(2.19,-.25,1.28,1.24),grad('rim'),ink,.062);
+  return group('rotate(2 1.44 .48)',base+path('M.52 .15L.97 -.55L2.55 -.98V1.3L2.18 1.92L1.05 1.07Z',grad('rim'),'none')+
+   path(dFace(2.56,-.95,1.28,1.27),'#706f74',ink,.053));
+ }
+ const base=path(dFace(-.44,-.22,1.25,1.27),grad('rim'),ink,.062);
+ const side=path('M-2.54 1.04L-1.82 1.84L-.46 2L-.48 -.22L-1 -.75Z',grad('rim'),'none')+
+  path('M-.46 2L-1 1.49V-.75L-.46 -.22Z','#353337',ink,.04);
+ return group('rotate(3 -1.62 .6)',base+side+path(dFace(-1,-.77,1.26,1.29),'#89898d',ink,.054));
+}
+function diodeCase(glass,old){
+ const w=glass?1.25:old?1.5:2,h=glass?.56:old?.81:1.33;
+ const s=box(-w/2,-h/2,w,h,glass?(old?'#e0849d':grad('glass')):(old?'#57575b':grad('barrel')),glass?h*.42:0,ink,.052);
+ if(glass)return s+box(-w*.35,-h/2,w*.23,h,ink);
+ return s+box(w*.2,-h/2,w*.3,h,old?'#d7d6d5':grad('steel'),0,ink,.048);
+}
+function resistor(value,old){
+ if(localArtwork()?.[old?'resistor2':'resistor3'])return customResistor(value,old);
+ const code=resistCode(value),shape='M-.83 -.36Q-.7 -.39 -.48 -.31H.48Q.7 -.39 .83 -.36C1.22 -.33 1.22 .33 .83 .36Q.7 .39 .48 .31H-.48Q-.7 .39 -.83 .36C-1.22 .33 -1.22 -.33 -.83 -.36Z';
+ let s=path(shape,old?'#d0a380':'#e4cc9e','none');
+ if(code?.length===1)s+=box(-.1,-.31,.2,.62,ink);
+ if(code?.length===3){
+  const digits=code.map(n=>bands[n]);
+  if(!old)digits.push(grad('gold'));
+  for(const [i,c] of digits.entries()){
+   const x=(old?[-.56,0,.56]:[-.66,-.235,.16,.69])[i],h=Math.abs(x)>.5?.68:.62;
+   s+=box(x-.108,-h/2,.216,h,c);
+  }
+ }
+ return s+path(shape,'none',ink,.064);
+}
+function fixedCase(type,old){
+ const pin=(x,y)=>pinMark(x,y,old);
+ switch(type){
+  case 'button':
+   return dot(0,1,1.26,old?'#5c5d67':grad('button'),ink,.069)+
+    dot(0,1,old?.52:.77,old?'#bdbdbf':grad('barrel'))+
+    (old?'':dot(0,.86,.62,grad('steel')))+pin(0,0)+pin(0,2);
+  case 'slider':
+   return box(-.83,-.93,1.63,3.88,old?'#585961':'#636163',.06,ink,.06)+
+    box(-.83,-.93,.22,3.88,'#363336')+box(.57,-.88,.21,3.76,'#bdbdc2')+
+    box(-.47,-.3,.94,1.6,'#29262b',.04)+box(-.38,.59,.76,.64,'#111116',.08)+
+    [0,1,2].map(y=>pin(0,y)).join('');
+  case 'trimmer':
+   return box(-.54,-1.45,3,3,old?'#9ab9e2':grad('pot'),.18,ink,.068)+
+    (old?'':box(-.4,-1.45,2.86,2.78,'#69a3d8',.12))+
+    dot(.97,0,.755,old?'white':grad('steel'),ink,.046)+
+    at([.97,0],path(old?'M-.7 0H.7':'M-.53 0H.53M0 -.53V.53','none','#262728',.19),old?-26:-14)+
+    pin(0,0)+pin(2,-1)+pin(2,1);
+  case 'relay': {
+   let s=box(-.7,-.63,4.4,8.26,old?'#5c5d66':'#89888d',0,ink,.07);
+   const linework='M0 0L1.14 .71M0 1V2H.92V1M0 4H.92V3M0 7V6.5Q0 5.47 .51 5.47Q1 5.47 .81 6.1Q.6 6.36 .56 5.89Q.56 5.47 1.5 5.47';
+   for(const x of [0,3]){
+    s+=at([x,0],group('scale('+(x?-1:1)+' 1)',path(linework,'none','white',.097)));
+    for(const y of [0,2,4,7])s+=pin(x,y);
+   }
+   return s;
+  }
+  case 'regulator':
+   return box(-.61,-.55,1.3,3.1,'#5b5d64',0,ink,.06)+box(.63,-.55,.31,3.1,'white',0,ink,.055)+[0,1,2].map(y=>pin(0,y)).join('');
+ }
+ throw Error('Unknown part '+type);
+}
+function profile(name,color='red'){
+ if(localArtwork()?.[name])return customProfile(name,color);
+ if(name==='led3')return lampCase(false,color);
+ if(name==='led2')return lampCase(true,color);
+ if(name==='plus3')return path('M-.33 0H.33M0 -.33V.33','none',ink,.33,'butt')+
+  path('M-.38 0H.38M0 -.38V.38','none','white',.28,'butt')+path('M-.31 0H.31M0 -.31V.31','none','#e62025',.142,'butt');
+ if(name==='minus3')return box(-.49,-.225,.98,.45,'white',0,ink,.035)+box(-.355,-.097,.71,.194,'#456cca');
+ if(name==='notch3'||name==='notchDeep3')return notchCase(name==='notchDeep3');
+ if(name.startsWith('transistor'))return transistorCase(name.endsWith('2'),name.includes('Right'));
+ if(name.startsWith('ceramic3'))return ceramicCase('SML'.indexOf(name.at(-1)));
+ if(name.startsWith('electrolytic3'))return canCase('SML'.indexOf(name.at(-1)));
+ if(name.startsWith('rectifier')||name.startsWith('glass'))return diodeCase(name.startsWith('glass'),name.endsWith('2'));
+ if(name==='thermistor2'){
+  let pins='';
+  for(const sign of [-1,1]){
+   const d='M'+(.89*sign)+' 0Q'+(.24*sign)+' 0 '+(.24*sign)+' -.52V-2.47';
+   pins+=path(d,'none',ink,.345)+path(d,'none','#d98023',.19);
+  }
+  return pins+path('M-.45 -2.09L-.68 -3.04C-.84 -4.04 .84 -4.04 .68 -3.04L.45 -2.09Z','#f5b621',ink,.075);
+ }
+ return fixedCase(name.slice(0,-1),name.endsWith('2'));
+}
+
+// Shapes are built in pin-pitch units. SVG in the editor and SVG on disk share this code.
+const ink='#141313', sans='Arial, PingFang SC, Microsoft YaHei, sans-serif',serif='Times New Roman, Songti SC, serif';
+const box=(x,y,w,h,c,rad=0,line='none',sw=.06)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rad+'" fill="'+c+'" stroke="'+line+'" stroke-width="'+sw+'"/>';
+const oval=(x,y,rx,ry,c,line='none',sw=.06)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+c+'" stroke="'+line+'" stroke-width="'+sw+'"/>';
+const dot=(x,y,r,c,line='none',sw=.06)=>oval(x,y,r,r,c,line,sw);
+const path=(d,c='none',line=ink,sw=.06,cap='round')=>'<path d="'+d+'" fill="'+c+'" stroke="'+line+'" stroke-width="'+sw+'" stroke-linecap="'+cap+'" stroke-linejoin="round"/>';
+const line=(a,b,color=ink,sw=.06,cap='round')=>path('M'+a+' L'+b,'none',color,sw,cap);
+const group=(t,content,props='')=>'<g transform="'+t+'" '+props+'>'+content+'</g>';
+const at=(p,html,r=0,props='')=>group('translate('+p+')'+(r?' rotate('+r+')':''),html,props);
+const stringWidth=(s,size)=>Array.from(s).reduce((w,c)=>w+(/[\u2e80-\uffef]/u.test(c)?1:/[. il1]/.test(c)?.37:/[MWΩ%]/.test(c)?.86:.61)*size,0);
+function lettering(x,y,s,size,fill=ink,anchor='middle',weight=400,font=sans,more=''){
+ return '<text x="'+x+'" y="'+round(y+size*.34)+'" font-family="'+font+'" font-size="'+size+'" font-weight="'+weight+'" text-anchor="'+anchor+'" fill="'+fill+'" '+more+'>'+esc(s)+'</text>';
+}
+const grad=n=>'url(#bb-'+n+')';
+function namespaced(s,id){return s.replace(/(id="|href="#|url\(#)bb-/g,(_,p)=>p+'bb-'+id+'-')}
+function tracks(d){
+ const active=new Set();
+ const key=([x,y])=>isRail(x)?'rail'+x:(x<5?'A':'F')+y;
+ d.items.forEach(p=>contacts(p).forEach(h=>active.add(key(h))));
+ if(d.power)outer.forEach(x=>active.add('rail'+x));
+ return h=>active.has(key(h));
+}
+function board(d){
+ const old=d.ed===2,dual=d.rails===2,xray=d.view==='xray',parts=d.view==='parts';
+ const {x,y,w,h,l,r}=pageBox(d), height=d.rows+1;
+ const back=d.bg==='blue'?(old?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
+ let s=box(x,y,w,h,back);
+ s+=box(l,-1,r-l,height,xray?'#78797d':'white');
+ if(xray){
+  const active=tracks(d),cu=a=>a?'#ff9c15':'#90551d';
+  for(const center of [dual?-2:-1,5.5,dual?13:12]){
+   const breadth=center===5.5?1.48:dual?.98:.48;
+   s+=box(center-breadth/2,-1,breadth,height,'#454649');
+  }
+  for(const cx of [0,7])for(let i=0;i<d.rows;i++)s+=box(cx-.22,i-.245,4.44,.49,cu(active([cx,i])));
+  for(const rail of rails(d))s+=box(pitchX(d,rail)-.245,-.46,.49,d.rows-.08,cu(active([rail,0])));
+ }else{
+  if(!old&&!parts){
+   for(const [c,b] of [[dual?-2:-1,dual?1.48:.76],[5.5,1.49],[dual?13:12,dual?1.48:.76]]){
+    s+=box(c-b/2,-1,b,height,'#eaeaea')+box(c-b/2,-1,.23,height,'#bdbcbc')+box(c+b/2-.23,-1,.23,height,'#d3d2d2');
+   }
+   s+=box(l,-1,.28,height,'#c4c3c2')+box(r-.28,-1,.28,height,'#969594');
+  }
+  const lines=d.marks==='on'||(d.marks==='auto'&&!old&&dual);
+  if(lines&&!(parts&&old)){
+   const xs=dual?[[-4.63,1],[-2.37,0],[13.37,1],[15.63,0]]:[[-2.65,1],[13.65,0]];
+   for(const [xp,pos] of xs)s+=line([xp,-.33],[xp,d.rows-.45],pos?(old?'#ed6977':'#f673bf'):(old?'#6da5e3':'#81d4f5'),old?.14:.2);
+  }
+  if(!(old&&parts)){
+   const stamp=parts?box(-.17,-.17,.34,.34,'#eee'):
+    box(-.335,-.335,.67,.67,old?'#cfcfcf':'#dedddd')+path('M-.335 .335V-.335H.335L-.335 .335Z',old?'#8c8e93':'#b2b0b0','none')+
+    box(-.17,-.17,.34,.34,old?'#3b3c41':'#918f8f');
+   s+='<defs><g id="bb-hole">'+stamp+'</g></defs>';
+   for(const [cx,cy] of holes(d))s+='<use href="#bb-hole" xlink:href="#bb-hole" x="'+pitchX(d,cx)+'" y="'+cy+'"/>';
+  }
+ }
+ s+=path('M'+l+' '+d.rows+' V-1 H'+r+' V'+d.rows+(parts?'Z':''),'none',ink,old?.064:.079,'butt');
+ if(d.power&&!parts){
+  const yy=old?-2:-2.43, R=old?.75:.53;
+  for(const cx of outer){
+   const x=pitchX(d,cx),pos=cx<0,color=pos?colorMap.red:colorMap.blue;
+   s+=lead([x,0],[x,yy])+line([x,-.1],[x,yy],ink,.46,'butt')+line([x,-.1],[x,yy],color,.35,'butt');
+   s+=dot(x,yy,R,color,old?'none':ink,.065);
+   s+=line([x-R*.63,yy],[x+R*.63,yy],'white',R*.24,'butt');
+   if(pos)s+=line([x,yy-R*.63],[x,yy+R*.63],'white',R*.24,'butt')+
+    lettering(x+R+.18,yy,d.voltage,Math.min(.75,10/Math.max(1,stringWidth(d.voltage,1))),ink,'start',400,old?serif:sans);
+  }
+ }
+ return s;
+}
+function lead(a,b){return line(a,b,ink,.32)+line(a,b,'white',.19)}
+function leadCurve(a,m,b){
+ const route='M'+a+'Q'+m+' '+b;
+ return path(route,'none',ink,.31)+path(route,'none','white',.188);
+}
+function trim(a,b,t){return plus(a,scale(minus(b,a),Math.min(.49,t/(dist(a,b)||1))))}
+function routePath(points){
+ const pts=points.filter((p,i)=>i===0||dist(points[i-1],p)>.001);
+ if(pts.length<2)return '';
+ let s='M'+pts[0];
+ for(let i=1;i<pts.length-1;i++){
+  const p=pts[i],a=trim(p,pts[i-1],.92),b=trim(p,pts[i+1],.92);
+  s+=' L'+a+' Q'+p+' '+b;
+ }
+ return s+' L'+pts.at(-1);
+}
+const wirePoints=(d,p)=>[p.a,...p.via,p.b].map(pt=>project(d,pt));
+function cable(pts,color,hit=false){
+ const body=pts.slice();
+ body[0]=trim(pts[0],pts[1],.16);body[pts.length-1]=trim(pts.at(-1),pts.at(-2),.16);
+ const route=routePath(body);
+ return (hit?path(route,'none','transparent',.73):'')+lead(pts[0],body[0])+lead(pts.at(-1),body.at(-1))+
+ path(route,'none',ink,.46,'butt')+path(route,'none',color,.337,'butt');
+}
+const bands=['#100f0d','#8d3938','#ec2226','#fa8a0b','#f6e716','#2ba549','#3462b6','#a75db5','#a3a4a5','#fff',grad('gold'),'#bcc0c4'];
+function resistCode(value){
+ const v=value.trim().replace(/\s/g,'').replace(/(Ω|ohms?)$/i,'').replace(/^(\d+)([kKmMrR])(\d+)$/,'$1.$3$2');
+ const m=/^(\d*\.?\d+)([KkMmRr]?)$/.exec(v);
+ if(!m)return null;
+ const ohms=Number(m[1])*({K:1000,k:1000,M:1e6,m:.001}[m[2]]||1);
+ if(ohms===0)return [0];
+ const [mant,e]=ohms.toExponential(1).split('e');
+ const n=Number(e)-1;
+ if(n< -2||n>9||Math.abs(Number(mant)*10**Number(e)-ohms)>ohms*1e-8)return null;
+ const digits=Math.round(Number(mant)*10);
+ return [Math.floor(digits/10),digits%10,n<0?9-n:n];
+}
+// A drawing convention, independent of lead spacing. A bare number denotes μF.
+function microfarads(raw){
+ const s=String(raw).normalize('NFKC').replace(/\s+/g,'')
+  .replace(/皮法(拉)?$/,'pF').replace(/[纳納]法(拉)?$/,'nF').replace(/微法(拉)?$/,'uF').replace(/毫法(拉)?$/,'mF')
+  .replace(/[µμ]/g,'u').replace(/^(\d+)([pnum])(\d+)f?$/i,'$1.$3$2F');
+ const match=/^((?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)([pnum]?f|[pnum])?$/i.exec(s);
+ if(!match)return null;
+ const u=(match[2]||'u').toLowerCase()[0],cap=Number(match[1])*({p:1e-6,n:1e-3,u:1,m:1e3,f:1e6})[u];
+ return Number.isFinite(cap)&&cap>0?Number(cap.toPrecision(12)):null;
+}
+function autoSize(p){
+ const value=microfarads(p.value);
+ if(value===null)return 'M';
+ const [small,medium]=p.type==='ceramic'?[.01,.1]:[10,100];
+ return value<=small?'S':value<=medium?'M':'L';
+}
+function packageSize(p){return p.pack||autoSize(p)}
+// A manual body position is relative to the center of the pin holes on the
+// page. It follows the whole part on translation but never changes a contact.
+const radialTypes=['led','ceramic','electrolytic'];
+function orient([x,y],angle){
+ const t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+ return [round(c*x-s*y),round(s*x+c*y)];
+}
+function pinAngle(d,p){
+ const [x,y]=minus(project(d,p.b),project(d,p.a));
+ return Math.atan2(y,x)*180/Math.PI;
+}
+function mounting(d,p,r=dist(project(d,p.a),project(d,p.b))/2,angle=pinAngle(d,p)){
+ const size=p.type==='led'?'S':packageSize(p),idx=['S','M','L'].indexOf(size);
+ const el=p.type==='electrolytic',lamp=p.type==='led',old=d.ed===2;
+ // Use the same axis for both capacitor styles. The smaller LED in Fig. 2-108
+ // can already sit between pads two pitches apart.
+ const axial=lamp?(old?1:1.56):(el?[1.26,1.61,2.04]:[1.08,1.28,1.30])[idx];
+ const bent=p.mount==='bend'||r<axial;
+ // Distance from the pad to a circular shell, allowing a short exposed tip.
+ const circle=reach=>Math.sqrt(Math.max(0,reach*reach-r*r));
+ let height;
+ if(lamp)height=old?Math.max(.66,circle(1.12)):Math.max(.92,circle(1.59));
+ else if(el){
+  const radius=[.95,1.16,1.25][idx];
+  // Third edition Fig. 8-5: the face centers are about 1.0, 1.9 and 2.5
+  // pitches from the pad line for the illustrated one- and two-pitch spans.
+  height=old?Math.max(.65,circle(radius+.33)):
+   Math.max([.83,1.22,1.66][idx],circle([1.19,2.09,2.62][idx]));
+ }else{
+  const rx=(old?[.75,.78,.88]:[.69,1,1])[idx],ry=(old?[.34,.5,.746]:[.465,.75,1])[idx];
+  height=Math.max(.49,.33+ry*Math.sqrt(Math.max(0,1-(r/(rx+.32))**2)));
+ }
+ const body=p.body?orient(p.body,-angle):[0,bent?round(height)*(p.side||1):0];
+ const side=Math.sign(body[1])||p.side||1;
+ const half=lamp?.55:(el?[.39,.68,.81]:[.27,.43,.50])[idx];
+ const end=Math.min(r*.80,half);
+ let leads='';
+ for(const sign of [-1,1]){
+  const tip=[sign*r,0],foot=plus(body,[sign*end,0]);
+  const control=[sign*r+body[0]*.37,body[1]*.54];
+  leads+=body[1]?leadCurve(tip,control,foot):lead(tip,foot);
+ }
+ return {size,idx,side,body,bent:!!body[1],leads};
+}
+function capacitor(d,p,r,angle){
+ const {size,idx,body,leads,bent,side}=mounting(d,p,r,angle),el=p.type==='electrolytic';
+ if(d.ed===2){
+  const radius=(el?[.95,1.16,1.25]:[.75,.78,.88])[idx];
+  const shell=el?
+   dot(0,0,radius,'#3b59b1','#0e0f0e',.07)+dot(0,0,.72*radius,'#b0b0b2')+
+   at([-.46*radius,bent?-side*.14:0],path('M0 -.21V.21M-.21 0H.21','none','#0e0f0e',.093,'butt'),-angle):
+   oval(0,0,radius,[.34,.5,.746][idx],'#3b59b1','#0e0f0e',.07);
+  return leads+at(body,shell);
+ }
+ let s=leads+at(body,group('rotate(-90) scale('+(-side)+' 1)',profile(p.type+'3'+size)));
+ if(el){
+  const nearB=bent?[[.79,.28],[.99,.82],[1.25,1.25]][idx]:[[.67,.18],[1.08,.25],[1.48,.35]][idx];
+  // The symbol stays upright even when the pins are on a diagonal. Leave
+  // room for the full rotated half-width and a visible white tip.
+  const inset=bent?Math.min(nearB[1],Math.max(0,Math.abs(body[1])-.69)):nearB[1];
+  s+=at(plus(body,[nearB[0],-side*inset]),profile('minus3'),-angle);
+ }
+ return s;
+}
+function led(d,p,r,angle){
+ const {body,bent,leads,side}=mounting(d,p,r,angle);
+ if(d.ed===2){
+  // The highlight stays at the upper left when the contacts are swapped.
+  const dome=profile('led2',p.color);
+  return leads+at(body,dome,(localArtwork()?.led2?61.9:0)-angle)+
+   at(plus(body,[-.37,bent?-side*.09:0]),path('M-.18 0H.18M0 -.18V.18','none','#0e0f0e',.075,'butt'),-angle);
+ }
+ const dir=-Math.sin(angle*Math.PI/180)*side<-.03?-1:1;
+ const tilt=Math.abs(Math.sin(angle*Math.PI/180))>.7?dir*25:0;
+ const dome=at(body,group('scale('+dir+' 1)',profile('led3',p.color)),tilt-angle);
+ const inset=Math.min(.90,Math.max(0,Math.abs(body[1])-.57));
+ const mark=bent?[-Math.min(.79,Math.max(.44,r*.73)),-side*inset]:[-1.08,-side*.30];
+ return leads+dome+at(plus(body,mark),profile('plus3'),-angle);
+}
+const glassDiode=p=>/4148|914/i.test(p.value)||(p.type==='signal'&&!/400[1-7]/.test(p.value));
+function transistorCenter(old,right){
+ return old?[right?1:-1,0]:right?[1.44,-.52]:[-1.63,-.41];
+}
+function bodyOffset(d,p){
+ if(p.body)return p.body;
+ if(p.type==='transistor')return turn(transistorCenter(d.ed===2,p.side===1),p.rot);
+ let off=[0,0];
+ if(radialTypes.includes(p.type))off=mounting(d,p).body;
+ if((p.type==='diode'||p.type==='signal')&&glassDiode(p)&&d.ed===3)off=[0,p.side||1];
+ if(p.type==='thermistor')off=[0,(p.side||-1)*2.9];
+ return orient(off,pinAngle(d,p));
+}
+function transistor(d,p){
+ const old=d.ed===2,body=turn(bodyOffset(d,p),4-p.rot);
+ const right=body[0]>0,shift=minus(body,transistorCenter(old,right));
+ // Three independent terminals connect to the face shown on the corresponding
+ // side of Fig. 11-2. Their physical order never changes when the case moves.
+ const sockets=old?(right?[[.97,.27],[.97,1],[.97,1.73]]:[[-.38,.216],[-.38,1],[-.38,1.784]]):
+   right?[[.80,.068],[.784,.765],[.80,1.43]]:[[-.946,.099],[-.933,.796],[-.946,1.462]];
+ const legs=sockets.map((pt,i)=>lead([0,i],plus(pt,shift))).join('');
+ const shell=old?at([right?2:0,0],profile('transistor2')):profile(right?'transistorRight3':'transistorLeft3');
+ return legs+at(shift,shell);
+}
+function twoPin(d,p,hit){
+ const old=d.ed===2,a=project(d,p.a),b=project(d,p.b),ctr=mid(a,b),angle=pinAngle(d,p);
+ const t=p.type,r=dist(a,b)/2, left=[-r,0],right=[r,0],side=p.side||1;
+ if(t==='wire')return cable(wirePoints(d,p),colorMap[p.color],hit);
+ let s=hit&&!p.body?line(left,right,'transparent',.68):'';
+ if(radialTypes.includes(t))return at(ctr,s+(t==='led'?led(d,p,r,angle):capacitor(d,p,r,angle)),angle);
+ const body=orient(bodyOffset(d,p),-angle);
+ const join=(len,h=0)=>{
+  const link=sign=>{
+   const pt=[sign*r,0],foot=plus(body,[sign*len,h]);
+   return foot[1]?leadCurve(pt,[pt[0]+body[0]*.38,foot[1]],foot):lead(pt,foot);
+  };
+  return link(-1)+link(1);
+ };
+ if(t==='resistor'){
+  const z=Math.min(1,(r-.08)/1.14);
+  s+=join(.96*z)+at(body,group('scale('+z+' 1)',resistor(p.value,old)));
+ }else if(t==='diode'||t==='signal'){
+  const glass=glassDiode(p),len=glass?.625:old?.75:1;
+  const scaleX=Math.min(1,(r-.06)/len);
+  s+=join(len*scaleX*.75)+at(body,group('scale('+scaleX+' 1)',profile((glass?'glass':'rectifier')+d.ed)));
+  if(!old)s+=at(plus(body,[len*scaleX+.17,glass?.33:-.69]),profile('minus3'),-angle);
+ }else if(t==='thermistor'){
+  const sign=-(Math.sign(body[1])||p.side||-1);
+  s+=join(.84,2.9*sign)+at(plus(body,[0,2.9*sign]),group('scale(1 '+sign+')',profile('thermistor2')));
+ }else if(t==='speaker'){
+  s+=cable([left,body,right],'#575757')+at(body,dot(0,0,3.04,'white',ink,.04)+dot(0,0,2.92,old?'#bda37a':grad('cone'),ink,.065)+dot(0,0,.97,'#906c45',ink,.04));
+ }else if(t==='ldr'){
+  s+=join(.77)+at(body,dot(0,0,.92,'#dca775',ink)+dot(0,0,.75,'#f9daac','#8e593c',.04)+path('M-.6 -.38H.36Q.7 -.38 .56 -.2H-.38Q-.68 -.2 -.58 0H.42Q.75 0 .56 .21H-.39Q-.64 .21 -.51 .41H.55','none','#954635',.113));
+ }
+ return at(ctr,s,angle);
+}
+function pinMark(x,y,old){
+ return dot(x,y,.163,old?'white':'#c757b0',old?ink:'white',.05);
+}
+function fixedPart(d,p){
+ const old=d.ed===2,t=p.type;
+ let s='';
+ if(t==='chip'){
+  const n=p.count/2,deep=p.notch==='deep';
+  for(const [x,y] of localPins(p)){
+   const flipped=x===3;
+   s+=at([x,y],old?lead([0,0],[.67,0]):path('M0 -.185L.54 -.358V.358L0 .185Z','white','#100f0d',.064),flipped?180:0);
+  }
+  if(old){
+   s+=box(.4,-.4,2.2,n-.2,'#5c5d66',0,ink,.068)+
+    path(deep?'M1.13 -.4v.23a.37 .37 0 0 0 .74 0v-.23':'M1.13 -.4a.37 .37 0 0 0 .74 0','none',ink,.075);
+  }else{
+   // Pin 1 is at (0,0). The bevel must meet the top of the case exactly.
+   const top=-.846,bottom=n-.146;
+   s+=box(.48,top+.015,2.04,bottom-top-.03,'#4a4a4c')+box(.5,top,2,bottom-top,'#4a4a4c')+
+    path('M.25 '+(top+.136)+'L.5 '+top+'V'+bottom+'L.25 '+(bottom-.138)+'Z','#818283','none')+
+    path('M2.5 '+top+'L2.75 '+(top+.136)+'V'+(bottom-.138)+'L2.5 '+bottom+'Z','#100f0d','none')+
+    at([1.5,top],profile(deep?'notchDeep3':'notch3'));
+  }
+  const width=Math.max(1,stringWidth(p.value,1));
+  const fs=Math.min(old?1.13:1.017,(n-(deep?1.13:.83))/width);
+  const textY=Math.max((n-1)/2+(old?.12:0),width*fs/2+(old?(deep?.34:.04):(deep?.12:-.24)));
+  s+=at([1.5,textY],lettering(0,0,p.value,fs,old?'white':'#f9a50d','middle',old?400:700),90);
+ }else if(t==='transistor')s+=transistor(d,p);
+ else if(t==='regulator'&&!old){
+  s+=box(-.75,-.88,1.5,3.76,'#797a7a',0,ink,.05)+box(.75,-.88,.26,3.76,'#eeeeea',0,ink,.05);
+  for(const [x,y] of localPins(p))s+=pinMark(x,y,false);
+ }else if(t==='display'){
+  s+=box(-.52,-.55,5.04,7.1,old?'#ffffff':'#797a7b',0,ink,.068);
+  const c=old?'#696b70':'#fafafa';
+  const segment=path('M-1.32 0L-.98 -.32H.98L1.32 0 .98 .32H-.98Z',c,old?'#48494c':'#aeabaa',.033);
+  for(const y of [.24,3,5.76])s+=at([2.02-.085*(y-3),y],segment);
+  for(const y of [1.62,4.38])for(const x of [.63,3.41])s+=at([x-.085*(y-3),y],segment,95);
+  s+=dot(3.92,5.78,.23,c);
+  for(const [x,y] of localPins(p))s+=pinMark(x,y,old);
+ }else s+=profile(t+d.ed);
+ return at(project(d,p.a),s,p.rot*90);
+}
+function textShape(p,str,d){
+ const fs=p.size, bg=d.ed===2?'#fafa70':'#e0f4f6',w=stringWidth(str,fs)+.7;
+ return (p.boxed?box(-w/2,-fs*.8,w,fs*1.6,bg,0,ink,.05):'')+lettering(0,0,str,fs,p.color==='black'?ink:colorMap[p.color]);
+}
+function partArt(d,p,hit=false){
+ if(p.type==='text'){
+  const b=pageBox(d),[cx,cy]=project(d,p.a),odd=p.rot%2;
+  const width=stringWidth(p.value,p.size)+.7, factor=Math.min(1,((odd?b.h:b.w)-.22)/width);
+  const dx=(odd?p.size*.8:width/2)*factor+.06,dy=(odd?width/2:p.size*.8)*factor+.06;
+  const pos=[clamp(cx,b.x+dx,b.x+b.w-dx),clamp(cy,b.y+dy,b.y+b.h-dy)];
+  return at(pos,group('scale('+factor+')',textShape(p,p.value,d)),90*p.rot);
+ }
+ return p.b?twoPin(d,p,hit):fixedPart(d,p);
+}
+function labelString(d,p){
+ if(['wire','text'].includes(p.type))return '';
+ let mode=p.lab||d.labels;
+ if(mode==='auto')mode=d.view==='parts'||d.ed===3?'show':'hide';
+ if(mode==='hide')return '';
+ if(mode==='ref')return p.ref;
+ if(['chip','led','display','slider','relay'].includes(p.type)&&!p.lab&&d.view!=='parts'&&d.labels==='auto')return '';
+ if(p.type==='chip'&&mode==='show'&&p.value)return d.view==='parts'?p.ref:'';
+ if(p.type==='resistor'&&d.ed===2&&resistCode(p.value))return p.value.replace(/(\d)[kK]$/,'$1 k').replace(/(\d)M$/,'$1 M').replace(/(\d)$/,'$1 ')+(p.value.endsWith('Ω')?'':'Ω');
+ return p.value||(d.view==='parts'?tr(types[p.type][0]):'');
+}
+function labelInfo(d,p){
+ const content=labelString(d,p);if(!content)return null;
+ const simple=d.ed===2&&d.view==='parts',fs=simple?.79:.69;
+ const rect=pageBox(d),w=Math.min(rect.w-.4,stringWidth(content,fs)+(simple?.24:.53)), h=1.03;
+ const c=center(d,p);
+ let offset=p.offset;
+ if(!offset){
+  const horizontal=p.b&&Math.abs(p.a[0]-p.b[0])>=Math.abs(p.a[1]-p.b[1]);
+  offset=horizontal?[0,-1.01]:[1+w/2,0];
+  if(!p.b)offset=[0,-(Math.max(...contacts(p).map(a=>a[1]))-Math.min(...contacts(p).map(a=>a[1])))/2-1.22];
+  if(p.type==='led'||p.type==='electrolytic'||p.type==='ceramic'){
+   const a=project(d,p.a), b=project(d,p.b), v=minus(b,a), sign=p.side||1;
+   offset=scale([-v[1],v[0]],-sign*(horizontal?1.07:.66+w/2)/(dist(a,b)||1));
+  }
+  if(p.type==='speaker')offset=[0,1.8];
+  if(p.type==='thermistor')offset=[0,(p.side||-1)*-1.12];
+  // A floating case carries its automatic caption with it. Hand-positioned
+  // captions stay anchored to the pins for deliberate callout layouts.
+  if(p.type==='transistor'||p.body){
+   const [x,y]=bodyOffset(d,p),cy=c[1]+y;
+   const radius=({transistor:d.ed===2?1:1.59,led:d.ed===2?.79:1.32,speaker:3.06,
+    electrolytic:({S:1.04,M:1.63,L:2.12})[packageSize(p)],ceramic:1.06,thermistor:1.02,resistor:1.14})[p.type]||1.03;
+   const dy=radius+.82;
+   let dir=p.type==='transistor'||y>=0?1:-1;
+   if(cy+dy*dir<rect.y+.7||cy+dy*dir>rect.y+rect.h-.7)dir=-dir;
+   offset=[x,y+dir*dy];
+  }
+ }
+ const [cx,cy]=plus(c,offset);
+ const pos=[clamp(cx,rect.x+w/2+.12,rect.x+rect.w-w/2-.12),clamp(cy,rect.y+.64,rect.y+rect.h-.64)];
+ const fs2=Math.min(fs,(w-.22)/stringWidth(content,1));
+ return {pos,html:at(pos,(simple?'':box(-w/2,-h/2,w,h,d.ed===2?'#f9f66a':'#e0f4f6',h/2,ink,.06))+
+  lettering(0,-.02,content,fs2,ink,'middle',400,simple?serif:sans))};
+}
+function art(d,interactive=false){
+ let content=board(d), labels='';
+ for(const p of d.items){
+  if(d.view==='parts'&&p.type==='wire')continue;
+  const tag=interactive?' data-part="'+p.id+'"':'';
+  content+='<g'+tag+'>'+partArt(d,p,interactive)+'</g>';
+  const label=labelInfo(d,p);
+  if(label)labels+='<g'+tag+(interactive?' data-label="1"':'')+'>'+label.html+'</g>';
+ }
+ return definitions(interactive?'':content)+content+labels;
+}
+function svgText(d,metadata=true,scope='',mult=40,bounds=null){
+ const {x,y,w,h}=bounds||pageBox(d);
+ const json=metadata?'<metadata id="breadboard-project">'+esc(JSON.stringify(d))+'</metadata>':'';
+ const content=(bounds?box(x,y,w,h,d.bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none'):'')+art(d);
+ return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+Math.round(w*mult)+'" height="'+Math.round(h*mult)+'" viewBox="'+[x,y,w,h].join(' ')+'"><title>'+esc(projectTitle(d))+'</title>'+json+(scope?namespaced(content,scope):content)+'</svg>';
+}
+
+const $=id=>document.getElementById(id);
+const icons={
+ pencil:'M14 5l5 5M4 16l12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1z',
+ addfile:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 14h8m-4-4v8',
+ open:'M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 20l2.4-9H22l-2.4 9z',
+ save:'M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 21v-8h10v8M7 3v5h8V3',
+ download:'M12 3v12M7 10l5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+ check:'M4 12l5 5L20 6',cloud:'M6 18a5 5 0 0 1-.6-10A7 7 0 0 1 19 9a4.6 4.6 0 0 1-.8 9M9 16l2.5 2.5L16 13',
+ close:'M6 6l12 12M6 18L18 6',down:'M5 9l7 7 7-7',right:'M9 5l7 7-7 7',
+ search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0zM16 16l5 5',
+ select:'M4 3l16 9-7 1.6L10 21z',hand:'M7 12V6a1.6 1.6 0 0 1 3.2 0v5-7.3a1.6 1.6 0 0 1 3.2 0V11 5.2a1.6 1.6 0 0 1 3.2 0V12 8a1.6 1.6 0 0 1 3.2 0v7a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-3L3 13a1.6 1.6 0 0 1 2.8-1.6L7 13z',
+ wire:'M2 17.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M17 6.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 17.5h2.5a2.5 2.5 0 0 0 2.5-2.5V9a2.5 2.5 0 0 1 2.5-2.5H17',
+ text:'M5 7V4h14v3M12 4v16M8 20h8',undo:'M9 5l-6 6 6 6M3 11h12a6 6 0 0 1 6 6v2',
+ redo:'M15 5l6 6-6 6M21 11H9a6 6 0 0 0-6 6v2',
+ rotate:'M4 10a8 8 0 1 1 2 8M4 4v6h6',copy:'M9 9h12v12H9zM15 6V3H3v12h3',
+ trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+ minus:'M5 12h14',plus:'M5 12h14M12 5v14',fit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M8 9h8v6H8z',
+ list:'M9 6h12M9 12h12M9 18h12M3 5h2v2H3zM3 11h2v2H3zM3 17h2v2H3z',
+ board:'M3 4h18v16H3zM7 8h1m3 0h1m3 0h1M7 16h1m3 0h1m3 0h1M3 12h18',
+ xray:'M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+ parts:'M3 3h7v7H3zM14 14h7v7h-7zM3 14h7v7H3zM14 7a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0',
+ keyboard:'M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
+ info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5m0-9v.15',
+ swap:'M3 8h17l-4-4M21 16H4l4 4',
+ sliders:'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h6m4 0h8M8 4h4v4H8zM14 10h4v4h-4zM9 16h4v4H9z',
+ front:'M8 8h12v12H8zM6 14H3V3h11v3',back:'M4 4h12v12H4zM18 10h3v11H10v-3'
+};
+function icon(name){
+ return '<svg class="icon" viewBox="0 0 24 24" fill="'+(name==='select'?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(name==='check'?2.6:1.75)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[name]+'"/></svg>';
+}
+const btn=(cmd,title,ic=cmd,cls='')=>'<button class="iconbtn '+cls+'" data-cmd="'+cmd+'" title="'+title+'" aria-label="'+title+'">'+icon(ic)+'</button>';
+const activate=b=>b?' active':'';
+const divider='<span class="sep"></span>';
+const $tools=$('tools'),$stage=$('stage'),$sheet=$('sheet'),$dialog=$('modal');
+const KEY='breadboard-studio.project.v1';
+let D, selected=null, tool='select',wireColor='green',wireStyle='direct',placingRot=0;
+let undoStack=[],redoStack=[],zoom=1,pan=[0,0],drag=null,wireStart=null,waypoints=[],space=false;
+let storageOK=true,bodyOnly=false;
+try{const data=localStorage.getItem(KEY);D=data?readProject(JSON.parse(data)):sample(1)}
+catch{D=sample(1);storageOK=false}
+const current=()=>D.items.find(p=>p.id===selected);
+const toolTitle=()=>tr(types[tool]?.[0])||'';
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+function toolbar(){
+ $tools.innerHTML=btn('library',tr('元件库'),'parts','openSide')+btn('select',tr('选择与移动 (V)'))+btn('hand',tr('平移画布 (H 或按住空格)'))+btn('wire',tr('绘制跳线 (W)'))+btn('text',tr('文字标注 (T)'))+divider+btn('undo',tr('撤销 (⌘Z)'))+btn('redo',tr('重做 (⇧⌘Z)'))+divider+btn('rotate',tr('旋转 (R)'),'rotate','smallhide')+btn('copy',tr('复制 (⌘D)'),'copy','optional')+btn('trash',tr('删除 (Delete)'),'trash','optional')+divider+btn('minus',tr('缩小 (-)'))+'<button data-cmd="fit" id="scaleBtn" title="'+tr('适合窗口 (0)')+'">100%</button>'+btn('plus',tr('放大 (+)'))+btn('fit',tr('适合窗口 (0)'),'fit','smallhide')+btn('settings',tr('图纸设置'),'sliders','openSide');
+}
+let toastID;
+function toast(msg,time=2400){
+ $('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastID);
+ toastID=setTimeout(()=>$('toast').classList.remove('show'),time);
+}
+function library(){
+ const q=$('query').value.trim().toLowerCase();
+ const sections=[[tr('常用元件'),['wire','resistor','led','diode','ceramic','electrolytic','chip','transistor']],[tr('开关与调节'),['button','trimmer','slider','relay']],[tr('其他元件'),['signal','thermistor','speaker','ldr','regulator','display']]];
+ $('tiles').innerHTML=sections.map(([name,keys])=>{
+  const found=keys.filter(k=>[k,...types[k],...variants(types[k][0])].join(' ').toLowerCase().includes(q));
+  if(!found.length)return '';
+  return '<h3>'+name+'<span>'+found.length+'</span></h3><div class="grid">'+found.map(k=>'<button type="button" class="tile'+activate(tool===k)+'" data-kind="'+k+'" title="'+tr(types[k][0])+' · '+tr('点击或拖到画布')+'">'+mini(k)+'<span>'+tr(types[k][0])+'</span></button>').join('')+'</div>';
+ }).join('')||'<p class="note">'+tr('没有匹配的元件')+'</p>';
+}
+function mini(k){
+ const distances={wire:4.6,resistor:4,diode:3.8,signal:3,thermistor:3.8,ceramic:1.8,electrolytic:1.9,led:2.2,ldr:2.8,speaker:7};
+ const p=makePart(D,k,[0,0],leadParts.includes(k)?[distances[k],0]:null);
+ if(k==='wire'){p.color='red';p.a=[0,.55];p.b=[4,-.55];p.via=[[1.7,.55],[2.3,-.55]]}
+ if(k==='resistor')p.value='4.7K';
+ if(k==='chip')p.rot=3;
+ if(['led','electrolytic','ceramic'].includes(k))p.side=-1;
+ const ctr=center(D,p);
+ const dy=({led:D.ed===2?0:1.05,ceramic:.38,electrolytic:.78,thermistor:1.83,signal:D.ed===2?0:-.68,transistor:D.ed===2?0:.38})[k]||0;
+ const height=({wire:3,resistor:2.95,diode:2.65,signal:3,thermistor:4.6,ceramic:2.7,led:D.ed===2?2.3:3.45,electrolytic:3.4,chip:4.2,button:3.35,trimmer:3.94,relay:9.3,slider:4.75,regulator:4.7,display:8.4,ldr:2.9,speaker:7.4})[k]||3.95;
+ const a=k==='transistor'?(D.ed===2?.88:1.36):0;
+ const body=at([a-ctr[0],dy-ctr[1]],partArt(D,p));
+ return '<svg viewBox="'+[-height*.88,-height/2,height*1.76,height].join(' ')+'">'+namespaced(definitions(body)+body,'m'+k)+'</svg>';
+}
+function styleThumbnail(ed){
+ const d={...blank(),ed,rows:7,rails:D.rails,marks:D.marks};
+ const l=pageBox(d).l;
+ const add=(...args)=>d.items.push(makePart(d,...args));
+ add('wire',[-4,1],[1,1],{color:'red'});
+ add('resistor',[0,2],[0,5],{value:'4.7K',offset:[2.2,.82]});
+ add('led',[3,1],[3,3],{side:1});
+ const start=d.rails===1?l-.9:l-.75;
+ return '<svg preserveAspectRatio="xMidYMid slice" viewBox="'+[start,-1.65,10.7,6.6].join(' ')+'">'+namespaced(art(d),'edition'+ed)+'</svg>';
+}
+function refreshTools(){
+ $tools.querySelectorAll('button').forEach(b=>{
+  const act=b.dataset.cmd,marked=act===tool;
+  b.classList.toggle('active',marked);
+  if(['select','hand','wire','text'].includes(act))b.setAttribute('aria-pressed',marked);
+  b.disabled=act==='undo'?!undoStack.length:act==='redo'?!redoStack.length:act==='rotate'?(!current()&&!types[tool]):['copy','trash'].includes(act)&&!current();
+ });
+ $('tiles').querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',b.dataset.kind===tool));
+ $('views').innerHTML=[['board',tr('接线图')],['xray',tr('透视图')],['parts',tr('取值图')]].map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+s+'</button>').join('');
+ $('name').textContent=projectTitle(D);document.title=projectTitle(D)+' · '+tr('面包板工坊');
+ $('saved').innerHTML=storageOK?icon('cloud')+tr('本机草稿'):tr('请保存工程');
+ $('saved').title=tr('此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。');
+ const wires=D.items.filter(p=>p.type==='wire').length, parts=D.items.filter(p=>!['wire','text'].includes(p.type)).length;
+ $('total').textContent=partCount(parts);$('stats').textContent=partCount(parts)+' · '+wireCount(wires);
+ cursor();
+}
+function cursor(){
+ $stage.className=drag?.kind==='pan'?'busy':space||tool==='hand'?'space':tool!=='select'?'draw':'';
+ let hint=tr('拖入元件，或选中元件后点击孔位放置');
+ const p=current();
+ if(tool==='hand'||space)hint=tr('拖动画布平移，滚轮缩放，按 0 适合窗口');
+ else if(tool==='wire')hint=wireStart?tr('点击终点完成跳线，Shift 加折点，Esc 取消'):tr('依次点击两个孔位接线，也可以从起点拖到终点');
+ else if(tool==='text')hint=tr('单击画布添加文字，双击文字重新编辑');
+ else if(tool!=='select')hint=toolTitle()+' · '+tr('点击孔位放置，R 旋转，Esc 取消');
+ else if(p&&movableBody(p))hint=bodyOnly?tr('仅移动主体 · 插孔保持固定，拖动主体可调整引脚长度'):tr('拖动移动整体，按住 ⌥ / Alt 拖动可单独移动主体');
+ else if(p)hint=p.type==='wire'?tr('拖动端点改接，拖动中间的圆点弯折，双击折点删除'):p.b?tr('拖动端点调整引脚，拖动标签单独排版，R 旋转'):tr('拖动移动，R 旋转，Esc 取消选择');
+ $('hint').innerHTML=icon('info')+hint;
+}
+const row=(label,html)=>'<div class="row"><span>'+label+'</span>'+html+'</div>';
+const field=(key,val,max=32,extra='')=>'<input data-field="'+key+'" value="'+esc(val)+'" maxlength="'+max+'" '+extra+'>';
+const choose=(key,value,opts)=>'<select aria-label="'+({artwork:tr('元件外观'),pack:tr('外壳尺寸'),mount:tr('引脚布局'),marks:tr('电源轨色线'),labels:tr('元件标签'),lab:tr('标签'),count:tr('引脚数'),notch:tr('缺口样式'),size:tr('字号')}[key]||key)+'" data-field="'+key+'">'+opts.map(([v,s])=>'<option value="'+v+'" '+(v===value?'selected':'')+'>'+s+'</option>').join('')+'</select>';
+const choices=(key,value,opts,extra='')=>'<div class="seg '+extra+'">'+opts.map(([v,s])=>'<button class="'+activate(v===value)+'" data-set="'+key+'" data-val="'+v+'" aria-pressed="'+(v===value)+'">'+s+'</button>').join('')+'</div>';
+const sw=(key,enabled,label)=>'<button class="toggle'+activate(enabled)+'" data-set="'+key+'" data-val="'+(!enabled)+'" aria-label="'+label+'" role="switch" aria-checked="'+!!enabled+'"></button>';
+const swatches=(key,val,opts=Object.keys(colorMap))=>'<div class="paints">'+opts.map(c=>'<button data-set="'+key+'" data-val="'+c+'" title="'+colorLabel(c)+'" class="paint'+activate(val===c)+'" aria-label="'+colorLabel(c)+'" style="background:'+colorMap[c]+'"></button>').join('')+'</div>';
+const routing=()=>[['direct',tr('直连')],['hv',tr('先横')],['vh',tr('先竖')],['bend',tr('绕线')]];
+const configHead=(name,extra='')=>'<div class="head"><h2>'+name+'</h2>'+extra+'</div>';
+const railSwitch=()=>row(tr('电源轨'),choices('rails',D.rails,[[1,tr('单列')],[2,tr('双列')]]));
+function styles(){
+ return '<section class="block">'+configHead(tr('绘图样式'),btn('close',tr('收起面板'),'close','closeSide'))+
+ '<div class="grid">'+[2,3].map(n=>'<button data-set="ed" data-val="'+n+'" aria-pressed="'+(D.ed===n)+'" class="edition'+activate(D.ed===n)+'">'+styleThumbnail(n)+'<span>'+(n===2?tr('第二版'):tr('第三版'))+'</span>'+(D.ed===n?'<i class="check">'+icon('check')+'</i>':'')+'</button>').join('')+'</div>'+
+ artworkPicker()+railSwitch()+row(tr('电源轨色线'),choose('marks',D.marks,[['auto',tr('跟随版式')],['on',tr('显示')],['off',tr('隐藏')]]))+'</section>';
+}
+function boardSettings(){
+ return '<section class="block">'+configHead(tr('画板设置'))+
+ row(tr('孔位行数'),'<div class="number">'+btn('fewer',tr('减少一行'),'minus')+'<input aria-label="'+tr('孔位行数')+'" data-field="rows" type="number" value="'+D.rows+'" min="6" max="100">'+btn('more',tr('增加一行'),'plus')+'</div>')+
+ row(tr('电源标记'),sw('power',D.power,tr('电源标记')))+
+ (D.power?row(tr('电源文字'),field('voltage',D.voltage,18,'aria-label="'+tr('电源文字')+'"')):'')+
+ row(tr('元件标签'),choose('labels',D.labels,[['auto',tr('跟随版式')],['show',tr('元件参数')],['ref',tr('元件位号')],['hide',tr('隐藏')]]))+
+ '</section><section class="block">'+configHead(tr('图纸背景'))+'<div id="background">'+[['blue',tr('书本蓝'),D.ed===2?'#bfceec':'#ced8f0'],['white',tr('白色'),'white'],['clear',tr('透明'),'']].map(([v,label,c])=>'<button class="'+activate(D.bg===v)+'" data-set="bg" data-val="'+v+'"><b style="'+(c?'background:'+c:'')+'" class="'+v+'"></b>'+label+'</button>').join('')+'</div></section>';
+}
+function properties(p){
+ const t=p.type;
+ const label=t==='wire'?tr('跳线'):tr(types[t][0]);
+ let s='<section class="block setup">'+configHead(label,'<span class="tag">'+esc(p.ref)+'</span>'+btn('select',tr('取消选择'),'close'));
+ if(t==='wire'){
+  s+='<h3>'+tr('导线颜色')+'</h3>'+swatches('color',p.color)+
+    '<h3 style="margin-top:16px">'+tr('重新布线')+'</h3>'+choices('route','',routing(),'full');
+ }else{
+  if(t!=='text')s+=row(tr('位号'),field('ref',p.ref,16,'aria-label="'+tr('位号')+'"'));
+  const propName=({text:tr('文字'),chip:tr('型号'),resistor:tr('阻值'),ceramic:tr('容量'),electrolytic:tr('容量'),trimmer:tr('阻值'),diode:tr('型号'),signal:tr('型号'),transistor:tr('型号')})[t]||tr('参数');
+  s+=row(propName,field('value',p.value,48,'aria-label="'+propName+'"'));
+  if(['ceramic','electrolytic'].includes(t)){
+   const size=({S:tr('小'),M:tr('中'),L:tr('大')})[autoSize(p)];
+   s+=row(tr('外壳尺寸'),choose('pack',p.pack||'auto',[['auto',tr('自动')+' · '+size],['S',tr('小')],['M',tr('中')],['L',tr('大')]]));
+   s+='<p class="note">'+(p.pack?tr('已手动选定尺寸。改回自动即可跟随容量。'):microfarads(p.value)===null?tr('未识别容量，暂用中号。可输入 100nF 或 10μF。'):tr('尺寸随容量调整。未标单位时按 μF 处理。'))+'</p>';
+  }
+  if(radialTypes.includes(t)){
+   const bend=mounting(D,{...p,mount:null,body:null}).bent;
+   const opts=[['auto',tr('自动')+' · '+(bend?tr('弯脚'):tr('直脚'))],['bend',tr('固定弯脚')]];
+   if(p.body)opts.push(['manual',tr('手动定位')]);
+   s+=row(tr('引脚布局'),choose('mount',p.body?'manual':p.mount||'auto',opts));
+  }
+  if(t==='chip'){
+   s+=row(tr('引脚数'),choose('count',p.count,[4,6,8,10,12,14,16,18,20,22,24,28].map(n=>[n,'DIP-'+n])));
+   s+=row(tr('缺口样式'),choose('notch',p.notch,[['shallow',tr('浅缺口')],['deep',tr('深缺口')]]));
+  }
+  if(t==='text')s+=row(tr('字号'),choose('size',p.size,[[.65,tr('小')],[.85,tr('常规')],[1,tr('中')],[1.25,tr('大')],[1.5,tr('特大')]]))+row(tr('文字底框'),sw('boxed',p.boxed,tr('文字底框')))+swatches('color',p.color);
+  if(t==='led')s+=swatches('color',p.color,['red','green','blue','yellow','orange','purple']);
+  if(t==='resistor')s+='<p class="note">'+(resistCode(p.value)?tr('色环随阻值更新，可输入 470、4.7K、1M。'):tr('此阻值无法用两位有效数字表示，暂不画色环。'))+'</p>';
+  if(movableBody(p)){
+   s+=row(tr('拖动范围'),choices('scope',bodyOnly?'body':'all',[['all',tr('整体')],['body',tr('仅主体')]]));
+   s+='<p class="note">'+(bodyOnly?tr('拖动时固定插孔，引脚随主体伸缩。'):tr('按住 ⌥ / Alt 拖动可单独移动主体。'))+'</p>';
+   if(p.body||t==='transistor')s+='<div class="subtools">'+(t==='transistor'?'<button data-cmd="side">'+tr('翻到另一侧')+'</button>':'')+(p.body?'<button data-cmd="resetbody">'+tr('复位主体')+'</button>':'')+'</div>';
+  }
+  if(t!=='text')s+=row(tr('标签'),choose('lab',p.lab||'auto',[['auto',tr('跟随画板')],['show',tr('参数')],['ref',tr('位号')],['hide',tr('隐藏')]]));
+  if(p.offset)s+='<div class="subtools"><button data-cmd="resetlabel">'+tr('重置标签位置')+'</button></div>';
+ }
+ if(p.b)s+='<div class="subtools"><button data-cmd="flip">'+icon('swap')+(['led','diode','signal','electrolytic'].includes(t)?tr('对调极性'):tr('对调引脚'))+'</button>'+((radialTypes.includes(t)||t==='signal'&&D.ed===3||t==='thermistor')?'<button data-cmd="side">'+tr('翻到另一侧')+'</button>':'')+'</div>';
+ if(t!=='text'){
+  const pins=contacts(p);
+  s+='<p class="note">'+(p.b?(['led','electrolytic'].includes(t)?tr('正极')+' ':tr('起点')+' ')+pinName(p.a)+'　'+(['led','electrolytic'].includes(t)?tr('负极')+' ':tr('终点')+' ')+pinName(p.b):tr('引脚')+' '+pins.map(pinName).join(separator()))+'</p>';
+ }
+ s+='<div class="subtools">'+btn('rotate',tr('旋转'),'rotate')+btn('copy',tr('复制'),'copy')+btn('front',tr('置于顶层'),'front')+btn('back',tr('置于底层'),'back')+btn('trash',tr('删除'),'trash','danger')+'</div></section>';
+ return s;
+}
+function inspect(){
+ const p=current();
+ const wireOpts=tool==='wire'?'<section class="block">'+configHead(tr('绘制跳线'),btn('select',tr('结束接线'),'close'))+swatches('wireColor',wireColor)+choices('wireStyle',wireStyle,routing(),'full')+'<p class="note">'+tr('依次点击两个孔位。按住 Shift 点击可以添加折点。')+'</p></section>':'';
+ $('inspector').innerHTML=styles()+(p?properties(p):wireOpts+boardSettings());
+}
+
+const artworkEnabledKey=artworkKey+'.active';
+function initArtwork(){
+ let saved=null,preferred='local';
+ try{saved=localStorage.getItem(artworkKey);preferred=localStorage.getItem(artworkEnabledKey)||'local'}catch{}
+ if(saved||bundledArtwork){
+  try{setArtwork(parseArtwork(saved||bundledArtwork),preferred==='local')}catch{}
+ }
+ $('art-import').addEventListener('change',async event=>{
+  const file=event.target.files[0];event.target.value='';
+  if(!file)return;
+  try{
+   if(file.size>512000)throw Error('size');
+   const text=await file.text(),data=parseArtwork(text);
+   let persisted=false;
+   try{
+    localStorage.setItem(artworkKey,text);
+    localStorage.setItem(artworkEnabledKey,'local');
+    persisted=true;
+   }catch{}
+   setArtwork(data);
+   $('tiles').dataset.ed='';redraw();
+   toast(persisted?tr('本地外观已启用，仅保存在此浏览器。'):tr('已启用，关闭页面前请保存文件。'));
+  }catch{toast(tr('请选择有效的元件外观 JSON 文件'))}
+ });
+}
+function artworkPicker(){
+ const opts=[['builtin',tr('内置')]];
+ if(customArtwork)opts.push(['local',tr('本地')]);
+ opts.push(['import',tr('导入外观…')]);
+ if(customArtwork&&!bundledArtwork)opts.push(['remove',tr('移除本地外观')]);
+ return row(tr('元件外观'),choose('artwork',artworkActive?'local':'builtin',opts));
+}
+function changeArtwork(value){
+ if(value==='import'){
+  document.querySelector('select[data-field="artwork"]').value=artworkActive?'local':'builtin';
+  $('art-import').click();
+  return;
+ }
+ if(value==='remove'){
+  try{localStorage.removeItem(artworkKey)}catch{}
+  value='builtin';setArtwork(null);
+ }
+ try{localStorage.setItem(artworkEnabledKey,value)}catch{}
+ setArtwork(customArtwork,value==='local');
+ $('tiles').dataset.ed='';redraw();
+}
+
+// Editing transactions keep the entire drawing, including the style, undoable.
+let px=1;
+function snapshot(){return JSON.stringify(D)}
+function remember(before){
+ if(snapshot()===before)return;
+ undoStack.push(before);if(undoStack.length>100)undoStack.shift();redoStack=[];
+ persist();
+}
+function persist(){
+ try{localStorage.setItem(KEY,snapshot());storageOK=true}catch{storageOK=false}
+}
+function change(fn,fit=false){
+ const before=snapshot();fn();remember(before);redraw(fit);
+}
+function historyStep(back){
+ const from=back?undoStack:redoStack,to=back?redoStack:undoStack;
+ if(!from.length)return;
+ to.push(snapshot());const prev=D,old=current();D=JSON.parse(from.pop());resetTool();
+ if(old&&D.items.some(p=>p.id===old.id&&p.type===old.type)&&!(D.view==='parts'&&old.type==='wire'))selected=old.id;
+ persist();
+ redraw(D.rows!==prev.rows||D.rails!==prev.rails);
+}
+function setPosition(){
+ const b=pageBox(D),W=$stage.clientWidth,H=$stage.clientHeight;
+ const keep=W<570||innerHeight<=760?136:160;
+ px=Math.max(1,Math.min((W-42)/b.w,(H-keep)/b.h))*zoom;
+ const width=b.w*px,height=b.h*px;
+ pan=[clamp(pan[0],-(W+width)/2+65,(W+width)/2-65),clamp(pan[1],-(H+height)/2+95,(H+height)/2-95)];
+ $sheet.setAttribute('viewBox',[b.x,b.y,b.w,b.h].join(' '));
+ Object.assign($sheet.style,{width:width+'px',height:height+'px',top:((H-height)/2+pan[1])+'px',left:((W-width)/2+pan[0])+'px'});
+ $('scaleBtn').textContent=Math.round(100*zoom)+'%';
+}
+function zoomTo(f,x,y){
+ const z=clamp(zoom*f,.3,9);
+ if(x!==undefined){
+  const rect=$stage.getBoundingClientRect(),rel=[x-rect.left-rect.width/2,y-rect.top-rect.height/2];
+  pan=minus(rel,scale(minus(rel,pan),z/zoom));
+ }else pan=scale(pan,z/zoom);
+ zoom=z;setPosition();feedback();
+}
+function fitView(){zoom=1;pan=[0,0];setPosition()}
+function loc(e){
+ const r=$sheet.getBoundingClientRect(),b=pageBox(D);
+ return [(e.clientX-r.left)/px+b.x,(e.clientY-r.top)/px+b.y];
+}
+function inside(pos){
+ const b=pageBox(D);return pos[0]>=b.x&&pos[0]<=b.x+b.w&&pos[1]>=b.y&&pos[1]<=b.y+b.h;
+}
+function draw(){
+ $sheet.classList.toggle('clear',D.bg==='clear');
+ $('drawing').innerHTML=art(D,true);
+ feedback();
+}
+function redraw(fit=false){
+ if(fit)fitView();else setPosition();
+ if($('tiles').dataset.ed!==String(D.ed)){library();$('tiles').dataset.ed=D.ed}
+ draw();inspect();refreshTools();
+}
+function resetTool(next='select'){
+ tool=next;wireStart=null;waypoints=[];placingRot=0;selected=null;bodyOnly=false;
+ $('floating').style.display='none';$('position').textContent='';
+}
+function chooseTool(next){
+ resetTool(next);
+ if(next==='wire'&&D.view==='parts')change(()=>D.view='board');
+ feedback();inspect();refreshTools();
+ $('inspector').scrollTop=0;closePanels();
+}
+function pick(id){
+ resetTool();selected=id;feedback();inspect();refreshTools();
+ if(id)$('inspector').scrollTop=0;
+}
+function handle(pos,which,kind=0){
+ const r=clamp(5.7/px,.18,.4)*(kind===1?.78:1);
+ return '<g data-handle="'+which+'">'+dot(...pos,Math.max(r,.3),'transparent')+
+  dot(...pos,r,kind===2?'#14796d':'white','#0e7668',clamp(1.65/px,.045,.1))+
+  (kind===1?at(pos,path('M-.095 0H.095M0 -.095V.095','none','#12675d',.047)):'')+'</g>';
+}
+function feedback(extra=''){
+ const p=current();let s='';
+ if(p){
+  const el=$('drawing').querySelector('[data-part="'+p.id+'"]:not([data-label])');
+  if(el&&p.type!=='wire'){
+   const b=el.getBBox(),pad=.2;
+   s+='<rect x="'+(b.x-pad)+'" y="'+(b.y-pad)+'" width="'+(b.width+pad*2)+'" height="'+(b.height+pad*2)+'" rx=".27" fill="#248a720c" stroke="#0d7b6e" stroke-dasharray=".21 .13" stroke-width="'+clamp(1.4/px,.037,.114)+'"/>';
+  }
+  if(p.type==='wire'){
+   const pts=wirePoints(D,p);
+   for(let i=0;i<pts.length-1;i++)if(dist(pts[i],pts[i+1])>1.15)s+=handle(mid(pts[i],pts[i+1]),'add'+i,1);
+   for(let i=1;i<pts.length-1;i++)s+=handle(pts[i],'via'+(i-1),2);
+  }
+  if(p.b)s+=handle(project(D,p.a),'a')+handle(project(D,p.b),'b');
+  else for(const h of contacts(p))s+=dot(...project(D,h),.21,'#e2fff388','#0d796b',.05);
+ }
+ $('feedback').innerHTML=s+extra;
+}
+function ring(pt){
+ return dot(...project(D,pt),.45,'#2eaf9833','#118572',.096)+dot(...project(D,pt),.13,'#00826e');
+}
+function closePanels(){document.querySelectorAll('aside.visible').forEach(el=>el.classList.remove('visible'))}
+function switchPanel(which){closePanels();$(which).classList.add('visible')}
+function boardFit(p){
+ return fits(D,p)&&(!p.via||p.via.every(h=>inside(project(D,h))));
+}
+function setOption(key,raw){
+ if(key==='artwork'){changeArtwork(raw);return}
+ const p=current();
+ const v=['ed','rails','rows','size','count'].includes(key)?Number(raw):['power','boxed'].includes(key)?raw==='true':raw;
+ if(key==='wireColor'||key==='wireStyle'){
+  if(key==='wireColor')wireColor=v;else wireStyle=v;
+  inspect();return;
+ }
+ if(key==='rails'&&v===1){
+  const wired=D.items.filter(q=>contacts(q).some(h=>inner.includes(h[0])));
+  if(wired.length){
+   toast(formatText(tr('内侧电源轨已连接 {0}。请先移走这些引脚，接线已保留。'),wired.map(q=>q.ref).slice(0,6).join(separator())),4300);
+   return;
+  }
+ }
+ if(key==='rows'){
+  if(!Number.isInteger(v)||v<6||v>100){toast(tr('行数范围为 6 到 100'));inspect();return}
+  const reduced={...D,rows:v};
+  const out=D.items.find(q=>!fits(reduced,q)||q.via?.some(h=>h[1]>v-.1));
+  if(out){toast(formatText(tr('{0} 会超出画板，请先移动该元件'),out.ref));inspect();return}
+ }
+ if(['ed','rails','view','marks','power','voltage','labels','rows','bg'].includes(key)){
+  const next={...D,[key]:v};
+  const over=D.items.find(q=>q.body&&!fits(next,q));
+  if(over){toast(formatText(tr('{0} 的主体会超出画板，请先调整位置'),over.ref));inspect();return}
+  wireStart=null;waypoints=[];
+  if(key==='view'&&v==='parts'&&(tool==='wire'||p?.type==='wire'))resetTool();
+  change(()=>{D[key]=v},key==='rows'||key==='rails');
+  return;
+ }
+ if(!p)return;
+ if(key==='scope'){bodyOnly=v==='body';inspect();cursor();return}
+ if(key==='count'&&!fits(D,{...p,count:v})){toast(tr('该封装超出可用孔位，请移动芯片或增加行数'));inspect();return}
+ if(key==='ref'&&(!v.trim()||D.items.some(q=>p!==q&&q.ref===v.trim()))){toast(tr('位号不能为空或重复'));inspect();return}
+ change(()=>{
+  if(key==='mount')delete p.body;
+  if(key==='route')p.via=route(p.a,p.b,v);
+  else if(['lab','pack','mount'].includes(key)&&v==='auto')delete p[key];
+  else p[key]=typeof v==='string'?v.trim():v;
+  if(key==='color'&&p.type==='wire')wireColor=v;
+ });
+}
+function route(a,b,style){
+ const [x,y]=project(D,a),[X,Y]=project(D,b);
+ if(x===X||y===Y){
+  if(style!=='bend')return [];
+  const dx=x===X?(x>5?-1.5:1.5):0,dy=y===Y?(y>3?-1.5:1.5):0;
+  return [[x+dx,y+dy],[X+dx,Y+dy]].map(h=>unproject(D,h));
+ }
+ if(style==='hv')return [unproject(D,[X,y])];
+ if(style==='vh')return [unproject(D,[x,Y])];
+ if(style==='bend')return [unproject(D,[(x+X)/2,y]),unproject(D,[(x+X)/2,Y])];
+ return [];
+}
+function placeCandidate(type,pos){
+ const h=nearest(D,pos,!leadParts.includes(type));
+ let p=makePart(D,type,h,null,{rot:placingRot});
+ if(type==='text'){
+  p.a=unproject(D,pos.map(round));return p;
+ }
+ if(leadParts.includes(type)){
+  const v=turn([types[type][3],0],placingRot);
+  let aim=plus(project(D,h),v);
+  let b=nearest(D,aim);
+  if(eq(h,b)||dist(project(D,b),aim)>1.2)b=nearest(D,minus(project(D,h),v));
+  if(eq(h,b))return null;
+  p.b=b;return p;
+ }
+ // Move a rigid footprint to the nearest valid anchor. DIP packages straddle the center channel.
+ let best=null,score=Infinity;
+ const offsets=localPins(p).map(pt=>turn(pt,placingRot));
+ const minX=Math.min(...offsets.map(h=>h[0])),maxX=Math.max(...offsets.map(h=>h[0]));
+ const minY=Math.min(...offsets.map(h=>h[1])),maxY=Math.max(...offsets.map(h=>h[1]));
+ for(const x of strips){
+  if((type==='chip'||type==='relay')&&placingRot%2===0&&x+minX!==4)continue;
+  let y=clamp(Math.round(pos[1]-(minY+maxY)/2),-minY,D.rows-1-maxY);
+  p.a=[x,y];if(!fits(D,p))continue;
+  const s=dist(pos,[x+(minX+maxX)/2,y+(minY+maxY)/2]);
+  if(s<score){best=p.a;score=s}
+ }
+ p.a=best;return best?p:null;
+}
+function place(type,pos,repeat){
+ const p=placeCandidate(type,pos);
+ if(!p||!boardFit(p)){toast(tr('此处没有足够的孔位'));return}
+ if(p.type==='text'){
+  editName(tr('添加标注'),p.value,v=>{p.value=v;insert(p,repeat)},48);return;
+ }
+ insert(p,repeat);
+}
+function insert(p,repeat=false){
+ if(D.items.length>=1200){toast(tr('本图已达到 1200 项，请分图绘制'));return}
+ const dup=occupied(p);
+ change(()=>{D.items.push(p);if(!repeat){resetTool();selected=p.id}});
+ $('inspector').scrollTop=0;
+ if(dup)toast(pinName(dup)+' '+tr('已有引脚，当前为叠放绘制'));
+}
+function occupied(p){
+ const used=new Set(D.items.filter(q=>q!==p&&p.id!==q.id).flatMap(q=>contacts(q).map(pinName)));
+ if(D.power&&D.view!=='parts')outer.forEach(x=>used.add(pinName([x,0])));
+ return contacts(p).find(h=>used.has(pinName(h)));
+}
+function translate(p,delta){
+ const q=clone(p);
+ const move=h=>unproject(D,plus(project(D,h),delta));
+ q.a=move(p.a);
+ if(p.b)q.b=move(p.b);
+ if(p.via)q.via=p.via.map(move);
+ return q;
+}
+function tryMove(p,delta){
+ if(p.type==='text')return translate(p,delta.map(round));
+ const target=plus(project(D,p.a),delta);
+ // End pins remain on real holes while an entire object is moved.
+ let best=null,score=Infinity;
+ for(const x of [...strips,...rails(D)]){
+  if(Math.abs(pitchX(D,x)-target[0])>2)continue;
+  for(const y of [Math.round(target[1]),Math.floor(target[1]),Math.ceil(target[1])]){
+   if(!isHole(D,[x,y]))continue;
+   const shift=minus(project(D,[x,y]),project(D,p.a));
+   const q=translate(p,shift),s=dist(shift,delta);
+   if(s<score&&boardFit(q)){score=s;best=q}
+  }
+ }
+ return best;
+}
+function rotateCurrent(){
+ const p=current();
+ if(!p){if(types[tool]){placingRot=(placingRot+1)%4;toast(formatText(tr('放置角度 {0}°'),placingRot*90),950)}return}
+ const q=clone(p);
+ q.rot=(p.rot+1)%4;
+ if(p.b){
+  const A=project(D,p.a),rotatePoint=h=>unproject(D,plus(A,turn(minus(project(D,h),A),1)));
+  q.b=rotatePoint(p.b);if(q.via)q.via=q.via.map(rotatePoint);
+ }
+ if(p.offset)q.offset=turn(p.offset,1);
+ if(p.body)q.body=turn(p.body,1);
+ if(!p.b&&p.type!=='text'){
+  const oldCenter=center(D,p),newCenter=center(D,q);
+  q.a=plus(q.a,minus(oldCenter,newCenter).map(Math.round));
+ }
+ if(!boardFit(q)){
+  let best,s=Infinity;
+  for(const h of holes(D)){
+   const delta=minus(project(D,h),project(D,q.a));
+   if(Math.hypot(...delta)>s)continue;
+   const next=translate(q,delta);
+   if(!boardFit(next))continue;
+   s=Math.hypot(...delta);best=next;
+  }
+  if(!best){toast(tr('旋转后无法对准孔位，请先调整跨度'));return}
+  Object.assign(q,best);
+ }
+ change(()=>Object.assign(p,q));
+}
+function duplicate(){
+ const p=current();if(!p)return;
+ const q=clone(p),base=makePart(D,p.type,p.a,p.b);
+ q.id=base.id;q.ref=base.ref;
+ let result=null;
+ for(let i=1;i<D.rows&&!result;i++)for(const shift of [[0,i],[0,-i],[i,0],[-i,0]]){
+  const placed=translate(q,shift);if(boardFit(placed)&&!occupied(placed)){result=placed;break}
+ }
+ if(result)insert(result);else toast(tr('没有足够的空孔位用于复制'));
+}
+function action(cmd){
+ const p=current();
+ if(['select','hand','wire','text'].includes(cmd)){chooseTool(cmd);return}
+ if(['library','settings'].includes(cmd)){switchPanel(cmd);return}
+ if(['rotate','copy','trash','flip','side','resetlabel','resetbody','back','front'].includes(cmd)&&!p&&cmd!=='rotate')return;
+ switch(cmd){
+  case 'undo':case 'redo': historyStep(cmd==='undo');break;
+  case 'close':closePanels();break;
+  case 'fit':fitView();feedback();break;
+  case 'plus':case 'minus':zoomTo(cmd==='plus'?1.2:1/1.2);break;
+  case 'more':case 'fewer':setOption('rows',D.rows+(cmd==='more'?1:-1));break;
+  case 'rotate':rotateCurrent();break;
+  case 'copy':duplicate();break;
+  case 'trash':change(()=>{D.items=D.items.filter(q=>q!==p);resetTool()});break;
+  case 'front':case 'back':change(()=>{D.items=D.items.filter(q=>q!==p);D.items[cmd==='front'?'push':'unshift'](p)});break;
+  case 'flip':change(()=>{[p.a,p.b]=[p.b,p.a];if(p.via)p.via.reverse();if(['led','ceramic','electrolytic','signal'].includes(p.type))p.side=-(p.side||1)});break;
+  case 'side':change(()=>{
+   if(p.body){
+    const a=p.type==='transistor'?p.rot*90-90:pinAngle(D,p);
+    const [x,y]=orient(p.body,-a);
+    const body=orient([x,-y],a);
+    if(!fits(D,{...p,body})){toast(tr('翻转后的主体会超出画板'));return}
+    p.body=body;
+   }else{
+    if(radialTypes.includes(p.type)&&!mounting(D,p).bent)p.mount='bend';
+    p.side=-(p.side||(['transistor','thermistor'].includes(p.type)?-1:1));
+   }
+  });break;
+  case 'resetbody':change(()=>delete p.body);break;
+  case 'resetlabel':change(()=>delete p.offset);break;
+  case 'title':editName(tr('图纸名称'),projectTitle(D),t=>change(()=>{D.title=t;D.defaultTitle=false}),64);break;
+  case 'open':$('import').click();break;
+  case 'new':newDialog();break;
+  case 'save':download(JSON.stringify(D,null,2),'application/json','.breadboard.json');break;
+  case 'help':helpDialog();break;
+  case 'bom':bomDialog();break;
+  case 'export':exportDialog();break;
+ }
+}
+function grab(e,kind,extra={}){
+ drag={kind,id:e.pointerId,x:e.clientX,y:e.clientY,start:loc(e),moved:false,...extra};
+ if(e.target instanceof Element&&e.target.isConnected)e.target.setPointerCapture?.(e.pointerId);
+ e.preventDefault();
+}
+function preview(e,pos){
+ if(!inside(pos)){feedback();return}
+ const h=nearest(D,pos);
+ if(tool==='wire'){
+  if(!wireStart){feedback(ring(h));return}
+  const end=project(D,h);
+  const pts=[project(D,wireStart),...(waypoints.length?waypoints:route(wireStart,h,wireStyle)).map(t=>project(D,t)),end];
+  const cablePart=eq(h,wireStart)&&pts.length<3?'':cable(pts,colorMap[wireColor]);
+  feedback('<g opacity=".78">'+cablePart+'</g>'+ring(wireStart)+ring(h));return;
+ }
+ if(!types[tool])return;
+ const p=placeCandidate(tool,pos);
+ if(!p||!fits(D,p)){feedback();return}
+ feedback('<g opacity=".77">'+partArt(D,p)+'</g>'+contacts(p).map(h=>ring(h)).join(''));
+}
+function endWire(h,repeat){
+ if(!wireStart||eq(h,wireStart)){toast(tr('请选择另一个孔位作为终点'));return}
+ const p=makePart(D,'wire',wireStart,h,{color:wireColor,via:waypoints.length?clone(waypoints):route(wireStart,h,wireStyle)});
+ wireStart=null;waypoints=[];insert(p,repeat);
+}
+function gridPoint(pos){
+ return unproject(D,pos.map(v=>Math.round(v*2)/2));
+}
+$('tiles').addEventListener('pointerdown',e=>{
+ const tile=e.target.closest('[data-kind]');
+ if(!tile||e.button!==0)return;
+ // Do not remove the captured tile until the drag is done.
+ const kind=tile.dataset.kind;
+ chooseTool(kind);grab(e,'palette',{type:kind});
+});
+$('tiles').addEventListener('click',e=>{
+ const el=e.target.closest('[data-kind]');if(el&&e.detail===0)chooseTool(el.dataset.kind);
+});
+let lastBend=null;
+$stage.addEventListener('pointerdown',e=>{
+ if(e.button===2||drag)return;
+ closePanels();
+ const pos=loc(e);
+ if(space||tool==='hand'||e.button===1){grab(e,'pan',{origin:pan});cursor();return}
+ if(!inside(pos)){if(tool==='select')pick(null);return}
+ const h=nearest(D,pos);
+ if(tool==='wire'){
+  if(wireStart){
+   if(e.shiftKey){
+    if(waypoints.length>=64){toast(tr('每根线最多 64 个折点'));return}
+    waypoints.push(gridPoint(pos));preview(e,pos);
+   }else endWire(h,false);
+  }else{wireStart=h;waypoints=[];grab(e,'wire');feedback(ring(h));cursor()}
+  return;
+ }
+ if(tool!=='select'){place(tool,pos,e.shiftKey);return}
+ const obj=e.target.closest('[data-part]'),ctrl=e.target.closest('[data-handle]');
+ if(!obj&&!ctrl){pick(null);return}
+ const handleKey=ctrl?.dataset.handle;
+ if(obj&&Number(obj.dataset.part)!==selected)pick(Number(obj.dataset.part));
+ const p=current();if(!p)return;
+ if(handleKey?.startsWith('via')){
+  if(lastBend&&lastBend.id===p.id&&lastBend.key===handleKey&&performance.now()-lastBend.at<400){
+   lastBend=null;change(()=>p.via.splice(Number(handleKey.slice(3)),1));return;
+  }
+  lastBend={id:p.id,key:handleKey,at:performance.now()};
+ }else lastBend=null;
+ const isLabel=obj?.hasAttribute('data-label');
+ const adjustBody=movableBody(p)&&(bodyOnly||e.altKey);
+ const kind=handleKey?'handle':isLabel?'label':adjustBody?'body':'move';
+ const info=isLabel?labelInfo(D,p):null;
+ grab(e,kind,{p,original:clone(p),before:snapshot(),handleKey,anchor:info?.pos});
+});
+window.addEventListener('pointermove',e=>{
+ if($dialog.open)return;
+ const pos=loc(e),onPaper=inside(pos);
+ if(!drag){
+  if($stage.contains(e.target)){
+   if(onPaper){
+    const h=nearest(D,pos);
+    $('position').textContent=dist(project(D,h),pos)<.66?pinName(h):'';
+   }else $('position').textContent='';
+   if(tool!=='select'&&tool!=='hand')preview(e,pos);
+  }
+  return;
+ }
+ if(e.pointerId!==drag.id)return;
+ const g=drag,delta=[e.clientX-g.x,e.clientY-g.y];
+ if(Math.hypot(...delta)>3)g.moved=true;
+ if(!g.moved)return;
+ lastBend=null;
+ if(g.kind==='pan'){pan=plus(g.origin,delta);setPosition();return}
+ if(g.kind==='palette'||g.kind==='wire'){
+  const f=$('floating');
+  if(g.kind==='palette'&&!onPaper){
+   f.textContent=toolTitle();Object.assign(f.style,{display:'block',left:(e.clientX-$stage.getBoundingClientRect().left+13)+'px',top:(e.clientY-$stage.getBoundingClientRect().top-10)+'px'});
+  }else f.style.display='none';
+  preview(e,pos);return;
+ }
+ const {p,original,handleKey}=g;
+ let q=clone(original),extra='';
+ if(g.kind==='handle'){
+  if(handleKey==='a'||handleKey==='b'){
+   q[handleKey]=nearest(D,pos);extra=ring(q[handleKey]);
+   if(original.body)q.body=minus(plus(center(D,original),original.body),center(D,q)).map(round);
+   $('position').textContent=pinName(q[handleKey]);
+  }else{
+   const add=handleKey.startsWith('add'),idx=Number(handleKey.slice(3));
+   if(add&&q.via.length>=64)return;
+   const point=gridPoint(pos);q.via.splice(idx,add?0:1,point);
+  }
+ }else if(g.kind==='body'){
+  q.body=plus(bodyOffset(D,original),minus(pos,g.start)).map(round);
+ }else if(g.kind==='label'){
+  q.offset=minus(plus(g.anchor,minus(pos,g.start)),center(D,p)).map(round);
+ }else q=tryMove(original,minus(pos,g.start));
+ if(q&&boardFit(q)){
+  Object.assign(p,q);
+  draw();
+  if(extra)feedback(extra);
+  if(g.kind==='move'&&p.type!=='text')$('position').textContent=pinName(p.a);
+ }
+});
+function finishDrag(e,canceled=false){
+ const g=drag;if(!g||g.id!==e.pointerId)return;
+ drag=null;
+ const pos=loc(e);
+ $('floating').style.display='none';
+ if(canceled){
+  if(g.before)D=JSON.parse(g.before);resetTool();redraw();return;
+ }
+ if(g.kind==='palette'){
+  if(g.moved&&inside(pos)){
+   if(g.type==='wire'){wireStart=nearest(D,pos);feedback(ring(wireStart))}
+   else place(g.type,pos,e.shiftKey);
+  }
+ }else if(g.kind==='wire'){
+  if(g.moved&&inside(pos)&&!eq(nearest(D,pos),wireStart))endWire(nearest(D,pos),e.shiftKey);
+ }else if(g.before&&g.moved){
+  remember(g.before);inspect();refreshTools();
+  const used=occupied(g.p);
+  if(used&&!['label','body'].includes(g.kind))toast(pinName(used)+' '+tr('已有引脚，当前为叠放绘制'));
+ }
+ cursor();if(!wireStart)feedback();
+}
+window.addEventListener('pointerup',e=>finishDrag(e));
+window.addEventListener('pointercancel',e=>finishDrag(e,true));
+$stage.addEventListener('pointerleave',()=>{if(!drag){$('position').textContent='';feedback()}});
+$stage.addEventListener('dblclick',e=>{
+ const el=e.target.closest('[data-part]'),p=current();
+ if(!el||!p||p.type==='wire'||Number(el.dataset.part)!==p.id)return;
+ editName(formatText(tr('编辑{0}'),tr(types[p.type][0])),p.value,val=>change(()=>p.value=val),48);
+});
+$stage.addEventListener('contextmenu',e=>{e.preventDefault();if(!drag)chooseTool('select')});
+$stage.addEventListener('wheel',e=>{
+ e.preventDefault();
+ if(drag)return;
+ zoomTo(Math.exp(clamp(-e.deltaY*(e.ctrlKey?.009:.002),-.5,.5)),e.clientX,e.clientY);
+},{passive:false});
+$('query').addEventListener('input',library);
+document.addEventListener('click',e=>{
+ const el=e.target.closest('button');if(!el||$dialog.open||el.disabled)return;
+ if(el.dataset.mode)setOption('view',el.dataset.mode);
+ if(el.dataset.set)setOption(el.dataset.set,el.dataset.val);
+ if(el.dataset.cmd)action(el.dataset.cmd);
+});
+$('inspector').addEventListener('change',e=>{
+ const key=e.target.dataset.field;
+ if(key)setOption(key,e.target.value);
+});
+document.addEventListener('keydown',e=>{
+ if($dialog.open)return;
+ if(e.target.closest('input,select,textarea')){
+  if(e.key==='Enter'&&!e.isComposing)e.target.blur();
+  if(e.key==='Escape'){if(e.target.id==='query'){e.target.value='';library()}else if(e.target instanceof HTMLInputElement)e.target.value=e.target.defaultValue;e.target.blur()}
+  return;
+ }
+ if(e.key==='Escape'){
+  if(drag)finishDrag({pointerId:drag.id,clientX:drag.x,clientY:drag.y},true);
+  chooseTool('select');return;
+ }
+ if(drag)return;
+ if(e.code==='Space'){e.preventDefault();space=true;cursor();return}
+ const k=e.key.toLowerCase();
+ if(e.ctrlKey||e.metaKey){
+  const cmd={z:e.shiftKey?'redo':'undo',y:'redo',d:'copy',s:'save',o:'open'}[k];
+  if(cmd){e.preventDefault();action(cmd)}
+  return;
+ }
+ if(e.altKey)return;
+ if(k==='/'){e.preventDefault();if(innerWidth<=830)switchPanel('library');$('query').focus();return}
+ const op={v:'select',h:'hand',w:'wire',t:'text',r:'rotate',delete:'trash',backspace:'trash','0':'fit','+':'plus','=':'plus','-':'minus','?':'help'}[k];
+ if(op){e.preventDefault();action(op);return}
+ if(['1','2','3'].includes(k)){setOption('view',['board','xray','parts'][Number(k)-1]);return}
+ const dir={arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]}[k];
+ const p=current();
+ if(dir&&p){
+  e.preventDefault();
+  if(bodyOnly&&movableBody(p)){
+   const q={...p,body:plus(bodyOffset(D,p),scale(dir,e.shiftKey?.5:.1)).map(round)};
+   if(boardFit(q))change(()=>Object.assign(p,q));
+   return;
+  }
+  for(let m=1;m<=4;m++){
+   const q=translate(p,scale(dir,p.type==='text'?m*.1:m));
+   if(boardFit(q)){change(()=>Object.assign(p,q));break}
+  }
+ }
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'){space=false;cursor()}});
+window.addEventListener('blur',()=>{space=false;cursor()});
+window.addEventListener('resize',()=>{setPosition();feedback()});
+// Files are local downloads. The SVG stores the project in a text-only metadata element.
+function download(payload,mime,suffix){
+ const blob=payload instanceof Blob?payload:new Blob([payload],{type:mime});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.download=(projectTitle(D).replace(/[\\/:*?"<>|]/g,'_')||tr('面包板'))+suffix;
+ a.href=url;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function dialog(title,body,buttons='',callback=null){
+ $dialog.innerHTML=configHead(title,btn('dismiss',tr('关闭'),'close'))+body+(buttons?'<div class="foot">'+buttons+'</div>':'');
+ $dialog.onclick=e=>{
+  const el=e.target.closest('button');
+  if(!el)return;
+  if(el.dataset.cmd==='dismiss')$dialog.close();
+  else if(callback)callback(el);
+ };
+ $dialog.onkeydown=null;
+ if(!$dialog.open)$dialog.showModal();
+}
+const dismiss=()=>'<button data-cmd="dismiss">'+tr('取消')+'</button>';
+function editName(label,initial,commit,max){
+ dialog(label,'<input id="edit" class="wide" aria-label="'+label+'" maxlength="'+max+'" value="'+esc(initial)+'">',dismiss()+'<button class="primary" id="ok">'+tr('确定')+'</button>',()=>{
+  const val=$('edit').value.trim();if(!val){$('edit').focus();return}
+  $dialog.close();commit(val);
+ });
+ $('edit').focus();$('edit').select();
+ $dialog.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('ok').click()}};
+}
+function loadDrawing(d){
+ resetTool();change(()=>D=d,true);closePanels();toast(formatText(tr('已打开「{0}」，可撤销返回原图'),projectTitle(D)));
+}
+function newDialog(){
+ const options=[blank(),sample(1),sample(2),sample(3)];
+ Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows});
+ dialog(tr('新建图纸'),'<div class="grid">'+options.map((d,i)=>'<button class="template" data-template="'+i+'">'+svgText(d,false,'tpl'+i)+'<span>'+esc(projectTitle(d))+'</span></button>').join('')+'</div><p class="note">'+tr('空白画板沿用当前样式和行数。打开新图会替换本机草稿，可撤销返回。建议先保存需要保留的工程。')+'</p>','',el=>{
+  const i=Number(el.dataset.template);
+  if(i===0)options[0].title=blank().title;
+  $dialog.close();loadDrawing(options[i]);
+ });
+}
+$('import').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';
+ try{
+  if(f.size>12*1024*1024)throw Error(tr('工程文件过大'));
+  let raw=(await f.text()).trim();
+  if(raw.startsWith('<')){
+   const m=raw.match(/<metadata\s+id="breadboard-project">([\s\S]*?)<\/metadata>/);
+   if(!m)throw Error(tr('此 SVG 没有面包板工坊的工程数据'));
+   raw=m[1].replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&amp;/g,'&');
+  }
+  loadDrawing(readProject(JSON.parse(raw)));
+ }catch(err){toast(err instanceof SyntaxError?tr('未能读取工程文件，请检查文件格式'):err.message,4000)}
+});
+// Include any component overhang in the downloaded image, including custom wire bends.
+function exportBounds(){
+ const b=pageBox(D),g=$('drawing').getBBox();
+ const minX=Math.min(b.x,g.x<b.x-.01?g.x-.1:g.x),minY=Math.min(b.y,g.y<b.y-.01?g.y-.1:g.y);
+ const maxX=Math.max(b.x+b.w,g.x+g.width>b.x+b.w+.01?g.x+g.width+.1:g.x+g.width);
+ const maxY=Math.max(b.y+b.h,g.y+g.height>b.y+b.h+.01?g.y+g.height+.1:g.y+g.height);
+ return {x:minX,y:minY,w:maxX-minX,h:maxY-minY};
+}
+function exportDialog(){
+ const b=exportBounds();
+ dialog(tr('导出图像'),'<div class="preview">'+svgText(D,false,'export',40,b)+'</div>'+
+  row(tr('格式'),'<select id="fmt"><option value="svg">'+tr('SVG 矢量图')+'</option><option value="png">'+tr('PNG 位图')+'</option></select>')+
+  '<div id="rasterOptions" hidden>'+row(tr('分辨率'),'<select id="res">'+[30,60,90].map(n=>'<option value="'+n+'" '+(n===60?'selected':'')+'>'+Math.round(b.w*n)+' × '+Math.round(b.h*n)+' px</option>').join('')+'</select>')+'</div>'+
+  '<p class="note" id="exportNote">'+tr('SVG 保留工程数据，可重新打开编辑。')+'</p>',dismiss()+'<button class="primary" id="exportNow">'+icon('download')+tr('导出')+'</button>',async el=>{
+   if(el.id!=='exportNow')return;
+   const svg=$('fmt').value==='svg', name='-'+(D.ed===2?tr('第二版'):tr('第三版'))+'-'+(D.rails===2?tr('双列'):tr('单列'))+'-'+({board:tr('接线图'),parts:tr('取值图'),xray:tr('透视图')})[D.view];
+   if(svg){download(svgText(D,true,'',40,b),'image/svg+xml;charset=utf-8',name+'.svg');$dialog.close();return}
+   el.disabled=true;
+   const n=Number($('res').value),src=URL.createObjectURL(new Blob([svgText(D,false,'',n,b)],{type:'image/svg+xml;charset=utf-8'}));
+   try{
+    const img=new Image();
+    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=src});
+    const cv=document.createElement('canvas');cv.width=Math.round(b.w*n);cv.height=Math.round(b.h*n);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    const png=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));
+    if(!png)throw Error('PNG');
+    download(png,'image/png',name+'.png');$dialog.close();
+   }catch{$('exportNote').textContent=tr('PNG 导出失败，请降低分辨率重试。');el.disabled=false}
+   finally{URL.revokeObjectURL(src)}
+  });
+ $('fmt').onchange=()=>{
+  const png=$('fmt').value==='png';$('rasterOptions').hidden=!png;
+  $('exportNote').textContent=png?tr('PNG 适合插入讲义或分享。请另存工程以保留编辑能力。'):tr('SVG 保留工程数据，可重新打开编辑。');
+ };
+}
+function bomDialog(){
+ const counts=new Map();
+ for(const p of D.items){
+  if(p.type==='text')continue;
+  const name=tr(types[p.type][0]),value=(p.type==='wire'||p.type==='led'?colorLabel(p.color)+' ':'')+p.value+(p.type==='chip'?' DIP-'+p.count:'');
+  const key=JSON.stringify([name,value]);
+  if(!counts.has(key))counts.set(key,[name,value,0]);
+  counts.get(key)[2]++;
+ }
+ const head=[tr('元件'),tr('规格'),tr('数量')],rows=Array.from(counts.values());
+ dialog(tr('元件清单'),'<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(rows.length?'':'<p class="note">'+tr('图纸中暂无元件。')+'</p>'),'<button data-cmd="dismiss">'+tr('关闭')+'</button><button class="primary">'+tr('导出 CSV')+'</button>',()=>{
+  const csv=v=>'"'+String(v).replace(/^([=+@-])/,"'$1").replace(/"/g,'""')+'"';
+  download('\uFEFF'+[head,...rows].map(r=>r.map(csv).join(',')).join('\r\n'),'text/csv;charset=utf-8','-'+tr('元件清单')+'.csv');$dialog.close();
+ });
+}
+function helpDialog(){
+ const lines=[[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('按住空格拖动或按 H。滚轮缩放，按 0 还原。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
+ dialog(tr('操作指南'),'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
+}
+initArtwork();
+initLanguage();
+redraw(true);
+if(!storageOK)toast(tr('浏览器草稿不可用，请用「保存」下载工程'),4500);
+
+})();
+</script>
+</body>
+</html>

@@ -40,8 +40,8 @@ async function test(){
    const s=getComputedStyle(document.querySelector('#sheet'));
    return [w.backgroundColor,w.backgroundImage,s.boxShadow,s.backgroundImage];
   });
-  if(ed)assert.deepEqual(style,[ed===2?'rgb(191, 206, 236)':'rgb(206, 216, 240)','none','none','none']);
-  else{assert.match(style[1],/radial-gradient/);assert.notEqual(style[2],'none')}
+  const color=ed===2?'rgb(191, 206, 236)':ed===3?'rgb(206, 216, 240)':'rgb(255, 255, 255)';
+  assert.deepEqual(style,[color,'none','none','none']);
   return style;
  };
  try{
@@ -49,8 +49,33 @@ async function test(){
   await background(3);await click('[data-set="ed"][data-val="2"]');await background(2);
   await act('minus');await press('h');await drag([6,6],[8,9]);
   await background(2);await shot('panned-blue');await act('fit');await press('v');
-  await click('[data-set="bg"][data-val="white"]');assert.equal((await background())[3],'none');
-  await click('[data-set="bg"][data-val="clear"]');assert.match((await background())[3],/conic-gradient/);
+  await click('[data-set="bg"][data-val="white"]');await background('white');await shot('white');
+  assert.equal(await page.locator('#background button').count(),2);
+  const whiteDraft=await draft();
+  for(const fmt of ['svg','png'])for(const [bg,rgba] of [
+   ['blue',[191,206,236,255]],['white',[255,255,255,255]],['clear',[0,0,0,0]]
+  ]){
+   await act('export');
+   assert.equal(await page.locator('#exportBackground .active').getAttribute('data-export-bg'),'white');
+   await click('[data-export-bg="'+bg+'"]');await page.selectOption('#fmt',fmt);
+   if(fmt==='png')await page.selectOption('#res','30');
+   if(bg==='clear')await shot('export-'+fmt);
+   const file=await saved(()=>click('#exportNow'));
+   const data=fs.readFileSync(file);
+   const image=fmt==='png'?'image/png':'image/svg+xml';
+   const pixels=await page.evaluate(async url=>{
+    const img=new Image();img.src=url;await img.decode();
+    const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;
+    const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+    const pixel=(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data);
+    return [pixel(1,1),pixel(img.width/2,img.height/2)];
+   },'data:'+image+';base64,'+data.toString('base64'));
+   assert.deepEqual(pixels[0],rgba,fmt+' '+bg);
+   assert.equal(pixels[1][3],255,'The board stays opaque');
+   if(fmt==='svg')assert(data.toString().includes('&quot;bg&quot;:&quot;white&quot;'));
+   assert.deepEqual(await draft(),whiteDraft);await background('white');
+  }
+  console.log('OK SVG and PNG pixels for all three backgrounds, project and canvas unchanged');
   await click('[data-set="bg"][data-val="blue"]');await background(2);
   await click('[data-set="ed"][data-val="3"]');await background(3);
   await click('#addBoard');await shot('add');await press('Escape');
@@ -143,6 +168,7 @@ async function test(){
   await load(4);await tap([9,10]);await shot('english');
   await page.locator('#language').selectOption('zh-TW');
   await page.setViewportSize({width:390,height:825});await background(3);await shot('mobile');
+  await act('export');await click('[data-export-bg=clear]');await shot('mobile-preview');await press('Escape');
   await act('library');await click('#addBoard');await shot('mobile-add');
   await click('dialog [data-module=mini]');await act('settings');await shot('mobile-settings');
   assert.equal((await draft()).boards.length,3);assert.deepEqual(errors,[]);

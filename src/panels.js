@@ -119,8 +119,11 @@ function holeDefinition(d){
   box(-.17,-.17,.34,.34,old?'#3b3c41':'#918f8f');
  return '<defs><g id="bb-hole">'+stamp+'</g></defs>';
 }
-function paperColor(d){
- return d.bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
+// Older projects can have a transparent background. Show them on white
+// while keeping their transparent export default until the user changes it.
+const screenBackground=d=>d.bg==='clear'?'white':d.bg;
+function paperColor(d,bg=d.bg){
+ return bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):bg==='white'?'white':'none';
 }
 function liveContacts(d){
  const live=new Set();

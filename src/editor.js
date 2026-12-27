@@ -49,10 +49,7 @@ function inside(pos){
  const b=$sheet.viewBox.baseVal;return pos[0]>=b.x&&pos[0]<=b.x+b.width&&pos[1]>=b.y&&pos[1]<=b.y+b.height;
 }
 function draw(){
- const workspaceEl=$('workspace');
- workspaceEl.classList.toggle('book-blue',D.bg==='blue');
- if(D.bg==='blue')workspaceEl.style.setProperty('--paper-blue',paperColor(D));
- $sheet.classList.toggle('clear',D.bg==='clear');
+ $('workspace').style.setProperty('--paper-color',paperColor(D,screenBackground(D)));
  canvas.draw(D);
  feedback();
 }
@@ -657,7 +654,7 @@ function loadDrawing(d){
 }
 function newDialog(){
  const options=[blank(),sample(1),sample(2),sample(3),unoExample(),externalExample()];
- Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows});
+ Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows,bg:D.bg});
  dialog(tr('新建图纸'),'<div class="grid">'+options.map((d,i)=>'<button class="template" data-template="'+i+'">'+svgText(d,false,'tpl'+i)+'<span>'+esc(projectTitle(d))+'</span></button>').join('')+'</div><p class="note">'+tr('空白画板沿用当前样式和行数。打开新图会替换本机草稿，可撤销返回。建议先保存需要保留的工程。')+'</p>','',el=>{
   const i=Number(el.dataset.template);
   if(i===0)options[0].title=blank().title;
@@ -687,15 +684,21 @@ function exportBounds(){
 }
 function exportDialog(){
  const b=exportBounds();
- dialog(tr('导出图像'),'<div class="preview">'+svgText(D,false,'export',40,b)+'</div>'+
+ let background=D.bg;
+ // Paint the preview on a transparent SVG once. Switching its backdrop
+ // never rebuilds the board, changes the project or adds a history entry.
+ dialog(tr('导出图像'),'<div id="exportPreview" class="preview">'+svgText(D,false,'export',40,b,'clear')+'</div>'+
+  '<div class="export-bg">'+tr('导出背景')+'</div>'+backgroundPicker(true)+
+  '<p class="note">'+tr('仅用于本次导出，画布背景保持不变。')+'</p>'+
   row(tr('格式'),'<select id="fmt"><option value="svg">'+tr('SVG 矢量图')+'</option><option value="png">'+tr('PNG 位图')+'</option></select>')+
   '<div id="rasterOptions" hidden>'+row(tr('分辨率'),'<select id="res">'+[30,60,90].map(n=>'<option value="'+n+'" '+(n===60?'selected':'')+'>'+Math.round(b.w*n)+' × '+Math.round(b.h*n)+' px</option>').join('')+'</select>')+'</div>'+
   '<p class="note" id="exportNote">'+tr('SVG 保留工程数据，可重新打开编辑。')+'</p>',dismiss()+'<button class="primary" id="exportNow">'+icon('download')+tr('导出')+'</button>',async el=>{
+   if(el.dataset.exportBg){previewBackground(el.dataset.exportBg);return}
    if(el.id!=='exportNow')return;
    const svg=$('fmt').value==='svg', name='-'+(D.ed===2?tr('第二版'):tr('第三版'))+'-'+(D.boards?tr('板件'):D.rails===2?tr('双列'):tr('单列'))+'-'+({board:tr('接线图'),parts:tr('取值图'),xray:tr('透视图')})[D.view];
-   if(svg){download(svgText(D,true,'',40,b),'image/svg+xml;charset=utf-8',name+'.svg');$dialog.close();return}
+   if(svg){download(svgText(D,true,'',40,b,background),'image/svg+xml;charset=utf-8',name+'.svg');$dialog.close();return}
    el.disabled=true;
-   const n=Number($('res').value),src=URL.createObjectURL(new Blob([svgText(D,false,'',n,b)],{type:'image/svg+xml;charset=utf-8'}));
+   const n=Number($('res').value),src=URL.createObjectURL(new Blob([svgText(D,false,'',n,b,background)],{type:'image/svg+xml;charset=utf-8'}));
    try{
     const img=new Image();
     await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=src});
@@ -707,6 +710,17 @@ function exportDialog(){
    }catch{$('exportNote').textContent=tr('PNG 导出失败，请降低分辨率重试。');el.disabled=false}
    finally{URL.revokeObjectURL(src)}
   });
+ function previewBackground(value){
+  background=value;
+  const image=$('exportPreview').querySelector('svg');
+  image.classList.toggle('checker',value==='clear');
+  image.style.backgroundColor=value==='clear'?'':paperColor(D,value);
+  for(const button of $('exportBackground').querySelectorAll('button')){
+   const on=button.dataset.exportBg===value;
+   button.classList.toggle('active',on);button.setAttribute('aria-pressed',on);
+  }
+ }
+ previewBackground(background);
  $('fmt').onchange=()=>{
   const png=$('fmt').value==='png';$('rasterOptions').hidden=!png;
   $('exportNote').textContent=png?tr('PNG 适合插入讲义或分享。请另存工程以保留编辑能力。'):tr('SVG 保留工程数据，可重新打开编辑。');

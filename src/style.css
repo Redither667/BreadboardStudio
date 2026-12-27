@@ -57,7 +57,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 .tile.active{box-shadow:0 0 0 1px var(--green) inset}
 .tile svg{width:78px;height:45px;max-width:100%;pointer-events:none}
 .tile:active{cursor:grabbing}
-#workspace{overflow:hidden;min-width:0;position:relative;background-color:#f3f5f5;background-image:radial-gradient(#d6dddc .82px,transparent .98px);background-size:18px 18px;background-position:center}
+#workspace{overflow:hidden;min-width:0;position:relative;background:var(--paper-color,#ced8f0)}
 .bar{position:absolute;display:flex;align-items:center;justify-content:center;gap:3px;left:50%;transform:translateX(-50%);z-index:1;background:#fff;border:1px solid #dce2e2;box-shadow:var(--shadow);border-radius:11px;padding:5px}
 #tools{top:17px;color:#465359}
 #tools .sep{height:20px;width:1px;background:var(--border);margin:0 5px}
@@ -67,12 +67,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 #views button.active{color:white;background:var(--green);font-weight:500}
 #views svg{width:16px;height:16px}
 #stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
-#sheet{position:absolute;display:block;box-shadow:0 2px 6px #20323b0d,0 9px 24px #20323b12;overflow:visible}
-@media screen{
- #workspace.book-blue{background:var(--paper-blue)}
- #workspace.book-blue #sheet{box-shadow:none}
-}
-#sheet.clear{background-size:16px 16px;background-image:conic-gradient(#f4f4f4 25%,#fff 0 50%,#f4f4f4 0 75%,#fff 0)}
+#sheet{position:absolute;display:block;overflow:visible}
 #drawing g[data-part]{cursor:move}
 #drawing g[data-label]{cursor:grab}
 #drawing use,#drawing defs{pointer-events:none}
@@ -115,11 +110,11 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 .paints{display:flex;gap:9px;align-items:center;margin:12px 2px 1px;flex-wrap:wrap}
 .paint{width:22px;height:22px;border-radius:50%;border:1px solid #0002;padding:0;box-shadow:inset 0 0 0 1px #ffffff26}
 .paint.active{outline:1.5px solid var(--green);outline-offset:2px}
-#background{display:flex;align-items:center;gap:7px}
-#background button{padding:0 10px;gap:7px;height:31px;font-size:12px;border:1px solid #dee3e2;flex:1}
-#background button.active{border-color:#5b9d8d;background:#edf8f4}
-#background b{border:1px solid #0002;width:14px;height:14px;border-radius:50%}
-#background .clear{background:conic-gradient(#d5dad9 25%,white 0 50%,#d5dad9 0 75%,white 0)}
+.background-options{display:flex;align-items:center;gap:7px}
+.background-options button{transition:none;padding:0 10px;gap:7px;height:31px;font-size:12px;border:1px solid #dee3e2;flex:1}
+.background-options button.active{border-color:#5b9d8d;background:#edf8f4}
+.background-options b{border:1px solid #0002;width:14px;height:14px;border-radius:50%}
+.background-options .clear{background:conic-gradient(#d5dad9 25%,white 0 50%,#d5dad9 0 75%,white 0)}
 .bomlink{padding:13px 17px;border-top:1px solid var(--border)}
 .bomlink button{border:1px solid #dfe6e4;width:100%;justify-content:flex-start;font-size:13px;height:36px}
 .bomlink i:last-child{margin-left:auto}
@@ -148,8 +143,13 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:21px}
 dialog .foot button{min-width:78px}
 dialog input.wide{width:100%;height:39px}
 dialog p{color:#586767;font-size:13px;line-height:1.7}
-dialog .preview{display:flex;align-items:center;justify-content:center;background:#f2f5f5;border-radius:8px;overflow:hidden;padding:10px}
-dialog .preview svg{height:182px;width:100%;display:block}
+dialog .preview{height:202px;display:flex;align-items:center;justify-content:center;background:#f2f5f5;border-radius:8px;overflow:hidden;padding:10px}
+dialog .preview svg{width:auto;height:auto;max-width:100%;max-height:100%;display:block}
+dialog .preview svg.checker{background:conic-gradient(#d9dfde 25%,#fff 0 50%,#d9dfde 0 75%,#fff 0) 0 0/14px 14px}
+dialog .export-bg{margin:13px 0 7px;font-size:13px;color:#485658}
+dialog .background-options button{height:35px}
+@media(max-width:440px){dialog .background-options{gap:4px}dialog .background-options button{padding:0 4px;gap:4px;font-size:11px}}
+@media(max-height:650px){dialog .preview{height:138px}}
 dialog .template{border:1px solid var(--border);flex-direction:column;height:154px;gap:6px;width:100%;padding:8px;font-size:13px}
 dialog .template:hover{border-color:var(--green)}
 .template svg{height:111px;width:100%}
@@ -161,7 +161,7 @@ dialog .guide{display:grid;grid-template-columns:114px 1fr;gap:13px 10px;color:#
 .guide b{font-weight:550;color:#142c2d}
 .closeSide,#tools .openSide{display:none}
 @media(min-width:1550px){:root{--left:248px;--right:292px}.tile{height:91px}.tile svg{height:52px}.block{padding:22px}.edition svg{height:77px}}
-@media(max-width:1100px){:root{--left:192px;--right:239px}.block{padding:16px 13px}#tiles{padding:0 11px 10px}.grid{gap:6px}.tile{height:75px}.tile svg{width:69px;height:39px}#tools{gap:0}#tools .sep{margin:0 4px}#saved{display:none}#background button{padding:0 5px}.bar{padding:4px}header{gap:12px}}
+@media(max-width:1100px){:root{--left:192px;--right:239px}.block{padding:16px 13px}#tiles{padding:0 11px 10px}.grid{gap:6px}.tile{height:75px}.tile svg{width:69px;height:39px}#tools{gap:0}#tools .sep{margin:0 4px}#saved{display:none}.background-options button{padding:0 5px}.bar{padding:4px}header{gap:12px}}
 @media(max-width:930px){#tools .optional{display:none}#tools .iconbtn{width:31px}#views button{padding:0 10px}nav button:not(.primary) span{display:none}#stats{display:none}}
 @media(max-width:830px){:root{--left:218px;--right:260px}main{display:block}#workspace{height:100%;width:100%}aside{display:none;position:absolute;top:0;bottom:0;box-shadow:0 0 20px #2436321c}#library{left:0;width:var(--left)}#settings{right:0;width:var(--right)}aside.visible,.closeSide,#tools .openSide{display:flex}header{padding:0 12px}#nameBtn{padding:0}#name{max-width:32vw}#position{display:none}#hint{font-size:11px}footer{padding:0 9px}#hint svg{display:none}}
 @media(max-width:570px){body{grid-template-rows:54px 1fr 32px}.brand h1,.document:before,#nameBtn svg{display:none}.brand svg{width:30px}nav{gap:0}nav button{width:32px;padding:0}nav button.primary{width:auto;gap:4px;font-size:12px;padding:0 9px;margin-left:5px;height:33px}nav .primary i:last-child{display:none}#nameBtn{font-size:13px}#tools .smallhide,#tools .sep{display:none}#tools .iconbtn{width:29px}#tools #scaleBtn{min-width:39px}#tools{top:12px}#views{bottom:11px}footer{gap:4px}#hint{display:block;text-overflow:ellipsis}}
@@ -180,7 +180,7 @@ dialog .guide{display:grid;grid-template-columns:114px 1fr;gap:13px 10px;color:#
 :lang(en) .seg button{padding:0 4px;font-size:11px}
 :lang(en) .template{white-space:normal}
 :lang(en) .template span{min-height:32px}
-:lang(en) #background button{font-size:11px;padding:0 4px;gap:4px}
+:lang(en) .background-options button{font-size:11px;padding:0 4px;gap:4px}
 @media(min-width:1101px){:root:lang(en){--right:282px}}
 @media(max-width:1160px){#saved{display:none}header{gap:12px;padding:0 10px}}
 @media(max-width:970px){.language{margin-right:0}nav button:not(.primary) span{display:none}}

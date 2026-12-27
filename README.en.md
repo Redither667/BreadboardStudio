@@ -16,6 +16,8 @@ The editor starts in the first supported browser language. Switch between Englis
 
 Capacitor sizes follow capacitance unless you override them. The small and medium limits are 10 nF and 100 nF for ceramics, 10 μF and 100 μF for electrolytics. Each chip starts with a shallow notch, independently of its pin count.
 
+Choose **Book blue** or **White** under **Canvas background** to fill the workspace. Each SVG or PNG export can use book blue, white or transparency independently. The checkerboard appears only in the preview. Older transparent projects display on white and default to transparent export.
+
 ## Multiple boards and Arduino
 
 Try the editable [Uno and mini breadboard](docs/examples/uno.svg) and [external part](docs/examples/external.svg) drawings in **New** or open either SVG in the editor.

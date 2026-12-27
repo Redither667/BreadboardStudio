@@ -65,7 +65,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 .tile.active{box-shadow:0 0 0 1px var(--green) inset}
 .tile svg{width:78px;height:45px;max-width:100%;pointer-events:none}
 .tile:active{cursor:grabbing}
-#workspace{overflow:hidden;min-width:0;position:relative;background-color:#f3f5f5;background-image:radial-gradient(#d6dddc .82px,transparent .98px);background-size:18px 18px;background-position:center}
+#workspace{overflow:hidden;min-width:0;position:relative;background:var(--paper-color,#ced8f0)}
 .bar{position:absolute;display:flex;align-items:center;justify-content:center;gap:3px;left:50%;transform:translateX(-50%);z-index:1;background:#fff;border:1px solid #dce2e2;box-shadow:var(--shadow);border-radius:11px;padding:5px}
 #tools{top:17px;color:#465359}
 #tools .sep{height:20px;width:1px;background:var(--border);margin:0 5px}
@@ -75,12 +75,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 #views button.active{color:white;background:var(--green);font-weight:500}
 #views svg{width:16px;height:16px}
 #stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
-#sheet{position:absolute;display:block;box-shadow:0 2px 6px #20323b0d,0 9px 24px #20323b12;overflow:visible}
-@media screen{
- #workspace.book-blue{background:var(--paper-blue)}
- #workspace.book-blue #sheet{box-shadow:none}
-}
-#sheet.clear{background-size:16px 16px;background-image:conic-gradient(#f4f4f4 25%,#fff 0 50%,#f4f4f4 0 75%,#fff 0)}
+#sheet{position:absolute;display:block;overflow:visible}
 #drawing g[data-part]{cursor:move}
 #drawing g[data-label]{cursor:grab}
 #drawing use,#drawing defs{pointer-events:none}
@@ -123,11 +118,11 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 .paints{display:flex;gap:9px;align-items:center;margin:12px 2px 1px;flex-wrap:wrap}
 .paint{width:22px;height:22px;border-radius:50%;border:1px solid #0002;padding:0;box-shadow:inset 0 0 0 1px #ffffff26}
 .paint.active{outline:1.5px solid var(--green);outline-offset:2px}
-#background{display:flex;align-items:center;gap:7px}
-#background button{padding:0 10px;gap:7px;height:31px;font-size:12px;border:1px solid #dee3e2;flex:1}
-#background button.active{border-color:#5b9d8d;background:#edf8f4}
-#background b{border:1px solid #0002;width:14px;height:14px;border-radius:50%}
-#background .clear{background:conic-gradient(#d5dad9 25%,white 0 50%,#d5dad9 0 75%,white 0)}
+.background-options{display:flex;align-items:center;gap:7px}
+.background-options button{transition:none;padding:0 10px;gap:7px;height:31px;font-size:12px;border:1px solid #dee3e2;flex:1}
+.background-options button.active{border-color:#5b9d8d;background:#edf8f4}
+.background-options b{border:1px solid #0002;width:14px;height:14px;border-radius:50%}
+.background-options .clear{background:conic-gradient(#d5dad9 25%,white 0 50%,#d5dad9 0 75%,white 0)}
 .bomlink{padding:13px 17px;border-top:1px solid var(--border)}
 .bomlink button{border:1px solid #dfe6e4;width:100%;justify-content:flex-start;font-size:13px;height:36px}
 .bomlink i:last-child{margin-left:auto}
@@ -156,8 +151,13 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:21px}
 dialog .foot button{min-width:78px}
 dialog input.wide{width:100%;height:39px}
 dialog p{color:#586767;font-size:13px;line-height:1.7}
-dialog .preview{display:flex;align-items:center;justify-content:center;background:#f2f5f5;border-radius:8px;overflow:hidden;padding:10px}
-dialog .preview svg{height:182px;width:100%;display:block}
+dialog .preview{height:202px;display:flex;align-items:center;justify-content:center;background:#f2f5f5;border-radius:8px;overflow:hidden;padding:10px}
+dialog .preview svg{width:auto;height:auto;max-width:100%;max-height:100%;display:block}
+dialog .preview svg.checker{background:conic-gradient(#d9dfde 25%,#fff 0 50%,#d9dfde 0 75%,#fff 0) 0 0/14px 14px}
+dialog .export-bg{margin:13px 0 7px;font-size:13px;color:#485658}
+dialog .background-options button{height:35px}
+@media(max-width:440px){dialog .background-options{gap:4px}dialog .background-options button{padding:0 4px;gap:4px;font-size:11px}}
+@media(max-height:650px){dialog .preview{height:138px}}
 dialog .template{border:1px solid var(--border);flex-direction:column;height:154px;gap:6px;width:100%;padding:8px;font-size:13px}
 dialog .template:hover{border-color:var(--green)}
 .template svg{height:111px;width:100%}
@@ -169,7 +169,7 @@ dialog .guide{display:grid;grid-template-columns:114px 1fr;gap:13px 10px;color:#
 .guide b{font-weight:550;color:#142c2d}
 .closeSide,#tools .openSide{display:none}
 @media(min-width:1550px){:root{--left:248px;--right:292px}.tile{height:91px}.tile svg{height:52px}.block{padding:22px}.edition svg{height:77px}}
-@media(max-width:1100px){:root{--left:192px;--right:239px}.block{padding:16px 13px}#tiles{padding:0 11px 10px}.grid{gap:6px}.tile{height:75px}.tile svg{width:69px;height:39px}#tools{gap:0}#tools .sep{margin:0 4px}#saved{display:none}#background button{padding:0 5px}.bar{padding:4px}header{gap:12px}}
+@media(max-width:1100px){:root{--left:192px;--right:239px}.block{padding:16px 13px}#tiles{padding:0 11px 10px}.grid{gap:6px}.tile{height:75px}.tile svg{width:69px;height:39px}#tools{gap:0}#tools .sep{margin:0 4px}#saved{display:none}.background-options button{padding:0 5px}.bar{padding:4px}header{gap:12px}}
 @media(max-width:930px){#tools .optional{display:none}#tools .iconbtn{width:31px}#views button{padding:0 10px}nav button:not(.primary) span{display:none}#stats{display:none}}
 @media(max-width:830px){:root{--left:218px;--right:260px}main{display:block}#workspace{height:100%;width:100%}aside{display:none;position:absolute;top:0;bottom:0;box-shadow:0 0 20px #2436321c}#library{left:0;width:var(--left)}#settings{right:0;width:var(--right)}aside.visible,.closeSide,#tools .openSide{display:flex}header{padding:0 12px}#nameBtn{padding:0}#name{max-width:32vw}#position{display:none}#hint{font-size:11px}footer{padding:0 9px}#hint svg{display:none}}
 @media(max-width:570px){body{grid-template-rows:54px 1fr 32px}.brand h1,.document:before,#nameBtn svg{display:none}.brand svg{width:30px}nav{gap:0}nav button{width:32px;padding:0}nav button.primary{width:auto;gap:4px;font-size:12px;padding:0 9px;margin-left:5px;height:33px}nav .primary i:last-child{display:none}#nameBtn{font-size:13px}#tools .smallhide,#tools .sep{display:none}#tools .iconbtn{width:29px}#tools #scaleBtn{min-width:39px}#tools{top:12px}#views{bottom:11px}footer{gap:4px}#hint{display:block;text-overflow:ellipsis}}
@@ -188,7 +188,7 @@ dialog .guide{display:grid;grid-template-columns:114px 1fr;gap:13px 10px;color:#
 :lang(en) .seg button{padding:0 4px;font-size:11px}
 :lang(en) .template{white-space:normal}
 :lang(en) .template span{min-height:32px}
-:lang(en) #background button{font-size:11px;padding:0 4px;gap:4px}
+:lang(en) .background-options button{font-size:11px;padding:0 4px;gap:4px}
 @media(min-width:1101px){:root:lang(en){--right:282px}}
 @media(max-width:1160px){#saved{display:none}header{gap:12px;padding:0 10px}}
 @media(max-width:970px){.language{margin-right:0}nav button:not(.primary) span{display:none}}
@@ -451,9 +451,11 @@ const messages={
  "电源文字": ["電源文字","Supply label"],
  "元件参数": ["元件參數","Values"],
  "元件位号": ["元件編號","References"],
- "图纸背景": ["圖紙背景","Background"],
+ "画布背景": ["畫布背景","Canvas background"],
+ "导出背景": ["匯出背景","Export background"],
+ "仅用于本次导出，画布背景保持不变。": ["僅用於本次匯出，畫布背景保持不變。","Applies only to this export. The canvas stays as it is."],
  "书本蓝": ["書本藍","Book blue"],
- "透明": ["透明","Clear"],
+ "透明": ["透明","Transparent"],
  "取消选择": ["取消選取","Deselect"],
  "导线颜色": ["導線顏色","Wire color"],
  "重新布线": ["重新佈線","Reroute"],
@@ -1939,10 +1941,13 @@ function art(d){
  }
  return definitions(content)+content+labels;
 }
-function svgText(d,metadata=true,scope='',mult=40,bounds=null){
+function svgText(d,metadata=true,scope='',mult=40,bounds=null,background=d.bg){
+ // The downloadable artwork can use a different color from the editable
+ // project stored in metadata. The checkerboard belongs only to the preview.
+ const drawing=background===d.bg?d:{...d,bg:background};
  const {x,y,w,h}=bounds||pageBox(d);
  const json=metadata?'<metadata id="breadboard-project">'+esc(JSON.stringify(d))+'</metadata>':'';
- const content=(bounds?box(x,y,w,h,paperColor(d)):'')+art(d);
+ const content=(bounds?box(x,y,w,h,paperColor(drawing)):'')+art(drawing);
  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+Math.round(w*mult)+'" height="'+Math.round(h*mult)+'" viewBox="'+[x,y,w,h].join(' ')+'"><title>'+esc(projectTitle(d))+'</title>'+json+(scope?namespaced(content,scope):content)+'</svg>';
 }
 
@@ -2067,8 +2072,11 @@ function holeDefinition(d){
   box(-.17,-.17,.34,.34,old?'#3b3c41':'#918f8f');
  return '<defs><g id="bb-hole">'+stamp+'</g></defs>';
 }
-function paperColor(d){
- return d.bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
+// Older projects can have a transparent background. Show them on white
+// while keeping their transparent export default until the user changes it.
+const screenBackground=d=>d.bg==='clear'?'white':d.bg;
+function paperColor(d,bg=d.bg){
+ return bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):bg==='white'?'white':'none';
 }
 function liveContacts(d){
  const live=new Set();
@@ -2260,7 +2268,19 @@ function boardSettings(){
  row(tr('电源标记'),sw('power',D.power,tr('电源标记')))+
  (D.power?row(tr('电源文字'),field('voltage',D.voltage,18,'aria-label="'+tr('电源文字')+'"')):'')+
  row(tr('元件标签'),choose('labels',D.labels,[['auto',tr('跟随版式')],['show',tr('元件参数')],['ref',tr('元件位号')],['hide',tr('隐藏')]]))+
- '</section><section class="block">'+configHead(tr('图纸背景'))+'<div id="background">'+[['blue',tr('书本蓝'),D.ed===2?'#bfceec':'#ced8f0'],['white',tr('白色'),'white'],['clear',tr('透明'),'']].map(([v,label,c])=>'<button class="'+activate(D.bg===v)+'" data-set="bg" data-val="'+v+'"><b style="'+(c?'background:'+c:'')+'" class="'+v+'"></b>'+label+'</button>').join('')+'</div></section>';
+ '</section><section class="block">'+configHead(tr('画布背景'))+backgroundPicker(false)+'</section>';
+}
+function backgroundPicker(exporting){
+ const keys=exporting?['blue','white','clear']:['blue','white'];
+ const current=exporting?D.bg:screenBackground(D);
+ const title=tr(exporting?'导出背景':'画布背景');
+ const opts=keys.map(key=>{
+  const selected=current===key,swatch=paperColor(D,key);
+  const attr=exporting?'data-export-bg="'+key+'"':'data-set="bg" data-val="'+key+'"';
+  return '<button '+attr+' aria-pressed="'+selected+'" class="'+activate(selected)+'"><b class="'+key+'" '+
+   (key==='clear'?'':'style="background:'+swatch+'"')+'></b>'+tr({blue:'书本蓝',white:'白色',clear:'透明'}[key])+'</button>';
+ });
+ return '<div id="'+(exporting?'exportBackground':'background')+'" role="group" aria-label="'+title+'" class="background-options">'+opts.join('')+'</div>';
 }
 function properties(p){
  const t=p.type;
@@ -2785,10 +2805,7 @@ function inside(pos){
  const b=$sheet.viewBox.baseVal;return pos[0]>=b.x&&pos[0]<=b.x+b.width&&pos[1]>=b.y&&pos[1]<=b.y+b.height;
 }
 function draw(){
- const workspaceEl=$('workspace');
- workspaceEl.classList.toggle('book-blue',D.bg==='blue');
- if(D.bg==='blue')workspaceEl.style.setProperty('--paper-blue',paperColor(D));
- $sheet.classList.toggle('clear',D.bg==='clear');
+ $('workspace').style.setProperty('--paper-color',paperColor(D,screenBackground(D)));
  canvas.draw(D);
  feedback();
 }
@@ -3393,7 +3410,7 @@ function loadDrawing(d){
 }
 function newDialog(){
  const options=[blank(),sample(1),sample(2),sample(3),unoExample(),externalExample()];
- Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows});
+ Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows,bg:D.bg});
  dialog(tr('新建图纸'),'<div class="grid">'+options.map((d,i)=>'<button class="template" data-template="'+i+'">'+svgText(d,false,'tpl'+i)+'<span>'+esc(projectTitle(d))+'</span></button>').join('')+'</div><p class="note">'+tr('空白画板沿用当前样式和行数。打开新图会替换本机草稿，可撤销返回。建议先保存需要保留的工程。')+'</p>','',el=>{
   const i=Number(el.dataset.template);
   if(i===0)options[0].title=blank().title;
@@ -3423,15 +3440,21 @@ function exportBounds(){
 }
 function exportDialog(){
  const b=exportBounds();
- dialog(tr('导出图像'),'<div class="preview">'+svgText(D,false,'export',40,b)+'</div>'+
+ let background=D.bg;
+ // Paint the preview on a transparent SVG once. Switching its backdrop
+ // never rebuilds the board, changes the project or adds a history entry.
+ dialog(tr('导出图像'),'<div id="exportPreview" class="preview">'+svgText(D,false,'export',40,b,'clear')+'</div>'+
+  '<div class="export-bg">'+tr('导出背景')+'</div>'+backgroundPicker(true)+
+  '<p class="note">'+tr('仅用于本次导出，画布背景保持不变。')+'</p>'+
   row(tr('格式'),'<select id="fmt"><option value="svg">'+tr('SVG 矢量图')+'</option><option value="png">'+tr('PNG 位图')+'</option></select>')+
   '<div id="rasterOptions" hidden>'+row(tr('分辨率'),'<select id="res">'+[30,60,90].map(n=>'<option value="'+n+'" '+(n===60?'selected':'')+'>'+Math.round(b.w*n)+' × '+Math.round(b.h*n)+' px</option>').join('')+'</select>')+'</div>'+
   '<p class="note" id="exportNote">'+tr('SVG 保留工程数据，可重新打开编辑。')+'</p>',dismiss()+'<button class="primary" id="exportNow">'+icon('download')+tr('导出')+'</button>',async el=>{
+   if(el.dataset.exportBg){previewBackground(el.dataset.exportBg);return}
    if(el.id!=='exportNow')return;
    const svg=$('fmt').value==='svg', name='-'+(D.ed===2?tr('第二版'):tr('第三版'))+'-'+(D.boards?tr('板件'):D.rails===2?tr('双列'):tr('单列'))+'-'+({board:tr('接线图'),parts:tr('取值图'),xray:tr('透视图')})[D.view];
-   if(svg){download(svgText(D,true,'',40,b),'image/svg+xml;charset=utf-8',name+'.svg');$dialog.close();return}
+   if(svg){download(svgText(D,true,'',40,b,background),'image/svg+xml;charset=utf-8',name+'.svg');$dialog.close();return}
    el.disabled=true;
-   const n=Number($('res').value),src=URL.createObjectURL(new Blob([svgText(D,false,'',n,b)],{type:'image/svg+xml;charset=utf-8'}));
+   const n=Number($('res').value),src=URL.createObjectURL(new Blob([svgText(D,false,'',n,b,background)],{type:'image/svg+xml;charset=utf-8'}));
    try{
     const img=new Image();
     await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=src});
@@ -3443,6 +3466,17 @@ function exportDialog(){
    }catch{$('exportNote').textContent=tr('PNG 导出失败，请降低分辨率重试。');el.disabled=false}
    finally{URL.revokeObjectURL(src)}
   });
+ function previewBackground(value){
+  background=value;
+  const image=$('exportPreview').querySelector('svg');
+  image.classList.toggle('checker',value==='clear');
+  image.style.backgroundColor=value==='clear'?'':paperColor(D,value);
+  for(const button of $('exportBackground').querySelectorAll('button')){
+   const on=button.dataset.exportBg===value;
+   button.classList.toggle('active',on);button.setAttribute('aria-pressed',on);
+  }
+ }
+ previewBackground(background);
  $('fmt').onchange=()=>{
   const png=$('fmt').value==='png';$('rasterOptions').hidden=!png;
   $('exportNote').textContent=png?tr('PNG 适合插入讲义或分享。请另存工程以保留编辑能力。'):tr('SVG 保留工程数据，可重新打开编辑。');

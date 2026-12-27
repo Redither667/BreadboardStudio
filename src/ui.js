@@ -134,7 +134,19 @@ function boardSettings(){
  row(tr('电源标记'),sw('power',D.power,tr('电源标记')))+
  (D.power?row(tr('电源文字'),field('voltage',D.voltage,18,'aria-label="'+tr('电源文字')+'"')):'')+
  row(tr('元件标签'),choose('labels',D.labels,[['auto',tr('跟随版式')],['show',tr('元件参数')],['ref',tr('元件位号')],['hide',tr('隐藏')]]))+
- '</section><section class="block">'+configHead(tr('图纸背景'))+'<div id="background">'+[['blue',tr('书本蓝'),D.ed===2?'#bfceec':'#ced8f0'],['white',tr('白色'),'white'],['clear',tr('透明'),'']].map(([v,label,c])=>'<button class="'+activate(D.bg===v)+'" data-set="bg" data-val="'+v+'"><b style="'+(c?'background:'+c:'')+'" class="'+v+'"></b>'+label+'</button>').join('')+'</div></section>';
+ '</section><section class="block">'+configHead(tr('画布背景'))+backgroundPicker(false)+'</section>';
+}
+function backgroundPicker(exporting){
+ const keys=exporting?['blue','white','clear']:['blue','white'];
+ const current=exporting?D.bg:screenBackground(D);
+ const title=tr(exporting?'导出背景':'画布背景');
+ const opts=keys.map(key=>{
+  const selected=current===key,swatch=paperColor(D,key);
+  const attr=exporting?'data-export-bg="'+key+'"':'data-set="bg" data-val="'+key+'"';
+  return '<button '+attr+' aria-pressed="'+selected+'" class="'+activate(selected)+'"><b class="'+key+'" '+
+   (key==='clear'?'':'style="background:'+swatch+'"')+'></b>'+tr({blue:'书本蓝',white:'白色',clear:'透明'}[key])+'</button>';
+ });
+ return '<div id="'+(exporting?'exportBackground':'background')+'" role="group" aria-label="'+title+'" class="background-options">'+opts.join('')+'</div>';
 }
 function properties(p){
  const t=p.type;

@@ -380,9 +380,12 @@ function art(d){
  }
  return definitions(content)+content+labels;
 }
-function svgText(d,metadata=true,scope='',mult=40,bounds=null){
+function svgText(d,metadata=true,scope='',mult=40,bounds=null,background=d.bg){
+ // The downloadable artwork can use a different color from the editable
+ // project stored in metadata. The checkerboard belongs only to the preview.
+ const drawing=background===d.bg?d:{...d,bg:background};
  const {x,y,w,h}=bounds||pageBox(d);
  const json=metadata?'<metadata id="breadboard-project">'+esc(JSON.stringify(d))+'</metadata>':'';
- const content=(bounds?box(x,y,w,h,paperColor(d)):'')+art(d);
+ const content=(bounds?box(x,y,w,h,paperColor(drawing)):'')+art(drawing);
  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+Math.round(w*mult)+'" height="'+Math.round(h*mult)+'" viewBox="'+[x,y,w,h].join(' ')+'"><title>'+esc(projectTitle(d))+'</title>'+json+(scope?namespaced(content,scope):content)+'</svg>';
 }

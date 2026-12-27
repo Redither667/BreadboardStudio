@@ -154,14 +154,15 @@ async function test(){
   assert.ok((await state()).items[3].body);
   await act('text');await page.mouse.click(...await pos(9,16));
   await page.locator('#edit').fill('中文 <标签> & " A');await press('Enter');
-  await press('Escape');await option('bg','clear');
+  await press('Escape');await option('bg','white');
   const orig=await state();
   await page.reload();assert.equal(await page.locator('#drawing [data-part]:not([data-label])').count(),5);
   await down(()=>act('save'),'demo.json');
-  await act('export');await down(()=>click('#exportNow'),'demo.svg');
+  await act('export');await click('[data-export-bg=clear]');await down(()=>click('#exportNow'),'demo.svg');
   const exported=fs.readFileSync(name('demo.svg'),'utf8');
   assert.ok(exported.includes('<metadata')&&!exported.includes('<image')&&!exported.includes('data-handle')&&!exported.includes('data-part'));
-  await act('export');await page.locator('#fmt').selectOption('png');await down(()=>click('#exportNow'),'demo.png');
+  await act('export');await click('[data-export-bg=clear]');await page.locator('#fmt').selectOption('png');await down(()=>click('#exportNow'),'demo.png');
+  assert.deepEqual(await state(),orig);
   await act('bom');await down(()=>click('dialog .primary'),'list.csv');
   for(const file of ['demo.json','demo.svg']){
    await load(0);await page.locator('#import').setInputFiles(name(file));

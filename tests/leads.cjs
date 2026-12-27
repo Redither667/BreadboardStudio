@@ -5,15 +5,32 @@ module.exports=async function visibleLeads(browser){
  const src=['locale','model','boards','artwork','profiles','render','more','panels'].map(file=>fs.readFileSync(path.join(__dirname,'../src',file+'.js'),'utf8')).join('\n');
  const page=await browser.newPage();
  const result=await page.evaluate(source=>{
-  const {blank,makePart,partArt}=Function(source+'\nreturn {blank,makePart,partArt}')();
+  const {blank,makePart,partArt,axialTypes}=Function(source+'\nreturn {blank,makePart,partArt,axialTypes}')();
   document.body.innerHTML='<svg width="700" height="700" viewBox="0 0 14 14"></svg>';
   const svg=document.querySelector('svg'),hidden=[];
-  let count=0;
+  let count=0,dimensions=0;
+  // Compare the drawn shell including its color bands, independently of
+  // where its leads end. Test automatic and hand-placed bodies.
+  for(const ed of [2,3])for(const type of axialTypes){
+   const d={...blank(),ed};
+   let normal;
+   for(const span of [6,4,3,2,1])for(const body of [undefined,[.4,-1.3]]){
+    const p=makePart(d,type,[2,5],[2+span,5],{body});
+    svg.innerHTML=partArt(d,p);
+    const shell=svg.firstElementChild.querySelector('g');
+    const {width,height}=shell.getBoundingClientRect();
+    normal??={width,height};
+    if(width<30||Math.abs(width-normal.width)>.01||Math.abs(height-normal.height)>.01)
+     throw Error('Changed package geometry: '+[ed,type,span,body]);
+    dimensions++;
+   }
+  }
   const spans=[];
   for(let x=-4;x<=4;x++)for(let y=-4;y<=4;y++)if(x||y)spans.push([x,y]);
-  for(const ed of [2,3])for(const type of ['led','phototransistor','ceramic','electrolytic']){
+  const types=['led','phototransistor','ceramic','electrolytic','resistor','diode','signal','reed','ldr','thermistor','speaker','microphone','buzzer'];
+  for(const ed of [2,3])for(const type of types){
    const d={...blank(),ed};
-   for(const pack of ['led','phototransistor'].includes(type)?['S']:['S','M','L'])for(const side of [-1,1]){
+   for(const pack of ['ceramic','electrolytic'].includes(type)?['S','M','L']:['S'])for(const side of [-1,1]){
     for(const [x,y] of spans){
      const p=makePart(d,type,[6,6],[6+x,6+y],{side,pack});
      svg.innerHTML=partArt(d,p);
@@ -27,9 +44,9 @@ module.exports=async function visibleLeads(browser){
     }
    }
   }
-  return {hidden,count};
+  return {hidden,count,dimensions};
  },src);
  await page.close();
- assert.equal(result.hidden.length,0,'Hidden tips: '+JSON.stringify(result.hidden.slice(0,18)));
- console.log('OK',result.count,'visible lead tips in Chrome');
+ assert.equal(result.hidden.length,0,'Hidden tips: '+JSON.stringify([...new Set(result.hidden.map(row=>row[1]))])+' '+JSON.stringify(result.hidden.slice(0,12)));
+ console.log('OK',result.count,'visible lead tips and',result.dimensions,'fixed-size shells in Chrome');
 };

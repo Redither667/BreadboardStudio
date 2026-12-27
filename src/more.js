@@ -32,7 +32,8 @@ const terminalNames={
 };
 const extraRigid=['hall','encoder','toggle','opto','latch','pushbutton','dipswitch','header','lightbar'];
 const moreParts=[...extraRigid,'microphone','buzzer','battery','reed'];
-const caseClearance={encoder:3.45,hall:1.31,microphone:1.72,buzzer:2.61,battery:3.21,reed:2.44};
+const caseClearance={encoder:3.45,hall:1.31,microphone:1.72,buzzer:2.61,battery:3.21,
+ reed:2.68,resistor:1.69,diode:1.97,signal:1.97,ldr:1.02,speaker:3.27,thermistor:1.11};
 const polarized=['led','electrolytic','microphone','battery','buzzer'];
 function extraBodyOffset(d,p){
  const t=p.type,sign=p.side||-1;
@@ -50,7 +51,7 @@ function extraBodyOffset(d,p){
  }
  if(t==='microphone'||t==='buzzer'){
   const r=dist(project(d,p.a),project(d,p.b))/2;
-  const reach=t==='microphone'?1.59:2.44;
+  const reach=t==='microphone'?1.66:2.46;
   const lift=Math.sqrt(Math.max(0,reach**2-r**2));
   return orient([0,round(lift)*sign],pinAngle(d,p));
  }

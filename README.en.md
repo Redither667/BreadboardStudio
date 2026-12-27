@@ -40,6 +40,8 @@ Search for a model such as `LM741`, `74HC164` or `4067B`, or use **Presets** in 
 
 On a Mac trackpad, swipe with two fingers to pan and pinch to zoom around the pointer. You can also hold ⌘ or Ctrl and scroll to zoom. If a mouse wheel pans the canvas, choose **Help → Scrolling → Mouse wheel zoom**. This setting stays in your browser.
 
+Resistors, rectifier diodes, signal diodes and reed switches keep their full length. With adjacent holes, the body shifts to one side and the leads bend back to their holes. Choose **Leads → Always bent** to keep the bend at wider spacings. Use **Flip side** to clear nearby parts.
+
 Capacitor sizes follow capacitance unless you override them. The small and medium limits are 10 nF and 100 nF for ceramics, 10 μF and 100 μF for electrolytics. Each chip starts with a shallow notch, independently of its pin count.
 
 Choose **Book blue** or **White** under **Canvas background** to fill the workspace. Each SVG or PNG export can use book blue, white or transparency independently. The checkerboard appears only in the preview. Older transparent projects display on white and default to transparent export.

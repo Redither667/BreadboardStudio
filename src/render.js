@@ -218,6 +218,37 @@ function led(d,p,r,angle){
  return leads+dome+at(plus(body,mark),profile('plus3'),-angle);
 }
 const glassDiode=p=>/4148|914/i.test(p.value)||(p.type==='signal'&&!/400[1-7]/.test(p.value));
+// A package keeps its dimensions even when the holes are closer than its
+// ends. Leave room for a metal tip on both sides and fold the leads back.
+const axialTypes=['resistor','diode','signal','reed'];
+const roundCases=['ldr','speaker'];
+const axialCases={
+ resistor:{half:1.14,foot:.96,lift:.94},
+ reed:{half:2.12,foot:1.92,lift:1},
+ glass:{half:.625,foot:.46875,lift:1,glass:true},
+ rectifier2:{half:.75,foot:.5625,lift:1.19},
+ rectifier3:{half:1,foot:.75,lift:1.19}
+};
+const axialCase=(d,p)=>axialCases[p.type]||axialCases[glassDiode(p)?'glass':'rectifier'+d.ed];
+const needsFold=(r,half)=>r<half+.27;
+function leadLift(d,p,r){
+ if(roundCases.includes(p.type)){
+  const reach=p.type==='speaker'?3.42:1.25;
+  return Math.sqrt(Math.max(0,reach*reach-r*r));
+ }
+ const {half,lift,glass}=axialCase(d,p);
+ return p.mount==='bend'||needsFold(r,half)||glass&&d.ed===3?lift:0;
+}
+function foldedLeads(r,[cx,cy],half,foot){
+ // Approach each end from outside the casing. Start at the actual hole
+ // even for diagonal spans or a manually repositioned component.
+ return [-1,1].map(sign=>{
+  const x=sign*r,outer=cx+sign*(half+.34);
+  const route='M'+x+',0C'+x+','+cy*.32+' '+outer+','+cy*.08+' '+outer+','+cy*.57+
+   'Q'+outer+','+cy+' '+(cx+sign*half)+','+cy+'H'+(cx+sign*foot);
+  return path(route,'none',ink,.31)+path(route,'none','white',.188);
+ }).join('');
+}
 function transistorCenter(old,right){
  return old?[right?1:-1,0]:right?[1.44,-.52]:[-1.63,-.41];
 }
@@ -236,8 +267,11 @@ function bodyOffset(d,p){
  if(['encoder','hall','battery','microphone','buzzer'].includes(p.type))return extraBodyOffset(d,p);
  let off=[0,0];
  if(radialTypes.includes(p.type))off=mounting(d,p).body;
- if((p.type==='diode'||p.type==='signal')&&glassDiode(p)&&d.ed===3)off=[0,p.side||1];
- if(p.type==='thermistor')off=[0,(p.side||-1)*2.9];
+ if(axialTypes.includes(p.type)||roundCases.includes(p.type)){
+  const r=dist(project(d,p.a),project(d,p.b))/2;
+  off=[0,leadLift(d,p,r)*(p.side||1)];
+ }
+ if(p.type==='thermistor')off=[0,(p.side||-1)*(dist(project(d,p.a),project(d,p.b))<2.4?3.42:2.9)];
  return orient(off,pinAngle(d,p));
 }
 function transistor(d,p){
@@ -270,26 +304,26 @@ function twoPin(d,p,hit){
   };
   return link(-1)+link(1);
  };
- if(t==='resistor'){
-  const z=Math.min(1,(r-.08)/1.14);
-  s+=join(.96*z)+at(body,group('scale('+z+' 1)',resistor(p.value,old)));
- }else if(t==='diode'||t==='signal'){
-  const glass=glassDiode(p),len=glass?.625:old?.75:1;
-  const scaleX=Math.min(1,(r-.06)/len);
-  s+=join(len*scaleX*.75)+at(body,group('scale('+scaleX+' 1)',profile((glass?'glass':'rectifier')+d.ed)));
-  if(!old)s+=at(plus(body,[len*scaleX+.17,glass?.33:-.69]),profile('minus3'),-angle);
+ if(axialTypes.includes(t)){
+  const {half,glass,foot}=axialCase(d,p);
+  const folded=needsFold(r,half)&&body[1]!==0;
+  s+=folded?foldedLeads(r,body,half,foot):join(foot);
+  if(t==='resistor')s+=at(body,resistor(p.value,old));
+  else if(t==='reed')s+=at(body,reedCase(old));
+  else{
+   s+=at(body,profile((glass?'glass':'rectifier')+d.ed));
+   const mark=folded?Math.sign(body[1])*(glass?.39:.72):glass?.33:-.69;
+   if(!old)s+=at(plus(body,[half+.17,mark]),profile('minus3'),-angle);
+  }
  }else if(t==='thermistor'){
   const sign=-(Math.sign(body[1])||p.side||-1);
   s+=join(.84,2.9*sign)+at(plus(body,[0,2.9*sign]),group('scale(1 '+sign+')',profile('thermistor2')));
  }else if(t==='microphone'||t==='buzzer'){
   s+=join(Math.min(r*.78,t==='microphone'?.54:1.05))+at(body,soundCase(t,old));
- }else if(t==='reed'){
-  const z=Math.min(1,(r-.16)/2.12);
-  s+=join(1.92*z)+at(body,group('scale('+z+' 1)',reedCase(old)));
  }else if(t==='speaker'){
   s+=cable([left,body,right],'#575757')+at(body,dot(0,0,3.04,'white',ink,.04)+dot(0,0,2.92,old?'#bda37a':grad('cone'),ink,.065)+dot(0,0,.97,'#906c45',ink,.04));
  }else if(t==='ldr'){
-  s+=join(.77)+at(body,dot(0,0,.92,'#dca775',ink)+dot(0,0,.75,'#f9daac','#8e593c',.04)+path('M-.6 -.38H.36Q.7 -.38 .56 -.2H-.38Q-.68 -.2 -.58 0H.42Q.75 0 .56 .21H-.39Q-.64 .21 -.51 .41H.55','none','#954635',.113));
+  s+=join(Math.min(.77,r*.8))+at(body,dot(0,0,.92,'#dca775',ink)+dot(0,0,.75,'#f9daac','#8e593c',.04)+path('M-.6 -.38H.36Q.7 -.38 .56 -.2H-.38Q-.68 -.2 -.58 0H.42Q.75 0 .56 .21H-.39Q-.64 .21 -.51 .41H.55','none','#954635',.113));
  }
  return at(ctr,s,angle);
 }
@@ -385,6 +419,20 @@ function labelInfo(d,p,rect=null){
    let dir=p.type==='transistor'||y>=0?1:-1;
    if(cy+dy*dir<rect.y+.7||cy+dy*dir>rect.y+rect.h-.7)dir=-dir;
    offset=[x,y+dir*dy];
+  }
+  // Keep the automatic value on the clear side of folded legs. A user
+  // may still place the caption independently, just as on a straight part.
+  if((axialTypes.includes(p.type)||roundCases.includes(p.type))&&!p.body){
+   const [x,y]=bodyOffset(d,p),lift=Math.hypot(x,y);
+   if(lift){
+    const n=[x/lift,y/lift],gap=.54+(Math.abs(n[0])*w+Math.abs(n[1])*h)/2;
+    offset=scale(n,-gap);
+    const [tx,ty]=plus(c,offset);
+    if(tx-w/2<rect.x||tx+w/2>rect.x+rect.w||ty-h/2<rect.y||ty+h/2>rect.y+rect.h){
+     const reach=({speaker:3.06,ldr:.94,diode:.83,signal:.83})[p.type]||.44;
+     offset=scale(n,lift+reach+gap);
+    }
+   }
   }
  }
  const [cx,cy]=plus(c,offset);

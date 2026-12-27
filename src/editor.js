@@ -362,8 +362,8 @@ function action(cmd){
   case 'front':case 'back':change(()=>{D.items=D.items.filter(q=>q!==p);D.items[cmd==='front'?'push':'unshift'](p)});break;
   case 'flip':change(()=>{
    [p.a,p.b]=[p.b,p.a];if(p.via)p.via.reverse();
-   if(radialTypes.includes(p.type)||p.type==='signal')p.side=-(p.side||1);
-   if(['microphone','buzzer'].includes(p.type))p.side=-(p.side||-1);
+   if(radialTypes.includes(p.type)||axialTypes.includes(p.type)||roundCases.includes(p.type))p.side=-(p.side||1);
+   if(['microphone','buzzer','thermistor'].includes(p.type))p.side=-(p.side||-1);
   });break;
   case 'side':change(()=>{
    if(p.body){
@@ -374,6 +374,7 @@ function action(cmd){
     p.body=body;
    }else{
     if(radialTypes.includes(p.type)&&!mounting(D,p).bent)p.mount='bend';
+    if(axialTypes.includes(p.type)&&!bodyOffset(D,p).some(Boolean))p.mount='bend';
     p.side=-(p.side||(floatingCases.includes(p.type)||['thermistor','microphone','buzzer'].includes(p.type)?-1:1));
    }
   });break;

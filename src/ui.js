@@ -199,8 +199,9 @@ function properties(p){
    s+=row(tr('外壳尺寸'),choose('pack',p.pack||'auto',[['auto',tr('自动')+' · '+size],['S',tr('小')],['M',tr('中')],['L',tr('大')]]));
    s+='<p class="note">'+(p.pack?tr('已手动选定尺寸。改回自动即可跟随容量。'):microfarads(p.value)===null?tr('未识别容量，暂用中号。可输入 100nF 或 10μF。'):tr('尺寸随容量调整。未标单位时按 μF 处理。'))+'</p>';
   }
-  if(radialTypes.includes(t)){
-   const bend=mounting(D,{...p,mount:null,body:null}).bent;
+  if(radialTypes.includes(t)||axialTypes.includes(t)){
+   const auto={...p,mount:null,body:null};
+   const bend=radialTypes.includes(t)?mounting(D,auto).bent:!!leadLift(D,auto,dist(project(D,p.a),project(D,p.b))/2);
    const opts=[['auto',tr('自动')+' · '+(bend?tr('弯脚'):tr('直脚'))],['bend',tr('固定弯脚')]];
    if(p.body)opts.push(['manual',tr('手动定位')]);
    s+=row(tr('引脚布局'),choose('mount',p.body?'manual':p.mount||'auto',opts));
@@ -238,7 +239,12 @@ function properties(p){
   if(t!=='text'&&t!=='external')s+=row(tr('标签'),choose('lab',p.lab||'auto',[['auto',tr('跟随画板')],['show',tr('参数')],['ref',tr('位号')],['hide',tr('隐藏')]]));
   if(p.offset)s+='<div class="subtools"><button data-cmd="resetlabel">'+tr('重置标签位置')+'</button></div>';
  }
- if(p.b)s+='<div class="subtools"><button data-cmd="flip">'+icon('swap')+((polarized.includes(t)||['phototransistor','diode','signal'].includes(t))?tr('对调极性'):tr('对调引脚'))+'</button>'+((radialTypes.includes(t)||t==='signal'&&D.ed===3||['thermistor','microphone','buzzer'].includes(t))?'<button data-cmd="side">'+tr('翻到另一侧')+'</button>':'')+'</div>';
+ if(p.b){
+  const canTurn=radialTypes.includes(t)||axialTypes.includes(t)||['thermistor','microphone','buzzer'].includes(t)||
+   roundCases.includes(t)&&bodyOffset(D,p).some(Boolean);
+  s+='<div class="subtools"><button data-cmd="flip">'+icon('swap')+((polarized.includes(t)||['phototransistor','diode','signal'].includes(t))?tr('对调极性'):tr('对调引脚'))+'</button>'+
+   (canTurn?'<button data-cmd="side">'+tr('翻到另一侧')+'</button>':'')+'</div>';
+ }
  if(t!=='text'){
   const pins=contacts(p);
   const ends=t==='phototransistor'?['集电极','发射极']:polarized.includes(t)?['正极','负极']:['起点','终点'];

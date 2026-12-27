@@ -22,6 +22,24 @@
 
 这两张图用工坊内置元件绘制，支持改线、切换版式、导出元件清单和图片。工坊不模拟计时、发光或声音。
 
+## 《Make: More Electronics》元件
+
+[打开新增元件](https://redither667.github.io/BreadboardStudio/?library=more&lang=zh-CN) · [打开型号预设](https://redither667.github.io/BreadboardStudio/?library=models&lang=zh-CN) · [两版外观对照](docs/examples/more-components.svg)
+
+元件库顶部可切换「全部」「More Electronics」和「型号预设」。筛选只改变左侧列表。以 Charles Platt 的 *Make: More Electronics* 第一版附录 B 第 343–350 页为清单，补充了以下 13 种元件。
+
+| 类别 | 新增元件 | 参考图或实验 |
+|---|---|---|
+| 声音与传感 | 驻极体麦克风、有源蜂鸣器、ATS177 霍尔传感器、ITR9606-F 槽型光耦 | 图 8-1、10-2、30-2、31-4、31-6，实验 14、18 |
+| 开关与调节 | 4 / 8 位拨码开关、DPDT 双刀按钮、SPDT 拨杆开关、干簧管、DS1E 双线圈磁保持继电器、ECW1J 旋转编码器 | 图 7-4、21-9、25-2、27-3、29-1、33-3、33-11 |
+| 显示、连接与供电 | LED 光条、排针与排母、带引线的 9V 电池 | 图 28-2，实验 1、26、28 |
+
+- 在右侧按数字设置拨码位置。排针或排母可设 1–40 针，须有连续可用的孔位。开关位置只影响图示。霍尔传感器和编码器可按住 Option / Alt 单独挪动外壳。
+- 选中传感器后可核对端子与孔位。光耦的 A、K、C、E 参照图 31-4。磁保持继电器按图 7-4 的俯视方向标出线圈与触点。插图按孔距简化，替代型号的引脚顺序可能不同。
+- 31 个型号预设包括 25 款芯片、3 款三极管和 3 款稳压器。搜索 `LM741`、`74HC164` 或 `4067B` 可直接放置，也可选中后更换预设。24 脚预设使用宽体封装。引脚数和排距可单独修改，旧工程按保存的封装打开。
+
+部分外形尺寸对照了 [Everlight ITR9606-F](https://en.everlight.com/wp-content/plugins/ItemRelationship/product_files/pdf/DRX-0000176_ITR9606-F_Datasheet_V5.pdf)、[Bourns ECW](https://www.bourns.com/docs/product-datasheets/ecw.pdf) 和 [Lite-On LTL-2000 系列](https://media.digikey.com/pdf/Data%20Sheets/Lite-On%20PDFs/LTL-2000_Series.pdf) 的资料。元件图均由工坊的 SVG 绘图代码生成。
+
 ## 画图
 
 1. 在右侧独立选择第二版或第三版、每侧单列或双列电源轨。色线可单独开关。单击空白处能看到行数、电源文字、标签和背景设置。
@@ -39,7 +57,7 @@
 - 在元件库顶部点「添加板件」，可选 170 孔小板、400 或 830 孔双列板、自定义单列板、无轨板、电源轨和 Arduino Uno R3。勾选「用所选板件新建图纸」可从单独一块板开始。
 - 选择工具下拖动板面空白处，元件、标注和引脚会跟随。两板的长边或短边靠近时松手即可拼接，按住 Alt 可关闭吸附。也可以在右侧选择目标板件和拼接方向。拼接后整组移动，各板铜条保持独立。
 - 单击双列电源轨或板面，在右侧选择要拆开的接缝。每条电源轨含正负两列，可以移到另一侧，已连接的跳线跟随对应插孔。两块板共用一条双列电源轨时，每侧接线区的边孔到最近的电源孔均相距 3 个孔距。常规自定义板可在板件属性中切换单列和双列。400 和 830 孔预设按固定规格绘制。
-- 跳线、扬声器和「外接元件」可跨接独立板件。选中后拖动两端白点改接。外接框可直接拖动，双击改字，输入 `|` 换行。独立板之间的元件不会带动另一块板。若拆开后会有小元件跨板，工坊会提示先移开该元件。
+- 跳线、扬声器、蜂鸣器、电池和「外接元件」可跨接独立板件。选中后拖动两端白点改接。外接框可直接拖动，双击改字，输入 `|` 换行。独立板之间的元件不会带动另一块板。若拆开后会有小元件跨板，工坊会提示先移开该元件。
 - Uno 按 USB 口朝上绘制。按 W 后点选排针即可接线，悬停可查看接点名称。两侧主排针、两组 ICSP 和 JP2 共 48 个接点，JP2 用空焊盘表示。USB-B 和圆形直流电源插座按外形绘制。板载 ATmega328P、复位键和指示灯随板移动。
 - 旧工程在首次移动或拆装板件时转换为多板格式。请用新版打开多板 JSON 和带工程数据的 SVG。
 
@@ -95,6 +113,8 @@ node build.mjs
 node tests/model.cjs
 node tests/assemblies.cjs
 node tests/experiments.cjs
+node tests/more.cjs
+node tests/more-ui.cjs
 node tests/browser.cjs
 node tests/boards.cjs
 node tests/navigation.cjs

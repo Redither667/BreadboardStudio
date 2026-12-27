@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const source=['locale','model','boards','artwork','profiles','render','panels'].map(
+const source=['locale','model','boards','artwork','profiles','render','more','panels'].map(
  name=>fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8')).join('\n');
 const {blank,sample,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,
  socket,layout,relocate,release,dock,slide,groupOf,readProject,svgText,makePart,contacts,fits,shifted,

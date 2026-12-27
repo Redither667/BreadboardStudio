@@ -83,3 +83,47 @@ function bodyComparison(){
 function gallery(width,height,panels){
  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">'+panels.join('')+'</svg>';
 }
+
+// Two styles drawn from the same parts and pin order as the editor.
+function moreCatalog(){
+ const specs=[
+  ['microphone','ECM',25,[0,-1.12]],
+  ['buzzer','9V',18,[0,-1.1]],
+  ['reed','SPST',25],
+  ['hall','ATS177',33,[-.8,0]],
+  ['opto','ITR9606-F',27],
+  ['encoder','ECW1J · 24 PPR',15,[-3.27,0]],
+  ['battery','9V',14.6,[0,3.2],{body:[0,3.65]}],
+  ['dipswitch','DIP × 8',19,[0,0],{bits:53,count:8,rot:3}],
+  ['pushbutton','DPDT',26,[0,0],{rot:3}],
+  ['toggle','SPDT',25],
+  ['latch','DS1E-SL2-DC3V',22,[0,0],{rot:3}],
+  ['header','2.54 mm · 1 × 6',24,[0,0],{rot:3,count:6}],
+  ['lightbar','LTL-2450Y',20,[0,0],{rot:3}],
+  ['chip','4067B · DIP-24',13.8,[0,0],{...preset('chip','4067B'),rot:3}]
+ ];
+ const f='PingFang SC, Microsoft YaHei, Arial, sans-serif';
+ let s=box(0,0,1280,970,'#f1f5f6')+lettering(34,48,'面包板工坊',28,'#124640','start',650,f)+
+  lettering(194,49,'Make: More Electronics',24,'#536d74','start',400,f)+
+  lettering(1244,48,'元件库扩展',18,'#33585d','end',500,f);
+ for(const x of [32,648]){
+  s+=box(x,86,600,855,'#fff',10);
+  for(const [label,dx] of [['元件',84],['第二版',278],['第三版',492]])s+=lettering(x+dx,114,label,16,'#365055','middle',600,f);
+ }
+ for(const [i,[k,detail,z,off=[0,0],props={}]] of specs.entries()){
+  const x=i<7?32:648,y=196+i%7*114;
+  s+=lettering(x+20,y-12,k==='chip'?'宽体集成电路':types[k][0],18,'#173638','start',540,f)+
+   lettering(x+20,y+16,detail,14,'#58727c','start',400,f);
+  if(i%7)s+=line([x+18,y-57],[x+153,y-57],'#e2e8eb',1);
+  for(const ed of [2,3]){
+   const d={...blank(),ed};
+   const p=makePart(d,k,[0,0],leadParts.includes(k)?[types[k][3],0]:null,props);
+   const cx=x+(ed===2?278:492),c=center(d,p);
+   const art=k==='header'?at([0,-.78],partArt(d,p))+at([0,.78],partArt(d,{...p,socket:true})):partArt(d,p);
+   const body=at(scale(plus(c,off),-1),art);
+   s+=box(cx-105,y-55,210,110,ed===2?'#bfceec':'#ced8f0')+
+    at([cx,y],group('scale('+z+')',namespaced(definitions(body)+body,'more'+i+'e'+ed)));
+  }
+ }
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="970" viewBox="0 0 1280 970">'+s+'</svg>';
+}

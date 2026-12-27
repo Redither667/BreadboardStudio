@@ -2,7 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const dir=path.join(__dirname,'../src');
-const source=['locale','model','boards','artwork','profiles','render','panels'].map(file=>fs.readFileSync(path.join(dir,file+'.js'),'utf8')).join('\n');
+const source=['locale','model','boards','artwork','profiles','render','more','panels'].map(file=>fs.readFileSync(path.join(dir,file+'.js'),'utf8')).join('\n');
 const {sample,project,unproject,holes,nearest,pinName,contacts,readProject,svgText,resistCode,art,types,makePart,leadParts}=
  Function(source+'\nreturn {sample,project,unproject,holes,nearest,pinName,contacts,readProject,svgText,resistCode,art,types,makePart,leadParts}')();
 let tests=0;

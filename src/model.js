@@ -21,10 +21,26 @@ const types = {
  phototransistor: ['光敏三极管','Q','PT334-6C',2,'光电晶体管 光電晶體 光敏管 phototransistor sensor PT334'],
  regulator: ['稳压器','U','LM7805',0,'regulator'],
  display: ['数码管','DS','',0,'七段 数字 display'],
+ microphone: ['驻极体麦克风','MIC','ECM',2,'话筒 咪头 麥克風 mic electret microphone audio'],
+ buzzer: ['有源蜂鸣器','BZ','9V',4,'压电 蜂鸣器 buzzer beeper audio'],
+ reed: ['干簧管','S','SPST',6,'磁簧开关 簧片开关 reed switch magnetic'],
+ hall: ['霍尔传感器','U','ATS177',0,'霍尔效应 磁传感器 hall effect magnetic sensor'],
+ opto: ['槽型光耦','U','ITR9606-F',0,'光电开关 槽形 红外 对射 光遮断器 interrupter infrared optical transmissive sensor'],
+ encoder: ['旋转编码器','ENC','ECW1J-B24-BC0024L',0,'Bourns 正交 旋转式 rotational rotary quadrature encoder 24PPR'],
+ dipswitch: ['拨码开关','SW','DIP',0,'DIP switch 4位 8位 指拨开关 排开关'],
+ toggle: ['拨杆开关','S','SPDT',0,'摇臂 钮子开关 toggle switch lever'],
+ pushbutton: ['双刀按钮','S','DPDT',0,'双掷 pushbutton switch slider DPDT'],
+ latch: ['磁保持继电器','K','DS1E-SL2-DC3V',0,'双线圈 锁存 latching relay Panasonic'],
+ lightbar: ['LED 光条','DS','LTL-2450Y',0,'显示 灯条 发光条 led light bar lightbar Lite-On'],
+ header: ['排针与排母','J','2.54 mm',0,'连接器 排插 pin header socket male female connector'],
+ battery: ['9V 电池','BT','9V',4,'电源 电池扣 6F22 battery snap power'],
  text: ['文字标注','T','标注',0,'文字 text']
 };
 const leadParts = Object.keys(types).filter(k=>types[k][3]);
-const movableBody=p=>p.type==='transistor'||(leadParts.includes(p.type)&&p.type!=='wire');
+const floatingCases=['transistor','hall','encoder'];
+const movableBody=p=>floatingCases.includes(p.type)||(leadParts.includes(p.type)&&p.type!=='wire');
+const dipWidth=p=>p.wide?6:3;
+const overGap=p=>['chip','relay','dipswitch','latch','pushbutton','opto'].includes(p.type);
 const colorMap={red:'#ed1e25',blue:'#4a71c1',green:'#4bbd3d',yellow:'#f8ec0c',orange:'#ff8c19',purple:'#ac60c4',black:'#41414a',white:'#ffffff',brown:'#8c3944'};
 const colorNames={red:'红',blue:'蓝',green:'绿',yellow:'黄',orange:'橙',purple:'紫',black:'黑',white:'白',brown:'棕'};
 const stripL=[0,1,2,3,4], stripR=[7,8,9,10,11], strips=stripL.concat(stripR);
@@ -72,7 +88,17 @@ function nearest(d,pos,main=false){
 }
 function localPins(p){
  switch(p.type){
-  case 'chip': return [...range(p.count/2).map(i=>[0,i]),...range(p.count/2).reverse().map(i=>[3,i])];
+  case 'chip': return [...range(p.count/2).map(i=>[0,i]),...range(p.count/2).reverse().map(i=>[dipWidth(p),i])];
+  case 'dipswitch':return range(p.count).flatMap(i=>[[0,i],[3,i]]);
+  case 'header':return range(p.count).map(i=>[0,i]);
+  case 'lightbar':return range(8).map(i=>[0,i]);
+  case 'opto':return [[0,0],[0,1],[4,1],[4,0]];
+  case 'latch':return [[0,0],[0,2],[0,5],[3,5],[3,2],[3,0]];
+  case 'pushbutton':return [[0,0],[0,1],[0,2],[3,0],[3,1],[3,2]];
+  // With the case to the left, the terminals point right. A clockwise
+  // quarter turn gives the left-to-right order in Figs. 30-2 and 33-10.
+  case 'hall':case 'encoder':return [[0,2],[0,1],[0,0]];
+  case 'toggle':
   case 'transistor': case 'slider': case 'regulator': return [[0,0],[0,1],[0,2]];
   case 'trimmer': return [[0,0],[2,-1],[2,1]];
   case 'button': return [[0,0],[0,2]];
@@ -98,18 +124,32 @@ function fits(d,p){
  }
  if(p.b&&eq(p.a,p.b))return false;
  if(p.body){
-  const b=pageBox(d),[x,y]=plus(center(d,p),p.body);
+  const b=baseBox(d),[x,y]=plus(center(d,p),p.body);
   if(x<b.x||x>b.x+b.w||y<b.y||y>b.y+b.h)return false;
  }
  return contacts(p).every(h=>isHole(d,h)&&(p.b||!isRail(h[0])));
 }
-function pageBox(d){
+function baseBox(d){
  if(d.boards)return paperBounds(d);
  const old=d.ed===2;
  const l=d.rails===2?-5:-3, r=11-l;
  const pad=old?2.35:1.94, top=d.power&&d.view!=='parts'?(old?-3.82:-4.26):-1.86;
  const bottom=d.rows+(old?1.23:d.view==='parts'?.75:0);
  return {x:l-pad,y:top,w:r-l+2*pad,h:bottom-top,l,r};
+}
+function pageBox(d){
+ const b=baseBox(d);
+ // Free-standing cases can overhang the board, notably the encoder shaft
+ // and battery. Extend the paper without changing any socket coordinates.
+ let x=b.x,y=b.y,r=x+b.w,end=y+b.h;
+ for(const p of d.items){
+  const radius=caseClearance[p.type];
+  if(!radius)continue;
+  const [cx,cy]=plus(center(d,p),bodyOffset(d,p));
+  x=Math.min(x,cx-radius);y=Math.min(y,cy-radius);
+  r=Math.max(r,cx+radius);end=Math.max(end,cy+radius);
+ }
+ return x===b.x&&y===b.y&&r===b.x+b.w&&end===b.y+b.h?b:{...b,x,y,w:r-x,h:end-y};
 }
 function makePart(d,type,a,b,props={}){
  const ids=new Set(d.items.map(p=>p.ref));
@@ -118,6 +158,10 @@ function makePart(d,type,a,b,props={}){
  if(b)p.b=b;
  if(type==='wire')Object.assign(p,{color:'green',via:[]});
  if(type==='chip')Object.assign(p,{count:8,notch:'shallow'});
+ if(type==='dipswitch'||type==='header')p.count=4;
+ if(type==='dipswitch'||type==='toggle'||type==='pushbutton')p.bits=0;
+ if(type==='header')p.socket=false;
+ if(type==='lightbar')p.color='yellow';
  if(type==='led')p.color='red';
  if(type==='external')Object.assign(p,{color:'yellow',value:tr('至感应线圈')});
  if(type==='text')Object.assign(p,{value:tr('标注'),color:'black',size:.85,boxed:true});
@@ -201,6 +245,16 @@ function readProject(obj){
   if(k==='chip'){
    p.count=one(q.count,[4,6,8,10,12,14,16,18,20,22,24,28]);
    if(q.notch!==undefined)p.notch=one(q.notch,['shallow','deep']);
+   if(q.wide!==undefined)p.wide=one(q.wide,[true,false]);
+  }
+  if(k==='dipswitch')p.count=one(q.count,[4,8]);
+  if(k==='header'){
+   if(!Number.isInteger(q.count)||q.count<1||q.count>40)bad();
+   p.count=q.count;p.socket=one(q.socket,[true,false]);
+  }
+  if(p.bits!==undefined){
+   if(!Number.isInteger(q.bits)||q.bits<0||q.bits>=2**(p.count||1))bad();
+   p.bits=q.bits;
   }
   if(q.body!==undefined){
    if(!movableBody(p))bad();

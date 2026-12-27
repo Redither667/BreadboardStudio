@@ -60,11 +60,13 @@ function redraw(fit=false){
  draw();inspect();refreshTools();
 }
 function resetTool(next='select'){
+ placingModel='';
  boardSelection=null;dockTarget=null;tool=next;wireStart=null;waypoints=[];placingRot=0;selected=null;bodyOnly=false;
  $('floating').style.display='none';$('position').textContent='';
 }
-function chooseTool(next){
+function chooseTool(next,model=''){
  resetTool(next);
+ placingModel=model;
  if(next==='wire'&&D.view==='parts')change(()=>D.view='board');
  feedback();inspect();refreshTools();
  $('inspector').scrollTop=0;closePanels();
@@ -111,7 +113,7 @@ function setOption(key,raw){
  if(['module','dock','supply','moduleRows','assemblyRails'].includes(key)){moduleOption(key,raw);return}
  if(key==='artwork'){changeArtwork(raw);return}
  const p=current();
- const v=['ed','rails','rows','size','count'].includes(key)?Number(raw):['power','boxed'].includes(key)?raw==='true':raw;
+ const v=['ed','rails','rows','size','count','positions','bits','bit'].includes(key)?Number(raw):['power','boxed','wide','socket'].includes(key)?raw==='true':raw;
  if(key==='wireColor'||key==='wireStyle'){
   if(key==='wireColor')wireColor=v;else wireStyle=v;
   inspect();return;
@@ -141,7 +143,30 @@ function setOption(key,raw){
  }
  if(!p)return;
  if(key==='scope'){bodyOnly=v==='body';inspect();cursor();return}
- if(key==='count'&&!fits(D,{...p,count:v})){toast(tr('该封装超出可用孔位，请移动芯片或增加行数'));inspect();return}
+ if(key==='bit'){change(()=>p.bits^=1<<v);return}
+ if(['count','positions','wide','preset'].includes(key)){
+  if(key==='preset'&&!v){$('inspector').querySelector('[data-field="value"]').select();return}
+  const props=key==='preset'?preset(p.type,v):key==='positions'?{count:v,bits:p.bits&((1<<v)-1)}:{[key]:v};
+  const next={...p,...props};
+  // Keep pin 1 in place whenever possible. A narrower chip may need to
+  // move sideways to reach the first row on the other side of the gap.
+  if(p.type==='chip'&&dipWidth(next)!==dipWidth(p)){
+   const m=D.boards?socket(D,p.a).m:null;
+   const allowed=m?groupOf(D,m.id):null;
+   const gap=(m?m.x+fieldOrigin(m)[0]:0)+5.5;
+   const straddles=(q,a)=>(a[0]-gap)*(a[0]+turn([dipWidth(q),0],q.rot)[0]-gap)<0;
+   const across=straddles(p,p.a);
+   for(const dx of [0,1,-1,2,-2,3,-3]){
+    const a=shifted(p.a,turn([dx,0],p.rot));
+    if(across&&!straddles(next,a))continue;
+    if(allowed&&!allowed.has(socket(D,a)?.m.id))continue;
+    if(fits(D,{...next,a})){next.a=a;break}
+   }
+   if(across&&!straddles(next,next.a)){toast(tr('放不下这个封装，请先移开元件或增加行数。'));inspect();return}
+  }
+  if(!fits(D,next)){toast(tr('放不下这个封装，请先移开元件或增加行数。'));inspect();return}
+  change(()=>Object.assign(p,next));return;
+ }
  if(key==='ref'&&(!v.trim()||D.items.some(q=>p!==q&&q.ref===v.trim()))){toast(tr('位号不能为空或重复'));inspect();return}
  change(()=>{
   if(key==='mount')delete p.body;
@@ -165,7 +190,7 @@ function route(a,b,style){
 }
 function placeCandidate(type,pos){
  const h=nearest(D,pos,!leadParts.includes(type));
- let p=makePart(D,type,h,null,{rot:placingRot});
+ let p=makePart(D,type,h,null,{rot:placingRot,...preset(type,placingModel)});
  if(type==='text'){
   p.a=unproject(D,pos.map(round));return p;
  }
@@ -191,7 +216,7 @@ function placeCandidate(type,pos){
   const minY=Math.min(...offsets.map(t=>t[1])),maxY=Math.max(...offsets.map(t=>t[1]));
   let best,score=Infinity;
   for(const x of strips){
-   if((type==='chip'||type==='relay')&&placingRot%2===0&&x+minX!==4)continue;
+   if(overGap(p)&&placingRot%2===0&&(x+minX>4||x+maxX<7))continue;
    const y=clamp(Math.round(pos[1]-ref[1]-(minY+maxY)/2),-minY,module.rows-1-maxY);
    p.a=shifted(ref,[x,y]);
    const cost=dist(pos,plus(p.a,[(minX+maxX)/2,(minY+maxY)/2]));
@@ -213,7 +238,7 @@ function placeCandidate(type,pos){
  const minX=Math.min(...offsets.map(h=>h[0])),maxX=Math.max(...offsets.map(h=>h[0]));
  const minY=Math.min(...offsets.map(h=>h[1])),maxY=Math.max(...offsets.map(h=>h[1]));
  for(const x of strips){
-  if((type==='chip'||type==='relay')&&placingRot%2===0&&x+minX!==4)continue;
+  if(overGap(p)&&placingRot%2===0&&(x+minX>4||x+maxX<7))continue;
   let y=clamp(Math.round(pos[1]-(minY+maxY)/2),-minY,D.rows-1-maxY);
   p.a=[x,y];if(!fits(D,p))continue;
   const s=dist(pos,[x+(minX+maxX)/2,y+(minY+maxY)/2]);
@@ -335,17 +360,21 @@ function action(cmd){
   case 'copy':duplicate();break;
   case 'trash':change(()=>{D.items=D.items.filter(q=>q!==p);resetTool()});break;
   case 'front':case 'back':change(()=>{D.items=D.items.filter(q=>q!==p);D.items[cmd==='front'?'push':'unshift'](p)});break;
-  case 'flip':change(()=>{[p.a,p.b]=[p.b,p.a];if(p.via)p.via.reverse();if(radialTypes.includes(p.type)||p.type==='signal')p.side=-(p.side||1)});break;
+  case 'flip':change(()=>{
+   [p.a,p.b]=[p.b,p.a];if(p.via)p.via.reverse();
+   if(radialTypes.includes(p.type)||p.type==='signal')p.side=-(p.side||1);
+   if(['microphone','buzzer'].includes(p.type))p.side=-(p.side||-1);
+  });break;
   case 'side':change(()=>{
    if(p.body){
-    const a=p.type==='transistor'?p.rot*90-90:pinAngle(D,p);
+    const a=floatingCases.includes(p.type)?p.rot*90-90:pinAngle(D,p);
     const [x,y]=orient(p.body,-a);
     const body=orient([x,-y],a);
     if(!fits(D,{...p,body})){toast(tr('翻转后的主体会超出画板'));return}
     p.body=body;
    }else{
     if(radialTypes.includes(p.type)&&!mounting(D,p).bent)p.mount='bend';
-    p.side=-(p.side||(['transistor','thermistor'].includes(p.type)?-1:1));
+    p.side=-(p.side||(floatingCases.includes(p.type)||['thermistor','microphone','buzzer'].includes(p.type)?-1:1));
    }
   });break;
   case 'resetbody':change(()=>delete p.body);break;
@@ -393,10 +422,10 @@ $('tiles').addEventListener('pointerdown',e=>{
  if(!tile||e.button!==0)return;
  // Do not remove the captured tile until the drag is done.
  const kind=tile.dataset.kind;
- chooseTool(kind);grab(e,'palette',{type:kind});
+ chooseTool(kind,tile.dataset.model);grab(e,'palette',{type:kind});
 });
 $('tiles').addEventListener('click',e=>{
- const el=e.target.closest('[data-kind]');if(el&&e.detail===0)chooseTool(el.dataset.kind);
+ const el=e.target.closest('[data-kind]');if(el&&e.detail===0)chooseTool(el.dataset.kind,el.dataset.model);
 });
 let lastBend=null;
 $stage.addEventListener('pointerdown',e=>{
@@ -545,7 +574,7 @@ function finishDrag(e,canceled=false){
   // The live part and its caption are already current. Only expanding or
   // shrinking the paper can change the placement of other captions.
   const b=pageBox(D),v=$sheet.viewBox.baseVal;
-  if(D.boards&&[b.x-v.x,b.y-v.y,b.w-v.width,b.h-v.height].some(n=>Math.abs(n)>.0001))redrawAnchored();
+  if([b.x-v.x,b.y-v.y,b.w-v.width,b.h-v.height].some(n=>Math.abs(n)>.0001))redrawAnchored();
   else{inspect();refreshTools()}
   const used=occupied(g.p);
   if(used&&!['label','body'].includes(g.kind))toast(pinName(used,D)+' '+tr('已有引脚，当前为叠放绘制'));
@@ -617,7 +646,10 @@ window.addEventListener('gestureend',e=>{
  if(pinch)e.preventDefault();
  pinch=null;
 },{passive:false});
-$('query').addEventListener('input',library);
+$('query').addEventListener('input',()=>{library();$('tiles').scrollTop=0});
+$('category').addEventListener('change',()=>{
+ $('query').value='';library();$('tiles').scrollTop=0;$('category').blur();
+});
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el||$dialog.open||el.disabled)return;
  if(el.dataset.module&&el.closest('#tiles')){addBoard(el.dataset.module);return}
@@ -804,7 +836,11 @@ function bomDialog(){
  }
  for(const p of D.items){
   if(p.type==='text')continue;
-  const name=tr(types[p.type][0]),value=(p.type==='wire'||p.type==='led'?colorLabel(p.color)+' ':'')+p.value+(p.type==='chip'?' DIP-'+p.count:'');
+  const name=tr(types[p.type][0]);
+  let value=(['wire','led','lightbar'].includes(p.type)?colorLabel(p.color)+' ':'')+p.value;
+  if(p.type==='chip')value+=' DIP-'+p.count+(p.wide?' · 15.24 mm':'');
+  if(p.type==='dipswitch')value+=' × '+p.count;
+  if(p.type==='header')value+=' · '+tr(p.socket?'排母':'排针')+' 1×'+p.count;
   const key=JSON.stringify([name,value]);
   if(!counts.has(key))counts.set(key,[name,value,0]);
   counts.get(key)[2]++;
@@ -816,7 +852,7 @@ function bomDialog(){
  });
 }
 function helpDialog(){
- const lines=[[tr('添加板件'),tr('新板会放在空白处。拖到另一块板的长边或短边即可拼接。')],[tr('拼接与拆卸'),tr('选中板面或双列电源轨，可以在属性面板中指定拼接方向或拆开接缝。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
+ const lines=[[tr('添加板件'),tr('新板会放在空白处。拖到另一块板的长边或短边即可拼接。')],[tr('拼接与拆卸'),tr('选中板面或双列电源轨，可以在属性面板中指定拼接方向或拆开接缝。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
  const scroll=row(tr('滚动操作'),choose('scrollMode',scrollMode,[['auto',tr('自动')],['pan',tr('触控板平移')],['zoom',tr('鼠标滚轮缩放')]]));
  dialog(tr('操作指南'),scroll+'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
  $dialog.querySelector('[data-field="scrollMode"]').onchange=e=>{
@@ -825,6 +861,8 @@ function helpDialog(){
  };
 }
 initArtwork();
+const libraryParam=new URL(location.href).searchParams.get('library');
+if(['more','models'].includes(libraryParam))$('category').value=libraryParam;
 initLanguage();
 redraw(true);
 if(!storageOK)toast(tr('浏览器草稿不可用，请用「保存」下载工程'),4500);

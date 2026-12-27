@@ -52,7 +52,7 @@ const canvas=(()=>{
  function background(d,b,dragging=false){
   if(!d.boards){
    if(modules.size){sync(modules,boards,[]);put(details,'');put(stamp,'')}
-   const key=JSON.stringify([d.ed,d.rails,d.rows,d.view,d.bg,d.marks,d.power,d.voltage]);
+   const key=JSON.stringify([d.ed,d.rails,d.rows,d.view,d.bg,d.marks,d.power,d.voltage,b.x,b.y,b.w,b.h]);
    if(key!==singleKey||d.view==='xray')put(sheet,board(d));
    singleKey=key;
    return;

@@ -1,7 +1,7 @@
 // The unit is 2.54 mm. Top-left module origins can lie between grid lines.
 // An outer strip has a 1.5-pitch shoulder towards the field and a 1-pitch
 // lip on the outside. A shared strip needs the full shoulder on both sides.
-const bridgeTypes=['wire','speaker','external'];
+const bridgeTypes=['wire','speaker','external','battery','buzzer'];
 const boardKinds=['core','single','mini','rail','uno'];
 const maxModules=72;
 const precise=p=>p.map(round);
@@ -213,7 +213,7 @@ function workspace(source){
  if(source.boards)return source;
  const d=clone(source);
  for(const p of d.items){
-  if(p.type==='external'&&!p.body)p.body=bodyOffset(source,p);
+  if(['external','battery'].includes(p.type)&&!p.body)p.body=bodyOffset(source,p);
   p.a=project(source,p.a);
   if(p.b)p.b=project(source,p.b);
   if(p.via)p.via=p.via.map(h=>project(source,h));

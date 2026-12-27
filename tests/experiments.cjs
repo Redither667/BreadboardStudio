@@ -3,7 +3,7 @@
 // alternating left/right from top to bottom. For the trimmer, 1 is the wiper.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const source=['locale','model','boards','artwork','profiles','render','panels','experiments']
+const source=['locale','model','boards','artwork','profiles','render','more','panels','experiments']
  .map(f=>fs.readFileSync(path.join(__dirname,'../src',f+'.js'),'utf8')).join('\n');
 const {bookExamples,workspace,socket,contacts,readProject,svgText,supplyPins,origin,plus}=
  Function(source+'\nreturn {bookExamples,workspace,socket,contacts,readProject,svgText,supplyPins,origin,plus}')();

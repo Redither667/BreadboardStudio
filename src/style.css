@@ -42,7 +42,14 @@ aside{min-height:0;display:flex;flex-direction:column;background:#fff;overflow:h
 #settings{border-left:1px solid var(--border)}
 .scroll{overflow-y:auto;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:#d7dedd transparent;overscroll-behavior:contain}
 .head{justify-content:space-between}
-#library .head{padding:19px 17px 0}
+#library .head{padding:14px 15px 0;gap:7px}
+#library h2{flex-shrink:0}
+#category{margin-left:auto;font-size:11.5px;padding-left:7px;color:var(--green);height:28px;max-width:128px}
+@media(max-width:1100px){
+ #library .head{display:grid;grid-template-columns:1fr auto;padding-top:10px}
+ #category{grid-area:2/1/3/-1;max-width:none;width:100%;font-size:12px}
+ #library .search{margin-top:8px}
+}
 .search{display:flex;align-items:center;gap:6px;padding:0 9px;height:34px;margin:14px 15px 2px;border:1px solid var(--border);border-radius:7px;background:#f8faf9;color:#7e8a8c}
 .search input{border:0;width:100%;background:none;outline:none;font-size:13px;min-width:0;color:var(--text)}
 .search:focus-within{border-color:#28897a}
@@ -57,6 +64,12 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 .tile.active{box-shadow:0 0 0 1px var(--green) inset}
 .tile svg{width:78px;height:45px;max-width:100%;pointer-events:none}
 .tile:active{cursor:grabbing}
+.tile span{max-width:100%;font-size:inherit;text-align:center;line-height:1.12}
+.switchbank{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.switchbank button{height:28px;border:1px solid var(--border);background:#f6f8f8;font-size:12px}
+.switchbank button.active{background:var(--green);border-color:var(--green);color:white}
+.pinlist{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px;color:#627270;user-select:text}
+.pinlist b{font-weight:500;text-align:right;overflow-wrap:anywhere;color:var(--text)}
 #workspace{overflow:hidden;min-width:0;position:relative;background:var(--paper-color,#ced8f0)}
 .bar{position:absolute;display:flex;align-items:center;justify-content:center;gap:3px;left:50%;transform:translateX(-50%);z-index:1;background:#fff;border:1px solid #dce2e2;box-shadow:var(--shadow);border-radius:11px;padding:5px}
 #tools{top:17px;color:#465359}

@@ -233,6 +233,7 @@ function bodyOffset(d,p){
   });
  }
  if(p.type==='transistor')return turn(transistorCenter(d.ed===2,p.side===1),p.rot);
+ if(['encoder','hall','battery','microphone','buzzer'].includes(p.type))return extraBodyOffset(d,p);
  let off=[0,0];
  if(radialTypes.includes(p.type))off=mounting(d,p).body;
  if((p.type==='diode'||p.type==='signal')&&glassDiode(p)&&d.ed===3)off=[0,p.side||1];
@@ -255,6 +256,7 @@ function twoPin(d,p,hit){
  const t=p.type,r=dist(a,b)/2, left=[-r,0],right=[r,0],side=p.side||1;
  if(t==='wire')return cable(wirePoints(d,p),colorMap[p.color],hit);
  if(t==='external')return externalArt(d,p,hit);
+ if(t==='battery')return batteryArt(d,p);
  let s=hit&&!p.body?line(left,right,'transparent',.68):'';
  if(radialTypes.includes(t)){
   const draw=t==='led'?led:t==='phototransistor'?phototransistor:capacitor;
@@ -279,6 +281,11 @@ function twoPin(d,p,hit){
  }else if(t==='thermistor'){
   const sign=-(Math.sign(body[1])||p.side||-1);
   s+=join(.84,2.9*sign)+at(plus(body,[0,2.9*sign]),group('scale(1 '+sign+')',profile('thermistor2')));
+ }else if(t==='microphone'||t==='buzzer'){
+  s+=join(Math.min(r*.78,t==='microphone'?.54:1.05))+at(body,soundCase(t,old));
+ }else if(t==='reed'){
+  const z=Math.min(1,(r-.16)/2.12);
+  s+=join(1.92*z)+at(body,group('scale('+z+' 1)',reedCase(old)));
  }else if(t==='speaker'){
   s+=cable([left,body,right],'#575757')+at(body,dot(0,0,3.04,'white',ink,.04)+dot(0,0,2.92,old?'#bda37a':grad('cone'),ink,.065)+dot(0,0,.97,'#906c45',ink,.04));
  }else if(t==='ldr'){
@@ -293,26 +300,28 @@ function fixedPart(d,p){
  const old=d.ed===2,t=p.type;
  let s='';
  if(t==='chip'){
-  const n=p.count/2,deep=p.notch==='deep';
+  const n=p.count/2,deep=p.notch==='deep',w=dipWidth(p),extra=w-3;
   for(const [x,y] of localPins(p)){
-   const flipped=x===3;
+   const flipped=x===w;
    s+=at([x,y],old?lead([0,0],[.67,0]):path('M0 -.185L.54 -.358V.358L0 .185Z','white','#100f0d',.064),flipped?180:0);
   }
   if(old){
-   s+=box(.4,-.4,2.2,n-.2,'#5c5d66',0,ink,.068)+
-    path(deep?'M1.13 -.4v.23a.37 .37 0 0 0 .74 0v-.23':'M1.13 -.4a.37 .37 0 0 0 .74 0','none',ink,.075);
+   const notch=path(deep?'M1.13 -.4v.23a.37 .37 0 0 0 .74 0v-.23':'M1.13 -.4a.37 .37 0 0 0 .74 0','none',ink,.075);
+   s+=box(.4,-.4,2.2+extra,n-.2,'#5c5d66',0,ink,.068)+(extra?at([extra/2,0],notch):notch);
   }else{
    // Pin 1 is at (0,0). The bevel must meet the top of the case exactly.
    const top=-.846,bottom=n-.146;
-   s+=box(.48,top+.015,2.04,bottom-top-.03,'#4a4a4c')+box(.5,top,2,bottom-top,'#4a4a4c')+
+   s+=box(.48,top+.015,2.04+extra,bottom-top-.03,'#4a4a4c')+box(.5,top,2+extra,bottom-top,'#4a4a4c')+
     path('M.25 '+(top+.136)+'L.5 '+top+'V'+bottom+'L.25 '+(bottom-.138)+'Z','#818283','none')+
-    path('M2.5 '+top+'L2.75 '+(top+.136)+'V'+(bottom-.138)+'L2.5 '+bottom+'Z','#100f0d','none')+
-    at([1.5,top],profile(deep?'notchDeep3':'notch3'));
+    path('M'+(w-.5)+' '+top+'L'+(w-.25)+' '+(top+.136)+'V'+(bottom-.138)+'L'+(w-.5)+' '+bottom+'Z','#100f0d','none')+
+    at([w/2,top],profile(deep?'notchDeep3':'notch3'));
   }
   const width=Math.max(1,stringWidth(p.value,1));
   const fs=Math.min(old?1.13:1.017,(n-(deep?1.13:.83))/width);
   const textY=Math.max((n-1)/2+(old?.12:0),width*fs/2+(old?(deep?.34:.04):(deep?.12:-.24)));
-  s+=at([1.5,textY],lettering(0,0,p.value,fs,old?'white':'#f9a50d','middle',old?400:700),90);
+  s+=at([w/2,textY],lettering(0,0,p.value,fs,old?'white':'#f9a50d','middle',old?400:700),90);
+ }else if(extraRigid.includes(t)){
+  s+=extraFixed(d,p,old);
  }else if(t==='transistor')s+=transistor(d,p);
  else if(t==='regulator'&&!old){
   s+=box(-.75,-.88,1.5,3.76,'#797a7a',0,ink,.05)+box(.75,-.88,.26,3.76,'#eeeeea',0,ink,.05);
@@ -343,8 +352,9 @@ function labelString(d,p){
  if(mode==='auto')mode=d.view==='parts'||d.ed===3?'show':'hide';
  if(mode==='hide')return '';
  if(mode==='ref')return p.ref;
- if(['chip','led','display','slider','relay'].includes(p.type)&&!p.lab&&d.view!=='parts'&&d.labels==='auto')return '';
+ if(['chip','led','display','slider','relay','dipswitch','toggle','pushbutton','latch','header','battery','encoder','microphone','lightbar','reed'].includes(p.type)&&!p.lab&&d.view!=='parts'&&d.labels==='auto')return '';
  if(p.type==='chip'&&mode==='show'&&p.value)return d.view==='parts'?p.ref:'';
+ if(p.type==='encoder'&&!p.lab&&d.labels==='auto')return p.value.split('-')[0];
  if(p.type==='resistor'&&d.ed===2&&resistCode(p.value))return p.value.replace(/(\d)[kK]$/,'$1 k').replace(/(\d)M$/,'$1 M').replace(/(\d)$/,'$1 ')+(p.value.endsWith('Ω')?'':'Ω');
  return p.value||(d.view==='parts'?tr(types[p.type][0]):'');
 }
@@ -367,9 +377,9 @@ function labelInfo(d,p,rect=null){
   if(p.type==='thermistor')offset=[0,(p.side||-1)*-1.12];
   // A floating case carries its automatic caption with it. Hand-positioned
   // captions stay anchored to the pins for deliberate callout layouts.
-  if(p.type==='transistor'||p.body){
+  if(floatingCases.includes(p.type)||['microphone','buzzer','battery'].includes(p.type)||p.body){
    const [x,y]=bodyOffset(d,p),cy=c[1]+y;
-   const radius=({transistor:d.ed===2?1:1.59,led:d.ed===2?.79:1.32,phototransistor:d.ed===2?.79:1.13,speaker:3.06,
+   const radius=({encoder:3.05,hall:1.03,microphone:1.42,buzzer:2.25,battery:2.86,transistor:d.ed===2?1:1.59,led:d.ed===2?.79:1.32,phototransistor:d.ed===2?.79:1.13,speaker:3.06,
     electrolytic:({S:1.04,M:1.63,L:2.12})[packageSize(p)],ceramic:1.06,thermistor:1.02,resistor:1.14})[p.type]||1.03;
    const dy=radius+.82;
    let dir=p.type==='transistor'||y>=0?1:-1;

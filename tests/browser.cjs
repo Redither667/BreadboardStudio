@@ -45,7 +45,7 @@ async function test(){
    await page.locator('svg').first().screenshot({path:name(img+'.png')});
   }
   await page.goto(url);await shot('screen');
-  assert.equal(await page.locator('#tiles .tile').count(),20);
+  assert.equal(await page.locator('#tiles .tile').count(),33);
   assert.equal(await page.locator('[data-kind=phototransistor] span').textContent(),'光敏三极管');
   const positions=await page.locator('#drawing [data-part]:not([data-label])').count();
   console.log('items',positions,await page.locator('#sheet').boundingBox());

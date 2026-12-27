@@ -1,6 +1,6 @@
 import {readFileSync, writeFileSync, mkdirSync, existsSync} from 'node:fs';
 const src = name => readFileSync(new URL('src/'+name,import.meta.url),'utf8');
-const core = ['locale','model','boards','artwork','profiles','render','panels','experiments'].map(n=>src(n+'.js')).join('\n');
+const core = ['locale','model','boards','artwork','profiles','render','more','panels','experiments'].map(n=>src(n+'.js')).join('\n');
 const script = [core, ...['ui','board-ui','canvas','editor'].map(n=>src(n+'.js'))].join('\n');
 const page=src('index.html').replace('/*STYLES*/',()=>src('style.css')).replace('/*CODE*/',()=>script);
 mkdirSync(new URL('docs/',import.meta.url),{recursive:true});
@@ -30,5 +30,5 @@ for(const ed of [2,3])for(const rails of [1,2]){
 plate.push('</svg>');
 writeFileSync(new URL('四种版式.svg',import.meta.url),plate.join('\n'));
 
-const drawings=Function(core+'\n'+src('catalog.js')+'\nreturn {元件对照:componentCatalog,引脚对照:leadComparison,芯片缺口:notchComparison,主体位置:bodyComparison}')();
+const drawings=Function(core+'\n'+src('catalog.js')+'\nreturn {元件对照:componentCatalog,引脚对照:leadComparison,芯片缺口:notchComparison,主体位置:bodyComparison,"docs/examples/more-components":moreCatalog}')();
 for(const [title,draw] of Object.entries(drawings))writeFileSync(new URL(title+'.svg',import.meta.url),draw());

@@ -76,6 +76,10 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 #views svg{width:16px;height:16px}
 #stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
 #sheet{position:absolute;display:block;box-shadow:0 2px 6px #20323b0d,0 9px 24px #20323b12;overflow:visible}
+@media screen{
+ #workspace.book-blue{background:var(--paper-blue)}
+ #workspace.book-blue #sheet{box-shadow:none}
+}
 #sheet.clear{background-size:16px 16px;background-image:conic-gradient(#f4f4f4 25%,#fff 0 50%,#f4f4f4 0 75%,#fff 0)}
 #drawing g[data-part]{cursor:move}
 #drawing g[data-label]{cursor:grab}
@@ -1578,8 +1582,7 @@ function tracks(d){
 function board(d){
  const old=d.ed===2,dual=d.rails===2,xray=d.view==='xray',parts=d.view==='parts';
  const {x,y,w,h,l,r}=pageBox(d), height=d.rows+1;
- const back=d.bg==='blue'?(old?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
- let s=box(x,y,w,h,back);
+ let s=box(x,y,w,h,paperColor(d));
  s+=box(l,-1,r-l,height,xray?'#78797d':'white');
  if(xray){
   const active=tracks(d),cu=a=>a?'#ff9c15':'#90551d';
@@ -1939,7 +1942,7 @@ function art(d){
 function svgText(d,metadata=true,scope='',mult=40,bounds=null){
  const {x,y,w,h}=bounds||pageBox(d);
  const json=metadata?'<metadata id="breadboard-project">'+esc(JSON.stringify(d))+'</metadata>':'';
- const content=(bounds?box(x,y,w,h,d.bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none'):'')+art(d);
+ const content=(bounds?box(x,y,w,h,paperColor(d)):'')+art(d);
  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+Math.round(w*mult)+'" height="'+Math.round(h*mult)+'" viewBox="'+[x,y,w,h].join(' ')+'"><title>'+esc(projectTitle(d))+'</title>'+json+(scope?namespaced(content,scope):content)+'</svg>';
 }
 
@@ -2782,6 +2785,9 @@ function inside(pos){
  const b=$sheet.viewBox.baseVal;return pos[0]>=b.x&&pos[0]<=b.x+b.width&&pos[1]>=b.y&&pos[1]<=b.y+b.height;
 }
 function draw(){
+ const workspaceEl=$('workspace');
+ workspaceEl.classList.toggle('book-blue',D.bg==='blue');
+ if(D.bg==='blue')workspaceEl.style.setProperty('--paper-blue',paperColor(D));
  $sheet.classList.toggle('clear',D.bg==='clear');
  canvas.draw(D);
  feedback();

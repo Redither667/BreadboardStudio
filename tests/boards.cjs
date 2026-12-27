@@ -34,8 +34,25 @@ async function test(){
   const target=path.join(temp,file.suggestedFilename());await file.saveAs(target);return target;
  };
  const selectModule=async n=>page.locator('[data-field=module]').selectOption(String(n));
+ const background=async ed=>{
+  const style=await page.evaluate(()=>{
+   const w=getComputedStyle(document.querySelector('#workspace'));
+   const s=getComputedStyle(document.querySelector('#sheet'));
+   return [w.backgroundColor,w.backgroundImage,s.boxShadow,s.backgroundImage];
+  });
+  if(ed)assert.deepEqual(style,[ed===2?'rgb(191, 206, 236)':'rgb(206, 216, 240)','none','none','none']);
+  else{assert.match(style[1],/radial-gradient/);assert.notEqual(style[2],'none')}
+  return style;
+ };
  try{
   await page.goto(url,{waitUntil:'domcontentloaded'});await shot('initial');
+  await background(3);await click('[data-set="ed"][data-val="2"]');await background(2);
+  await act('minus');await press('h');await drag([6,6],[8,9]);
+  await background(2);await shot('panned-blue');await act('fit');await press('v');
+  await click('[data-set="bg"][data-val="white"]');assert.equal((await background())[3],'none');
+  await click('[data-set="bg"][data-val="clear"]');assert.match((await background())[3],/conic-gradient/);
+  await click('[data-set="bg"][data-val="blue"]');await background(2);
+  await click('[data-set="ed"][data-val="3"]');await background(3);
   await click('#addBoard');await shot('add');await press('Escape');
   await drag([5.5,3],[6.5,4]);
   let d=await draft();
@@ -125,7 +142,7 @@ async function test(){
   await page.locator('#language').selectOption('en');
   await load(4);await tap([9,10]);await shot('english');
   await page.locator('#language').selectOption('zh-TW');
-  await page.setViewportSize({width:390,height:825});await shot('mobile');
+  await page.setViewportSize({width:390,height:825});await background(3);await shot('mobile');
   await act('library');await click('#addBoard');await shot('mobile-add');
   await click('dialog [data-module=mini]');await act('settings');await shot('mobile-settings');
   assert.equal((await draft()).boards.length,3);assert.deepEqual(errors,[]);

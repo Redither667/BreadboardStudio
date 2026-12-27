@@ -23,8 +23,7 @@ function tracks(d){
 function board(d){
  const old=d.ed===2,dual=d.rails===2,xray=d.view==='xray',parts=d.view==='parts';
  const {x,y,w,h,l,r}=pageBox(d), height=d.rows+1;
- const back=d.bg==='blue'?(old?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none';
- let s=box(x,y,w,h,back);
+ let s=box(x,y,w,h,paperColor(d));
  s+=box(l,-1,r-l,height,xray?'#78797d':'white');
  if(xray){
   const active=tracks(d),cu=a=>a?'#ff9c15':'#90551d';
@@ -384,6 +383,6 @@ function art(d){
 function svgText(d,metadata=true,scope='',mult=40,bounds=null){
  const {x,y,w,h}=bounds||pageBox(d);
  const json=metadata?'<metadata id="breadboard-project">'+esc(JSON.stringify(d))+'</metadata>':'';
- const content=(bounds?box(x,y,w,h,d.bg==='blue'?(d.ed===2?'#bfceec':'#ced8f0'):d.bg==='white'?'white':'none'):'')+art(d);
+ const content=(bounds?box(x,y,w,h,paperColor(d)):'')+art(d);
  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+Math.round(w*mult)+'" height="'+Math.round(h*mult)+'" viewBox="'+[x,y,w,h].join(' ')+'"><title>'+esc(projectTitle(d))+'</title>'+json+(scope?namespaced(content,scope):content)+'</svg>';
 }

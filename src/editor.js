@@ -49,6 +49,9 @@ function inside(pos){
  const b=$sheet.viewBox.baseVal;return pos[0]>=b.x&&pos[0]<=b.x+b.width&&pos[1]>=b.y&&pos[1]<=b.y+b.height;
 }
 function draw(){
+ const workspaceEl=$('workspace');
+ workspaceEl.classList.toggle('book-blue',D.bg==='blue');
+ if(D.bg==='blue')workspaceEl.style.setProperty('--paper-blue',paperColor(D));
  $sheet.classList.toggle('clear',D.bg==='clear');
  canvas.draw(D);
  feedback();

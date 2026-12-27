@@ -68,6 +68,10 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 #views svg{width:16px;height:16px}
 #stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
 #sheet{position:absolute;display:block;box-shadow:0 2px 6px #20323b0d,0 9px 24px #20323b12;overflow:visible}
+@media screen{
+ #workspace.book-blue{background:var(--paper-blue)}
+ #workspace.book-blue #sheet{box-shadow:none}
+}
 #sheet.clear{background-size:16px 16px;background-image:conic-gradient(#f4f4f4 25%,#fff 0 50%,#f4f4f4 0 75%,#fff 0)}
 #drawing g[data-part]{cursor:move}
 #drawing g[data-label]{cursor:grab}

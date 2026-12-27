@@ -74,7 +74,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 #views button{font-size:13px;height:33px;padding:0 17px;color:#566368;gap:7px}
 #views button.active{color:white;background:var(--green);font-weight:500}
 #views svg{width:16px;height:16px}
-#stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:none;overscroll-behavior:contain}
 #sheet{position:absolute;display:block;overflow:visible}
 #drawing g[data-part]{cursor:move}
 #drawing g[data-label]{cursor:grab}
@@ -202,7 +202,8 @@ table{border-collapse:collapse;width:100%;font-size:13px;user-select:text}
 th,td{border-bottom:1px solid var(--border);text-align:left;padding:8px 4px;overflow-wrap:anywhere}
 td:last-child,th:last-child{text-align:right}
 th{font-weight:500;color:#606d6b}
-dialog .guide{display:grid;grid-template-columns:114px 1fr;gap:13px 10px;color:#536461;font-size:13px;user-select:text}
+dialog .row>select[data-field=scrollMode]{width:170px}
+dialog .guide{margin-top:15px;display:grid;grid-template-columns:114px 1fr;gap:13px 10px;color:#536461;font-size:13px;user-select:text}
 .guide b{font-weight:550;color:#142c2d}
 .closeSide,#tools .openSide{display:none}
 @media(min-width:1550px){:root{--left:248px;--right:292px}.tile{height:91px}.tile svg{height:52px}.block{padding:22px}.edition svg{height:77px}}
@@ -462,6 +463,7 @@ const messages={
  "此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。": ["草稿只保存在此瀏覽器。更換裝置或移動工具檔案前，請先儲存專案。","Drafts stay in this browser. Save your project before switching devices or moving the app."],
  "拖入元件，或选中元件后点击孔位放置": ["拖入元件，或選取元件後點選孔位放置","Drag a part onto the board or select it and click a hole."],
  "拖动画布平移，滚轮缩放，按 0 适合窗口": ["拖曳畫布平移，滾輪縮放，按 0 符合視窗","Drag to pan, scroll to zoom, or press 0 to fit."],
+ "拖动或双指滑动平移，捏合缩放，按 0 适合窗口": ["拖曳或雙指滑動平移，捏合縮放，按 0 符合視窗","Drag or swipe with two fingers to pan. Pinch to zoom. Press 0 to fit."],
  "点击终点完成跳线，Shift 加折点，Esc 取消": ["點選終點完成跳線，Shift 加轉折點，Esc 取消","Click to finish. Shift-click to bend. Esc cancels."],
  "依次点击两个孔位接线，也可以从起点拖到终点": ["依序點選兩個孔位接線，也可以從起點拖到終點","Click two holes or drag from one to the other."],
  "单击画布添加文字，双击文字重新编辑": ["點選畫布新增文字，按兩下文字可編輯","Click to add text. Double-click it to edit."],
@@ -615,7 +617,10 @@ const messages={
  "查看 1 / 2 / 3": ["檢視 1 / 2 / 3","Views · 1 / 2 / 3"],
  "切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。": ["切換接線、透視和取值圖。用右側設定來切換畫法和電源軌數量。","Switch between wiring, X-ray and values. Set the style and power rails in the right panel."],
  "平移与缩放": ["平移與縮放","Pan and zoom"],
- "按住空格拖动或按 H。滚轮缩放，按 0 还原。": ["按住空白鍵拖曳或按 H。滾輪縮放，按 0 還原。","Hold Space and drag or press H to pan. Scroll to zoom. Press 0 to fit."],
+ "滚动操作": ["捲動操作","Scrolling"],
+ "触控板平移": ["觸控式軌跡板平移","Trackpad pan"],
+ "鼠标滚轮缩放": ["滑鼠滾輪縮放","Mouse wheel zoom"],
+ "在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。": ["在 Mac 觸控式軌跡板上用雙指滑動平移，捏合縮放。按住空白鍵拖曳也可平移。按住 ⌘ 或 Ctrl 捲動縮放，按 0 符合視窗。","On a Mac trackpad, swipe with two fingers to pan and pinch to zoom. You can also hold Space and drag to pan, or hold ⌘ or Ctrl and scroll to zoom. Press 0 to fit."],
  "文件与撤销": ["檔案與復原","Files and undo"],
  "⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。": ["⌘ / Ctrl + S 儲存，O 開啟，D 複製，Z 復原，Shift + Z 重做。Esc 結束目前工具。","Use ⌘ / Ctrl with S to save, O to open, D to duplicate, Z to undo and Shift + Z to redo. Esc exits a tool."],
  "透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。": ["透視圖顯示已插入接腳的銅條，電源軌沿縱向連通。工坊用於繪製插圖，不模擬電路。草稿存在此瀏覽器，移動檔案前請先匯出專案。","X-ray highlights strips with pins inserted. Power rails are continuous. This is a drawing tool without simulation. Drafts stay in this browser. Save your project before moving the app."],
@@ -911,12 +916,12 @@ function readProject(obj){
   if(k==='text'){p.boxed=!!q.boxed;p.size=one(q.size,[.65,.85,1,1.25,1.5])}
   if(!fits(d,p))bad();d.items.push(p);
  }
- return d;
+ return d.boards?upgradeRailSpacing(d):d;
 }
 
 // The unit is 2.54 mm. Top-left module origins can lie between grid lines.
-// A 14-pitch core plus two 3.5-pitch strips keeps the book's 3-pitch
-// field-to-bus gap and a 1-pitch gap inside each pair. All edges meet flush.
+// An outer strip has a 1.5-pitch shoulder towards the field and a 1-pitch
+// lip on the outside. A shared strip needs the full shoulder on both sides.
 const bridgeTypes=['wire','speaker','external'];
 const boardKinds=['core','single','mini','rail','uno'];
 const maxModules=72;
@@ -926,11 +931,12 @@ const shifted=(p,delta)=>precise(plus(p,delta));
 const byId=(d,id)=>d.boards.find(m=>m.id===id);
 const boardRef=m=>({uno:'UNO',mini:'M',core:'B',single:'B',rail:'P'})[m.kind]+m.id;
 const isStrip=m=>m.kind==='rail';
+const bareField=m=>m.kind==='core'||m.kind==='mini';
 const hasField=m=>['core','single','mini'].includes(m.kind);
 function dimensions(m){
  if(m.kind==='uno')return [21,27];
  const extra=m.standard?(m.rows===30?3:2):1;
- return [({core:14,single:17,mini:14,rail:3.5})[m.kind],m.rows+extra];
+ return [({core:14,single:17,mini:14,rail:m.shared?4:3.5})[m.kind],m.rows+extra];
 }
 function bounds(m){
  const [w,h]=dimensions(m);
@@ -987,7 +993,7 @@ function groupOf(d,id){
  return ids;
 }
 function fieldOrigin(m){return [m.kind==='single'?3:1.5,(dimensions(m)[1]-m.rows+1)/2]}
-function railOrigin(m){return [m.right?1.5:1,fieldOrigin(m)[1]+(m.standard?(m.rows===63?2:.5):0)]}
+function railOrigin(m){return [m.right||m.shared?1.5:1,fieldOrigin(m)[1]+(m.standard?(m.rows===63?2:.5):0)]}
 function railRows(m){
  return range(m.standard?(m.rows===63?59:29):m.rows).filter(y=>y%6!==5);
 }
@@ -1101,6 +1107,7 @@ function readModules(d,obj,bad){
    m.standard=true;
   }
   if(src.right){if(!isStrip(m))bad();m.right=true}
+  if(src.shared){if(!isStrip(m))bad();m.shared=true}
   if(src.supply){if(!['single','rail'].includes(kind))bad();m.supply=true}
   return m;
  });
@@ -1145,29 +1152,48 @@ function supplyPins(m){
  const [x,y]=railOrigin(m);
  return [[x+(m.right?1:0),y,!m.right]];
 }
+// A field arriving on the narrow edge of a mounted rail needs half a
+// pitch of additional clearance. The rail contacts stay on their original
+// buses. Only the newly docked group moves to make space for the shoulder.
+function shortRailEdge(a,b){
+ const strip=isStrip(a)?a:b,field=strip===a?b:a;
+ if(!isStrip(strip)||strip.shared||!bareField(field))return null;
+ const left=bounds(strip).r===field.x,right=bounds(field).r===strip.x;
+ if(!(left||right)||right===!!strip.right)return null;
+ return {strip,field,right};
+}
+function railSide(m,right){
+ const q={...m};
+ if(right)q.right=true;else delete q.right;
+ return q;
+}
 // Resolve ownership BEFORE moving anything. Pins on the other board stay put,
 // even if the moving board passes over a previous pin's world position.
 function relocate(d,ids,delta,joint=null,preview=false){
  const moving=h=>ids.has(socket(d,h)?.m.id);
  const move=h=>shifted(h,delta);
- let boards=d.boards.map(m=>ids.has(m.id)?{...m,x:round(m.x+delta[0]),y:round(m.y+delta[1])}:m);
- // A loose strip can be installed on either side of the field. Match the
- // inner margin even if it used to be the opposite rail. Preserve its pins.
- let stripId=0,inset=0;
+ const translate=m=>ids.has(m.id)?{...m,x:round(m.x+delta[0]),y:round(m.y+delta[1])}:m;
+ let stripId=0,inset=0,expanded=null;
  if(joint){
-  const pair=joint.map(id=>boards.find(m=>m.id===id));
-  const strip=pair.find(isStrip),field=pair.find(m=>m.kind==='core'||m.kind==='mini');
-  if(strip&&field&&groupOf(d,strip.id).size===1){
-   const right=strip.x===bounds(field).r;
-   if((right||bounds(strip).r===field.x)&&right!==!!strip.right){
+  const edge=shortRailEdge(...joint.map(id=>translate(byId(d,id))));
+  if(edge){
+   const {strip,field,right}=edge;
+   if(groupOf(d,strip.id).size===1){
+    // A loose strip can simply face the other way.
     stripId=strip.id;inset=right?.5:-.5;
-    boards=boards.map(m=>{
-     if(m.id!==stripId)return m;
-     const q={...m};if(right)q.right=true;else delete q.right;return q;
-    });
+   }else{
+    expanded=strip.id;
+    const dx=(right?-.5:.5)*(ids.has(field.id)?1:-1);
+    delta=plus(delta,[dx,0]);
    }
   }
  }
+ const boards=d.boards.map(m=>{
+  const q=translate(m);
+  if(q.id===stripId)return railSide(q,inset>0);
+  if(q.id===expanded)return {...q,shared:true,x:round(q.x-(q.right?0:.5))};
+  return q;
+ });
  const next={...d,boards,joints:joint?[...d.joints,joint]:d.joints};
  if(!validLayout(next))return null;
  next.items=d.items.map(p=>{
@@ -1181,6 +1207,38 @@ function relocate(d,ids,delta,joint=null,preview=false){
  // During a rigid drag, contacts retain their local sockets. Validate the
  // complete candidate once at release, before saving it to undo history.
  return preview||next.items.every(p=>fitsModules(next,p))?next:null;
+}
+// Old projects may already have jumpers on the short side. Rejoin that
+// branch after reading the contacts in their original coordinate system.
+function upgradeRailSpacing(d){
+ for(const joint of d.joints){
+  const edge=shortRailEdge(...joint.map(id=>byId(d,id)));
+  if(!edge)continue;
+  const split={...d,joints:d.joints.filter(j=>j!==joint)};
+  const attach=id=>relocate(split,groupOf(split,id),[0,0],joint);
+  const next=attach(edge.field.id)||attach(edge.strip.id);
+  // A crowded drawing must remain loadable even if neither side can move.
+  if(next)d={...next,joints:d.joints};
+ }
+ return d;
+}
+// Remove an unused shoulder on detach. Translating the strip origin in the
+// opposite direction to its local inset keeps the contacts fixed in space.
+function trimRailEdges(d){
+ let changed=false;
+ const boards=d.boards.map(m=>{
+  if(!m.shared)return m;
+  const neighbors=d.joints.filter(j=>j.includes(m.id)).map(j=>byId(d,j.find(id=>id!==m.id)));
+  const onLeft=neighbors.some(n=>bounds(n).r===m.x);
+  const onRight=neighbors.some(n=>bounds(m).r===n.x);
+  if(onLeft&&onRight)return m;
+  const right=onLeft||!onRight&&!!m.right,q=railSide(m,right);
+  delete q.shared;
+  if(!right)q.x=round(q.x+.5);
+  if(!neighbors.every(n=>seam(q,n)))return m;
+  changed=true;return q;
+ });
+ return changed?{...d,boards}:d;
 }
 function repositionPart(d,p,shift){
  const a=shift(p.a),b=p.b?shift(p.b):a;
@@ -1233,24 +1291,24 @@ function slide(d,id,delta,snap=true,preview=false){
 }
 function release(d,id,other=null){
  const joints=d.joints.filter(j=>!j.includes(id)||other!==null&&!j.includes(other));
- const next={...d,joints};
+ const next=trimRailEdges({...d,joints});
  const conflict=d.items.find(p=>!fitsModules(next,p));
  if(conflict)return {conflict};
  if(other===null){
   let spread=next;
   for(const edge of d.joints.filter(j=>j.includes(id))){
    const neighbor=edge.find(n=>n!==id);
-   spread=slideApart(spread,neighbor,id);
+   spread=slideApart(spread,neighbor,id,d);
   }
   return {next:spread};
  }
- return {next:slideApart(next,id,other)};
+ return {next:slideApart(next,id,other,d)};
 }
-function slideApart(d,id,mate){
+function slideApart(d,id,mate,before){
  // Leave a visible gap when possible. At a tight seam, keep both groups
  // exactly where they are and let the user drag them apart.
  const ids=groupOf(d,id);
- const a=bounds(byId(d,id)),b=bounds(byId(d,mate));
+ const a=bounds(byId(before,id)),b=bounds(byId(before,mate));
  const unit=a.r===b.x?[-1,0]:a.x===b.r?[1,0]:a.b===b.y?[0,-1]:[0,1];
  const gap=isStrip(byId(d,id))?4:2;
  return relocate(d,ids,scale(unit,gap))||relocate(d,ids,unit)||d;
@@ -2427,7 +2485,7 @@ function cursor(){
  $stage.className=['pan','board'].includes(drag?.kind)?'busy':space||tool==='hand'?'space':tool!=='select'?'draw':'';
  let hint=tr('拖入元件，或选中元件后点击孔位放置');
  const p=current();
- if(tool==='hand'||space)hint=tr('拖动画布平移，滚轮缩放，按 0 适合窗口');
+ if(tool==='hand'||space)hint=scrollPans()?tr('拖动或双指滑动平移，捏合缩放，按 0 适合窗口'):tr('拖动画布平移，滚轮缩放，按 0 适合窗口');
  else if(tool==='wire')hint=wireStart?tr('点击终点完成跳线，Shift 加折点，Esc 取消'):tr('依次点击两个孔位接线，也可以从起点拖到终点');
  else if(tool==='text')hint=tr('单击画布添加文字，双击文字重新编辑');
  else if(tool!=='select')hint=toolTitle()+' · '+tr('点击孔位放置，R 旋转，Esc 取消');
@@ -2439,7 +2497,7 @@ function cursor(){
 }
 const row=(label,html)=>'<div class="row"><span>'+label+'</span>'+html+'</div>';
 const field=(key,val,max=32,extra='')=>'<input data-field="'+key+'" value="'+esc(val)+'" maxlength="'+max+'" '+extra+'>';
-const choose=(key,value,opts)=>'<select aria-label="'+({artwork:tr('元件外观'),pack:tr('外壳尺寸'),mount:tr('引脚布局'),marks:tr('电源轨色线'),labels:tr('元件标签'),lab:tr('标签'),count:tr('引脚数'),notch:tr('缺口样式'),size:tr('字号')}[key]||key)+'" data-field="'+key+'">'+opts.map(([v,s])=>'<option value="'+v+'" '+(v===value?'selected':'')+'>'+s+'</option>').join('')+'</select>';
+const choose=(key,value,opts)=>'<select aria-label="'+({scrollMode:tr('滚动操作'),artwork:tr('元件外观'),pack:tr('外壳尺寸'),mount:tr('引脚布局'),marks:tr('电源轨色线'),labels:tr('元件标签'),lab:tr('标签'),count:tr('引脚数'),notch:tr('缺口样式'),size:tr('字号')}[key]||key)+'" data-field="'+key+'">'+opts.map(([v,s])=>'<option value="'+v+'" '+(v===value?'selected':'')+'>'+s+'</option>').join('')+'</select>';
 const choices=(key,value,opts,extra='')=>'<div class="seg '+extra+'">'+opts.map(([v,s])=>'<button class="'+activate(v===value)+'" data-set="'+key+'" data-val="'+v+'" aria-pressed="'+(v===value)+'">'+s+'</button>').join('')+'</div>';
 const sw=(key,enabled,label)=>'<button class="toggle'+activate(enabled)+'" data-set="'+key+'" data-val="'+(!enabled)+'" aria-label="'+label+'" role="switch" aria-checked="'+!!enabled+'"></button>';
 const swatches=(key,val,opts=Object.keys(colorMap))=>'<div class="paints">'+opts.map(c=>'<button data-set="'+key+'" data-val="'+c+'" title="'+colorLabel(c)+'" class="paint'+activate(val===c)+'" aria-label="'+colorLabel(c)+'" style="background:'+colorMap[c]+'"></button>').join('')+'</div>';
@@ -2729,7 +2787,7 @@ function removeBoard(){
  if(!m||d.boards.length===1){toast(tr('请至少保留一块板'));return}
  const used=d.items.find(p=>contacts(p).some(h=>socket(d,h).m.id===id));
  if(used){toast(formatText(tr('请先移开 {0} 的引脚'),used.ref));return}
- const next={...d,boards:d.boards.filter(n=>n!==m),joints:d.joints.filter(j=>!j.includes(id))};
+ const next=trimRailEdges({...d,boards:d.boards.filter(n=>n!==m),joints:d.joints.filter(j=>!j.includes(id))});
  if(next.items.some(p=>!fitsModules(next,p))){toast(tr('小型元件不能跨接独立的板件'));return}
  setBoards(next,null);
 }
@@ -2755,7 +2813,7 @@ function dockBoard(side){
   const offset=precise(({left:[b.x-a.r,b.y-a.y],right:[b.r-a.x,b.y-a.y],top:[b.x-a.x,b.y-a.b],bottom:[b.x-a.x,b.b-a.y]})[side]);
   const moved=relocate(d,left,offset);
   if(moved)for(const i of left)for(const j of right){
-   if(!next&&seam(byId(moved,i),byId(moved,j)))next={...moved,joints:[...moved.joints,[i,j]]};
+   if(!next&&seam(byId(moved,i),byId(moved,j)))next=relocate(d,left,offset,[i,j]);
   }
  }
  if(!next){toast(tr('板件重叠或超出范围，请先挪出空间'));return}
@@ -2878,7 +2936,7 @@ const canvas=(()=>{
   }
   for(const m of d.boards){
    const node=element(modules,boards,m.id);
-   const key=[d.ed,d.view,d.marks,m.kind,m.rows,!!m.standard,!!m.right].join();
+   const key=[d.ed,d.view,d.marks,m.kind,m.rows,!!m.standard,!!m.right,!!m.shared].join();
    // A rigid translation preserves the local copper strips in X-ray mode.
    const active=tracks.get(m.id);
    if(node.panelKey!==key||xray&&!dragging&&node.active!==active){
@@ -2979,14 +3037,15 @@ function setPosition(){
  const percent=Math.round(100*zoom)+'%';
  if($('scaleBtn').textContent!==percent)$('scaleBtn').textContent=percent;
 }
-function zoomTo(f,x,y){
+function adjustZoom(f,x,y){
  const z=clamp(zoom*f,.3,9);
  if(x!==undefined){
   const rect=$stage.getBoundingClientRect(),rel=[x-rect.left-rect.width/2,y-rect.top-rect.height/2];
   pan=minus(rel,scale(minus(rel,pan),z/zoom));
  }else pan=scale(pan,z/zoom);
- zoom=z;setPosition();feedback();
+ zoom=z;
 }
+function zoomTo(f){adjustZoom(f);setPosition();feedback()}
 function fitView(){zoom=1;pan=[0,0];setPosition()}
 function loc(e){
  const r=$sheet.getBoundingClientRect(),b=$sheet.viewBox.baseVal;
@@ -3347,6 +3406,7 @@ $('tiles').addEventListener('click',e=>{
 let lastBend=null;
 $stage.addEventListener('pointerdown',e=>{
  if(e.button===2||drag)return;
+ if(viewFrame)flushView();
  closePanels();
  const pos=loc(e);
  if(space||tool==='hand'||e.button===1){grab(e,'pan',{origin:pan});cursor();return}
@@ -3384,6 +3444,11 @@ function showPosition(value){
  const el=$('position');
  if(el.textContent!==value)el.textContent=value;
 }
+function hoverCanvas(e){
+ const pos=loc(e),h=inside(pos)?nearest(D,pos):null;
+ showPosition(h&&dist(project(D,h),pos)<.66?pinName(h,D):'');
+ if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
+}
 // A drag can deliver several input samples between display refreshes. Keep
 // the newest sample and flush it synchronously on release, including touch.
 window.addEventListener('pointermove',e=>{
@@ -3391,9 +3456,8 @@ window.addEventListener('pointermove',e=>{
  const g=drag;
  if(!g){
   if(!$stage.contains(e.target))return;
-  const pos=loc(e),h=inside(pos)?nearest(D,pos):null;
-  showPosition(h&&dist(project(D,h),pos)<.66?pinName(h,D):'');
-  if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
+  hoverPoint={clientX:e.clientX,clientY:e.clientY};
+  if(!viewFrame)hoverCanvas(e);
   return;
  }
  if(e.pointerId!==g.id)return;
@@ -3495,17 +3559,68 @@ function finishDrag(e,canceled=false){
 }
 window.addEventListener('pointerup',e=>finishDrag(e));
 window.addEventListener('pointercancel',e=>finishDrag(e,true));
-$stage.addEventListener('pointerleave',()=>{if(!drag){$('position').textContent='';feedback()}});
+$stage.addEventListener('pointerleave',()=>{hoverPoint=null;if(!drag){$('position').textContent='';feedback()}});
 $stage.addEventListener('dblclick',e=>{
  const el=e.target.closest('[data-part]'),p=current();
  if(!el||!p||p.type==='wire'||Number(el.dataset.part)!==p.id)return;
  editName(formatText(tr('编辑{0}'),tr(types[p.type][0])),p.value,val=>change(()=>p.value=val),48);
 });
 $stage.addEventListener('contextmenu',e=>{e.preventDefault();if(!drag)chooseTool('select')});
+// Browsers report wheels and trackpads through the same event. Keep the
+// preference per browser so it never travels with a drawing or an undo step.
+const scrollKey='breadboard-studio.scroll';
+const mac=/Mac/.test(navigator.platform)||navigator.userAgentData?.platform==='macOS';
+let scrollMode='auto',viewFrame=0,hoverPoint=null,pinch=null;
+const scrollPans=(mode=0)=>scrollMode==='pan'||(scrollMode==='auto'&&mac&&mode===0);
+try{
+ const saved=localStorage.getItem(scrollKey);
+ if(saved==='pan'||saved==='zoom')scrollMode=saved;
+}catch{}
+// Accumulate every delta, including momentum, but update the SVG viewport
+// and the current wire/part preview only once per display frame.
+function flushView(){
+ cancelAnimationFrame(viewFrame);viewFrame=0;
+ setPosition();
+ if(drag||$dialog.open)return;
+ if(tool==='select'||tool==='hand'||!hoverPoint)feedback();
+ if(hoverPoint)hoverCanvas(hoverPoint);
+}
+function scheduleView(point){
+ hoverPoint={clientX:point.clientX,clientY:point.clientY};
+ if(!viewFrame)viewFrame=requestAnimationFrame(flushView);
+}
 $stage.addEventListener('wheel',e=>{
  e.preventDefault();
- if(drag)return;
- zoomTo(Math.exp(clamp(-e.deltaY*(e.ctrlKey?.009:.002),-.5,.5)),e.clientX,e.clientY);
+ if(drag||pinch||$dialog.open)return;
+ const unit=e.deltaMode===1?16:e.deltaMode===2?$stage.clientHeight:1;
+ if(scrollPans(e.deltaMode)&&!e.ctrlKey&&!e.metaKey){
+  pan=minus(pan,[e.deltaX*unit,e.deltaY*unit]);
+ }else{
+  const factor=Math.exp(clamp(-e.deltaY*unit*(e.ctrlKey?.01:.002),-.5,.5));
+  adjustZoom(factor,e.clientX,e.clientY);
+ }
+ scheduleView(e);
+},{passive:false});
+// WebKit gives cumulative magnification. Keep one anchor through the pinch
+// and ignore the companion wheel stream until the native gesture ends.
+$stage.addEventListener('gesturestart',e=>{
+ e.preventDefault();
+ if(drag||$dialog.open)return;
+ const r=$stage.getBoundingClientRect();
+ const point=e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom
+  ?e:hoverPoint||{clientX:r.left+r.width/2,clientY:r.top+r.height/2};
+ pinch={clientX:point.clientX,clientY:point.clientY,scale:1};
+},{passive:false});
+$stage.addEventListener('gesturechange',e=>{
+ e.preventDefault();
+ if(!pinch||drag||$dialog.open||!Number.isFinite(e.scale)||e.scale<=0)return;
+ adjustZoom(e.scale/pinch.scale,pinch.clientX,pinch.clientY);
+ pinch.scale=e.scale;
+ scheduleView(pinch);
+},{passive:false});
+window.addEventListener('gestureend',e=>{
+ if(pinch)e.preventDefault();
+ pinch=null;
 },{passive:false});
 $('query').addEventListener('input',library);
 document.addEventListener('click',e=>{
@@ -3567,7 +3682,7 @@ document.addEventListener('keydown',e=>{
  }
 });
 document.addEventListener('keyup',e=>{if(e.code==='Space'){space=false;cursor()}});
-window.addEventListener('blur',()=>{space=false;cursor()});
+window.addEventListener('blur',()=>{space=false;pinch=null;hoverPoint=null;cursor()});
 window.addEventListener('resize',()=>{setPosition();feedback()});
 // Files are local downloads. The SVG stores the project in a text-only metadata element.
 function download(payload,mime,suffix){
@@ -3706,8 +3821,13 @@ function bomDialog(){
  });
 }
 function helpDialog(){
- const lines=[[tr('添加板件'),tr('新板会放在空白处。拖到另一块板的长边或短边即可拼接。')],[tr('拼接与拆卸'),tr('选中板面或双列电源轨，可以在属性面板中指定拼接方向或拆开接缝。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('按住空格拖动或按 H。滚轮缩放，按 0 还原。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
- dialog(tr('操作指南'),'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
+ const lines=[[tr('添加板件'),tr('新板会放在空白处。拖到另一块板的长边或短边即可拼接。')],[tr('拼接与拆卸'),tr('选中板面或双列电源轨，可以在属性面板中指定拼接方向或拆开接缝。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
+ const scroll=row(tr('滚动操作'),choose('scrollMode',scrollMode,[['auto',tr('自动')],['pan',tr('触控板平移')],['zoom',tr('鼠标滚轮缩放')]]));
+ dialog(tr('操作指南'),scroll+'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
+ $dialog.querySelector('[data-field="scrollMode"]').onchange=e=>{
+  scrollMode=e.target.value;cursor();
+  try{localStorage.setItem(scrollKey,scrollMode)}catch{}
+ };
 }
 initArtwork();
 initLanguage();

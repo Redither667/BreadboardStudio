@@ -140,7 +140,7 @@ function removeBoard(){
  if(!m||d.boards.length===1){toast(tr('请至少保留一块板'));return}
  const used=d.items.find(p=>contacts(p).some(h=>socket(d,h).m.id===id));
  if(used){toast(formatText(tr('请先移开 {0} 的引脚'),used.ref));return}
- const next={...d,boards:d.boards.filter(n=>n!==m),joints:d.joints.filter(j=>!j.includes(id))};
+ const next=trimRailEdges({...d,boards:d.boards.filter(n=>n!==m),joints:d.joints.filter(j=>!j.includes(id))});
  if(next.items.some(p=>!fitsModules(next,p))){toast(tr('小型元件不能跨接独立的板件'));return}
  setBoards(next,null);
 }
@@ -166,7 +166,7 @@ function dockBoard(side){
   const offset=precise(({left:[b.x-a.r,b.y-a.y],right:[b.r-a.x,b.y-a.y],top:[b.x-a.x,b.y-a.b],bottom:[b.x-a.x,b.b-a.y]})[side]);
   const moved=relocate(d,left,offset);
   if(moved)for(const i of left)for(const j of right){
-   if(!next&&seam(byId(moved,i),byId(moved,j)))next={...moved,joints:[...moved.joints,[i,j]]};
+   if(!next&&seam(byId(moved,i),byId(moved,j)))next=relocate(d,left,offset,[i,j]);
   }
  }
  if(!next){toast(tr('板件重叠或超出范围，请先挪出空间'));return}

@@ -32,14 +32,15 @@ function setPosition(){
  const percent=Math.round(100*zoom)+'%';
  if($('scaleBtn').textContent!==percent)$('scaleBtn').textContent=percent;
 }
-function zoomTo(f,x,y){
+function adjustZoom(f,x,y){
  const z=clamp(zoom*f,.3,9);
  if(x!==undefined){
   const rect=$stage.getBoundingClientRect(),rel=[x-rect.left-rect.width/2,y-rect.top-rect.height/2];
   pan=minus(rel,scale(minus(rel,pan),z/zoom));
  }else pan=scale(pan,z/zoom);
- zoom=z;setPosition();feedback();
+ zoom=z;
 }
+function zoomTo(f){adjustZoom(f);setPosition();feedback()}
 function fitView(){zoom=1;pan=[0,0];setPosition()}
 function loc(e){
  const r=$sheet.getBoundingClientRect(),b=$sheet.viewBox.baseVal;
@@ -400,6 +401,7 @@ $('tiles').addEventListener('click',e=>{
 let lastBend=null;
 $stage.addEventListener('pointerdown',e=>{
  if(e.button===2||drag)return;
+ if(viewFrame)flushView();
  closePanels();
  const pos=loc(e);
  if(space||tool==='hand'||e.button===1){grab(e,'pan',{origin:pan});cursor();return}
@@ -437,6 +439,11 @@ function showPosition(value){
  const el=$('position');
  if(el.textContent!==value)el.textContent=value;
 }
+function hoverCanvas(e){
+ const pos=loc(e),h=inside(pos)?nearest(D,pos):null;
+ showPosition(h&&dist(project(D,h),pos)<.66?pinName(h,D):'');
+ if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
+}
 // A drag can deliver several input samples between display refreshes. Keep
 // the newest sample and flush it synchronously on release, including touch.
 window.addEventListener('pointermove',e=>{
@@ -444,9 +451,8 @@ window.addEventListener('pointermove',e=>{
  const g=drag;
  if(!g){
   if(!$stage.contains(e.target))return;
-  const pos=loc(e),h=inside(pos)?nearest(D,pos):null;
-  showPosition(h&&dist(project(D,h),pos)<.66?pinName(h,D):'');
-  if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
+  hoverPoint={clientX:e.clientX,clientY:e.clientY};
+  if(!viewFrame)hoverCanvas(e);
   return;
  }
  if(e.pointerId!==g.id)return;
@@ -548,17 +554,68 @@ function finishDrag(e,canceled=false){
 }
 window.addEventListener('pointerup',e=>finishDrag(e));
 window.addEventListener('pointercancel',e=>finishDrag(e,true));
-$stage.addEventListener('pointerleave',()=>{if(!drag){$('position').textContent='';feedback()}});
+$stage.addEventListener('pointerleave',()=>{hoverPoint=null;if(!drag){$('position').textContent='';feedback()}});
 $stage.addEventListener('dblclick',e=>{
  const el=e.target.closest('[data-part]'),p=current();
  if(!el||!p||p.type==='wire'||Number(el.dataset.part)!==p.id)return;
  editName(formatText(tr('编辑{0}'),tr(types[p.type][0])),p.value,val=>change(()=>p.value=val),48);
 });
 $stage.addEventListener('contextmenu',e=>{e.preventDefault();if(!drag)chooseTool('select')});
+// Browsers report wheels and trackpads through the same event. Keep the
+// preference per browser so it never travels with a drawing or an undo step.
+const scrollKey='breadboard-studio.scroll';
+const mac=/Mac/.test(navigator.platform)||navigator.userAgentData?.platform==='macOS';
+let scrollMode='auto',viewFrame=0,hoverPoint=null,pinch=null;
+const scrollPans=(mode=0)=>scrollMode==='pan'||(scrollMode==='auto'&&mac&&mode===0);
+try{
+ const saved=localStorage.getItem(scrollKey);
+ if(saved==='pan'||saved==='zoom')scrollMode=saved;
+}catch{}
+// Accumulate every delta, including momentum, but update the SVG viewport
+// and the current wire/part preview only once per display frame.
+function flushView(){
+ cancelAnimationFrame(viewFrame);viewFrame=0;
+ setPosition();
+ if(drag||$dialog.open)return;
+ if(tool==='select'||tool==='hand'||!hoverPoint)feedback();
+ if(hoverPoint)hoverCanvas(hoverPoint);
+}
+function scheduleView(point){
+ hoverPoint={clientX:point.clientX,clientY:point.clientY};
+ if(!viewFrame)viewFrame=requestAnimationFrame(flushView);
+}
 $stage.addEventListener('wheel',e=>{
  e.preventDefault();
- if(drag)return;
- zoomTo(Math.exp(clamp(-e.deltaY*(e.ctrlKey?.009:.002),-.5,.5)),e.clientX,e.clientY);
+ if(drag||pinch||$dialog.open)return;
+ const unit=e.deltaMode===1?16:e.deltaMode===2?$stage.clientHeight:1;
+ if(scrollPans(e.deltaMode)&&!e.ctrlKey&&!e.metaKey){
+  pan=minus(pan,[e.deltaX*unit,e.deltaY*unit]);
+ }else{
+  const factor=Math.exp(clamp(-e.deltaY*unit*(e.ctrlKey?.01:.002),-.5,.5));
+  adjustZoom(factor,e.clientX,e.clientY);
+ }
+ scheduleView(e);
+},{passive:false});
+// WebKit gives cumulative magnification. Keep one anchor through the pinch
+// and ignore the companion wheel stream until the native gesture ends.
+$stage.addEventListener('gesturestart',e=>{
+ e.preventDefault();
+ if(drag||$dialog.open)return;
+ const r=$stage.getBoundingClientRect();
+ const point=e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom
+  ?e:hoverPoint||{clientX:r.left+r.width/2,clientY:r.top+r.height/2};
+ pinch={clientX:point.clientX,clientY:point.clientY,scale:1};
+},{passive:false});
+$stage.addEventListener('gesturechange',e=>{
+ e.preventDefault();
+ if(!pinch||drag||$dialog.open||!Number.isFinite(e.scale)||e.scale<=0)return;
+ adjustZoom(e.scale/pinch.scale,pinch.clientX,pinch.clientY);
+ pinch.scale=e.scale;
+ scheduleView(pinch);
+},{passive:false});
+window.addEventListener('gestureend',e=>{
+ if(pinch)e.preventDefault();
+ pinch=null;
 },{passive:false});
 $('query').addEventListener('input',library);
 document.addEventListener('click',e=>{
@@ -620,7 +677,7 @@ document.addEventListener('keydown',e=>{
  }
 });
 document.addEventListener('keyup',e=>{if(e.code==='Space'){space=false;cursor()}});
-window.addEventListener('blur',()=>{space=false;cursor()});
+window.addEventListener('blur',()=>{space=false;pinch=null;hoverPoint=null;cursor()});
 window.addEventListener('resize',()=>{setPosition();feedback()});
 // Files are local downloads. The SVG stores the project in a text-only metadata element.
 function download(payload,mime,suffix){
@@ -759,8 +816,13 @@ function bomDialog(){
  });
 }
 function helpDialog(){
- const lines=[[tr('添加板件'),tr('新板会放在空白处。拖到另一块板的长边或短边即可拼接。')],[tr('拼接与拆卸'),tr('选中板面或双列电源轨，可以在属性面板中指定拼接方向或拆开接缝。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('按住空格拖动或按 H。滚轮缩放，按 0 还原。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
- dialog(tr('操作指南'),'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
+ const lines=[[tr('添加板件'),tr('新板会放在空白处。拖到另一块板的长边或短边即可拼接。')],[tr('拼接与拆卸'),tr('选中板面或双列电源轨，可以在属性面板中指定拼接方向或拆开接缝。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
+ const scroll=row(tr('滚动操作'),choose('scrollMode',scrollMode,[['auto',tr('自动')],['pan',tr('触控板平移')],['zoom',tr('鼠标滚轮缩放')]]));
+ dialog(tr('操作指南'),scroll+'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
+ $dialog.querySelector('[data-field="scrollMode"]').onchange=e=>{
+  scrollMode=e.target.value;cursor();
+  try{localStorage.setItem(scrollKey,scrollMode)}catch{}
+ };
 }
 initArtwork();
 initLanguage();

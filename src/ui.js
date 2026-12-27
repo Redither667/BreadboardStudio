@@ -108,7 +108,7 @@ function cursor(){
  $stage.className=['pan','board'].includes(drag?.kind)?'busy':space||tool==='hand'?'space':tool!=='select'?'draw':'';
  let hint=tr('拖入元件，或选中元件后点击孔位放置');
  const p=current();
- if(tool==='hand'||space)hint=tr('拖动画布平移，滚轮缩放，按 0 适合窗口');
+ if(tool==='hand'||space)hint=scrollPans()?tr('拖动或双指滑动平移，捏合缩放，按 0 适合窗口'):tr('拖动画布平移，滚轮缩放，按 0 适合窗口');
  else if(tool==='wire')hint=wireStart?tr('点击终点完成跳线，Shift 加折点，Esc 取消'):tr('依次点击两个孔位接线，也可以从起点拖到终点');
  else if(tool==='text')hint=tr('单击画布添加文字，双击文字重新编辑');
  else if(tool!=='select')hint=toolTitle()+' · '+tr('点击孔位放置，R 旋转，Esc 取消');
@@ -120,7 +120,7 @@ function cursor(){
 }
 const row=(label,html)=>'<div class="row"><span>'+label+'</span>'+html+'</div>';
 const field=(key,val,max=32,extra='')=>'<input data-field="'+key+'" value="'+esc(val)+'" maxlength="'+max+'" '+extra+'>';
-const choose=(key,value,opts)=>'<select aria-label="'+({artwork:tr('元件外观'),pack:tr('外壳尺寸'),mount:tr('引脚布局'),marks:tr('电源轨色线'),labels:tr('元件标签'),lab:tr('标签'),count:tr('引脚数'),notch:tr('缺口样式'),size:tr('字号')}[key]||key)+'" data-field="'+key+'">'+opts.map(([v,s])=>'<option value="'+v+'" '+(v===value?'selected':'')+'>'+s+'</option>').join('')+'</select>';
+const choose=(key,value,opts)=>'<select aria-label="'+({scrollMode:tr('滚动操作'),artwork:tr('元件外观'),pack:tr('外壳尺寸'),mount:tr('引脚布局'),marks:tr('电源轨色线'),labels:tr('元件标签'),lab:tr('标签'),count:tr('引脚数'),notch:tr('缺口样式'),size:tr('字号')}[key]||key)+'" data-field="'+key+'">'+opts.map(([v,s])=>'<option value="'+v+'" '+(v===value?'selected':'')+'>'+s+'</option>').join('')+'</select>';
 const choices=(key,value,opts,extra='')=>'<div class="seg '+extra+'">'+opts.map(([v,s])=>'<button class="'+activate(v===value)+'" data-set="'+key+'" data-val="'+v+'" aria-pressed="'+(v===value)+'">'+s+'</button>').join('')+'</div>';
 const sw=(key,enabled,label)=>'<button class="toggle'+activate(enabled)+'" data-set="'+key+'" data-val="'+(!enabled)+'" aria-label="'+label+'" role="switch" aria-checked="'+!!enabled+'"></button>';
 const swatches=(key,val,opts=Object.keys(colorMap))=>'<div class="paints">'+opts.map(c=>'<button data-set="'+key+'" data-val="'+c+'" title="'+colorLabel(c)+'" class="paint'+activate(val===c)+'" aria-label="'+colorLabel(c)+'" style="background:'+colorMap[c]+'"></button>').join('')+'</div>';

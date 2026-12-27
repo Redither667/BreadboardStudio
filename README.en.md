@@ -23,6 +23,8 @@ Both are editable drawings made with the built-in parts. The editor does not sim
 4. Press **R** to rotate, **T** to label, **1 / 2 / 3** to change views, **0** to fit and **Esc** to leave a tool. Hold Space to pan. The X-ray view treats rails as continuous. It highlights occupied strips without simulating the circuit.
 5. Click **Save** for a JSON project, **Export** for an editable SVG or a PNG, and **Parts list** for CSV. Drafts are local to your browser. Save a file before switching devices.
 
+On a Mac trackpad, swipe with two fingers to pan and pinch to zoom around the pointer. You can also hold ⌘ or Ctrl and scroll to zoom. If a mouse wheel pans the canvas, choose **Help → Scrolling → Mouse wheel zoom**. This setting stays in your browser.
+
 Capacitor sizes follow capacitance unless you override them. The small and medium limits are 10 nF and 100 nF for ceramics, 10 μF and 100 μF for electrolytics. Each chip starts with a shallow notch, independently of its pin count.
 
 Choose **Book blue** or **White** under **Canvas background** to fill the workspace. Each SVG or PNG export can use book blue, white or transparency independently. The checkerboard appears only in the preview. Older transparent projects display on white and default to transparent export.
@@ -33,7 +35,7 @@ Try the editable [Uno and mini breadboard](docs/examples/uno.svg) and [external 
 
 - Use **Add board** for a 170-hole mini board, a 400- or 830-hole board, a custom board, a detachable rail pair or an Uno R3. Check the option below the cards to start a new drawing with a single board.
 - Drag a blank spot to move a board with its parts. Snap a long or short edge to another board, or select a target and side in the panel. Hold Alt to bypass snapping. Joined boards move together. Their copper strips remain electrically separate.
-- Select a rail pair or board to detach a seam. Move any small part spanning that seam first. Only jumpers, speakers and external parts may bridge separate boards. Drag the white dots to reconnect the leads. Drag the external box to reposition it. Double-click to edit text and use `|` for line breaks.
+- Select a rail pair or board to detach a seam. When two boards share a rail pair, the nearest holes on each board are three pitches from the adjacent power rail. Move any small part spanning that seam first. Only jumpers, speakers and external parts may bridge separate boards. Drag the white dots to reconnect the leads. Drag the external box to reposition it. Double-click to edit text and use `|` for line breaks.
 - Press **W** to wire the Uno. Hover for pin names. The main headers, both ICSP headers and the JP2 pads provide 48 contact points. USB-B and DC ports are drawn for orientation. Old drawings migrate on the first structural edit. Reopen multi-board JSON or SVG files in the current editor.
 
 The visual references are figures 6-8, 27-2, 29-2 and 29-9 of the third edition. The boards use a 2.54 mm pitch and approximate case dimensions based on [BB400](https://www.busboard.com/documents/datasheets/BPS-DAT-%28BB400%29-Datasheet.pdf) and [Adafruit](https://www.adafruit.com/product/64). Uno proportions and pin positions follow the [Uno R3 CAD](https://docs.arduino.cc/hardware/uno-rev3/) and [pinout](https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf).

@@ -129,6 +129,56 @@ assert.equal(groupOf(split,1).size,1);
 const unoCollision=freshBoard('uno');createBoard(unoCollision,'mini',10,-19);
 assert.throws(()=>readProject(unoCollision));
 console.log('OK rail reconfiguration, mirrored rail pin spacing, multi-board groups and USB clearance');
+
+// The outer shoulder becomes an inner one when two boards share a bus strip.
+for(const side of ['left','right'])for(const kind of ['core','mini']){
+ const d=freshBoard('core',12),sign=side==='right'?1:-1;
+ createBoard(d,'rail',24,0);createBoard(d,kind,40,0);
+ const a=dock(d,2,1,side);
+ const mounted=socketsOf(a.boards[1]).map(p=>p.at);
+ const legacy=clone(a);
+ legacy.boards[2].x=17.5*sign;
+ legacy.joints.push([3,2]);
+ const fields=[legacy.boards[0],legacy.boards[2]].sort((u,v)=>u.x-v.x);
+ const x=fields[0].x+12.5;
+ const leftSpan=sign===1?3:2.5;
+ legacy.items.push(makePart(legacy,'wire',[x,3],[x+leftSpan,3]));
+ legacy.items.push(makePart(legacy,'wire',[x+leftSpan+1,3],[x+6.5,3]));
+ const upgraded=readProject(legacy);
+ assert.deepEqual(terminalMap(upgraded),terminalMap(legacy));
+ assert.deepEqual(upgraded.items.map(p=>p.b[0]-p.a[0]),[3,3]);
+ assert.deepEqual(socketsOf(upgraded.boards[1]).map(p=>p.at),mounted);
+ assert.equal(dimensions(upgraded.boards[1])[0],4);
+ assert.equal(upgraded.boards[2].x,18*sign);
+ assert.deepEqual(dock(a,3,2,side).boards,upgraded.boards);
+ assert.deepEqual(slide(a,3,[sign*18-40,0]).boards,upgraded.boards);
+ verify(upgraded);
+ for(const id of [1,3]){
+  const apart=release(upgraded,id,2).next;
+  assert.equal(dimensions(apart.boards[1])[0],3.5);
+  assert.deepEqual(socketsOf(apart.boards[1]).map(p=>p.at),mounted);
+  assert.deepEqual(terminalMap(apart),terminalMap(legacy));
+  const back=dock(apart,id,2,id===3?side:sign===1?'left':'right');
+  assert.deepEqual(back.items,upgraded.items);
+  verify(back);
+ }
+ const moving=dock(a,2,3,side==='right'?'left':'right');
+ assert.equal(moving.boards[2].x,40);
+ assert.equal(moving.boards[0].x,40-18*sign);
+ verify(moving);
+}
+for(const size of ['half','full']){
+ const d=freshBoard(size);
+ createBoard(d,'mini',35,0);
+ const joined=dock(d,4,3,'right');
+ const [core,left,right,mini]=joined.boards.map(socketsOf);
+ assert.equal(core[0].at[0]-left.at(-1).at[0],3);
+ assert.equal(right[0].at[0]-core.at(-1).at[0],3);
+ assert.equal(mini[0].at[0]-right.at(-1).at[0],3);
+ assert.deepEqual(release(joined,4,3).next.boards.slice(0,3),d.boards.slice(0,3));
+ verify(joined);
+}
+console.log('OK symmetric shared rails on both sides, legacy wiring, snap, detach and rejoin');
 const separatedAll=release(half,1).next;
 assert.equal(separatedAll.joints.length,0);
 assert.equal(separatedAll.boards[1].x,-4);

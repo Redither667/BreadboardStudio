@@ -1,6 +1,6 @@
 // The unit is 2.54 mm. Top-left module origins can lie between grid lines.
-// A 14-pitch core plus two 3.5-pitch strips keeps the book's 3-pitch
-// field-to-bus gap and a 1-pitch gap inside each pair. All edges meet flush.
+// An outer strip has a 1.5-pitch shoulder towards the field and a 1-pitch
+// lip on the outside. A shared strip needs the full shoulder on both sides.
 const bridgeTypes=['wire','speaker','external'];
 const boardKinds=['core','single','mini','rail','uno'];
 const maxModules=72;
@@ -10,11 +10,12 @@ const shifted=(p,delta)=>precise(plus(p,delta));
 const byId=(d,id)=>d.boards.find(m=>m.id===id);
 const boardRef=m=>({uno:'UNO',mini:'M',core:'B',single:'B',rail:'P'})[m.kind]+m.id;
 const isStrip=m=>m.kind==='rail';
+const bareField=m=>m.kind==='core'||m.kind==='mini';
 const hasField=m=>['core','single','mini'].includes(m.kind);
 function dimensions(m){
  if(m.kind==='uno')return [21,27];
  const extra=m.standard?(m.rows===30?3:2):1;
- return [({core:14,single:17,mini:14,rail:3.5})[m.kind],m.rows+extra];
+ return [({core:14,single:17,mini:14,rail:m.shared?4:3.5})[m.kind],m.rows+extra];
 }
 function bounds(m){
  const [w,h]=dimensions(m);
@@ -71,7 +72,7 @@ function groupOf(d,id){
  return ids;
 }
 function fieldOrigin(m){return [m.kind==='single'?3:1.5,(dimensions(m)[1]-m.rows+1)/2]}
-function railOrigin(m){return [m.right?1.5:1,fieldOrigin(m)[1]+(m.standard?(m.rows===63?2:.5):0)]}
+function railOrigin(m){return [m.right||m.shared?1.5:1,fieldOrigin(m)[1]+(m.standard?(m.rows===63?2:.5):0)]}
 function railRows(m){
  return range(m.standard?(m.rows===63?59:29):m.rows).filter(y=>y%6!==5);
 }
@@ -185,6 +186,7 @@ function readModules(d,obj,bad){
    m.standard=true;
   }
   if(src.right){if(!isStrip(m))bad();m.right=true}
+  if(src.shared){if(!isStrip(m))bad();m.shared=true}
   if(src.supply){if(!['single','rail'].includes(kind))bad();m.supply=true}
   return m;
  });
@@ -229,29 +231,48 @@ function supplyPins(m){
  const [x,y]=railOrigin(m);
  return [[x+(m.right?1:0),y,!m.right]];
 }
+// A field arriving on the narrow edge of a mounted rail needs half a
+// pitch of additional clearance. The rail contacts stay on their original
+// buses. Only the newly docked group moves to make space for the shoulder.
+function shortRailEdge(a,b){
+ const strip=isStrip(a)?a:b,field=strip===a?b:a;
+ if(!isStrip(strip)||strip.shared||!bareField(field))return null;
+ const left=bounds(strip).r===field.x,right=bounds(field).r===strip.x;
+ if(!(left||right)||right===!!strip.right)return null;
+ return {strip,field,right};
+}
+function railSide(m,right){
+ const q={...m};
+ if(right)q.right=true;else delete q.right;
+ return q;
+}
 // Resolve ownership BEFORE moving anything. Pins on the other board stay put,
 // even if the moving board passes over a previous pin's world position.
 function relocate(d,ids,delta,joint=null,preview=false){
  const moving=h=>ids.has(socket(d,h)?.m.id);
  const move=h=>shifted(h,delta);
- let boards=d.boards.map(m=>ids.has(m.id)?{...m,x:round(m.x+delta[0]),y:round(m.y+delta[1])}:m);
- // A loose strip can be installed on either side of the field. Match the
- // inner margin even if it used to be the opposite rail. Preserve its pins.
- let stripId=0,inset=0;
+ const translate=m=>ids.has(m.id)?{...m,x:round(m.x+delta[0]),y:round(m.y+delta[1])}:m;
+ let stripId=0,inset=0,expanded=null;
  if(joint){
-  const pair=joint.map(id=>boards.find(m=>m.id===id));
-  const strip=pair.find(isStrip),field=pair.find(m=>m.kind==='core'||m.kind==='mini');
-  if(strip&&field&&groupOf(d,strip.id).size===1){
-   const right=strip.x===bounds(field).r;
-   if((right||bounds(strip).r===field.x)&&right!==!!strip.right){
+  const edge=shortRailEdge(...joint.map(id=>translate(byId(d,id))));
+  if(edge){
+   const {strip,field,right}=edge;
+   if(groupOf(d,strip.id).size===1){
+    // A loose strip can simply face the other way.
     stripId=strip.id;inset=right?.5:-.5;
-    boards=boards.map(m=>{
-     if(m.id!==stripId)return m;
-     const q={...m};if(right)q.right=true;else delete q.right;return q;
-    });
+   }else{
+    expanded=strip.id;
+    const dx=(right?-.5:.5)*(ids.has(field.id)?1:-1);
+    delta=plus(delta,[dx,0]);
    }
   }
  }
+ const boards=d.boards.map(m=>{
+  const q=translate(m);
+  if(q.id===stripId)return railSide(q,inset>0);
+  if(q.id===expanded)return {...q,shared:true,x:round(q.x-(q.right?0:.5))};
+  return q;
+ });
  const next={...d,boards,joints:joint?[...d.joints,joint]:d.joints};
  if(!validLayout(next))return null;
  next.items=d.items.map(p=>{
@@ -265,6 +286,38 @@ function relocate(d,ids,delta,joint=null,preview=false){
  // During a rigid drag, contacts retain their local sockets. Validate the
  // complete candidate once at release, before saving it to undo history.
  return preview||next.items.every(p=>fitsModules(next,p))?next:null;
+}
+// Old projects may already have jumpers on the short side. Rejoin that
+// branch after reading the contacts in their original coordinate system.
+function upgradeRailSpacing(d){
+ for(const joint of d.joints){
+  const edge=shortRailEdge(...joint.map(id=>byId(d,id)));
+  if(!edge)continue;
+  const split={...d,joints:d.joints.filter(j=>j!==joint)};
+  const attach=id=>relocate(split,groupOf(split,id),[0,0],joint);
+  const next=attach(edge.field.id)||attach(edge.strip.id);
+  // A crowded drawing must remain loadable even if neither side can move.
+  if(next)d={...next,joints:d.joints};
+ }
+ return d;
+}
+// Remove an unused shoulder on detach. Translating the strip origin in the
+// opposite direction to its local inset keeps the contacts fixed in space.
+function trimRailEdges(d){
+ let changed=false;
+ const boards=d.boards.map(m=>{
+  if(!m.shared)return m;
+  const neighbors=d.joints.filter(j=>j.includes(m.id)).map(j=>byId(d,j.find(id=>id!==m.id)));
+  const onLeft=neighbors.some(n=>bounds(n).r===m.x);
+  const onRight=neighbors.some(n=>bounds(m).r===n.x);
+  if(onLeft&&onRight)return m;
+  const right=onLeft||!onRight&&!!m.right,q=railSide(m,right);
+  delete q.shared;
+  if(!right)q.x=round(q.x+.5);
+  if(!neighbors.every(n=>seam(q,n)))return m;
+  changed=true;return q;
+ });
+ return changed?{...d,boards}:d;
 }
 function repositionPart(d,p,shift){
  const a=shift(p.a),b=p.b?shift(p.b):a;
@@ -317,24 +370,24 @@ function slide(d,id,delta,snap=true,preview=false){
 }
 function release(d,id,other=null){
  const joints=d.joints.filter(j=>!j.includes(id)||other!==null&&!j.includes(other));
- const next={...d,joints};
+ const next=trimRailEdges({...d,joints});
  const conflict=d.items.find(p=>!fitsModules(next,p));
  if(conflict)return {conflict};
  if(other===null){
   let spread=next;
   for(const edge of d.joints.filter(j=>j.includes(id))){
    const neighbor=edge.find(n=>n!==id);
-   spread=slideApart(spread,neighbor,id);
+   spread=slideApart(spread,neighbor,id,d);
   }
   return {next:spread};
  }
- return {next:slideApart(next,id,other)};
+ return {next:slideApart(next,id,other,d)};
 }
-function slideApart(d,id,mate){
+function slideApart(d,id,mate,before){
  // Leave a visible gap when possible. At a tight seam, keep both groups
  // exactly where they are and let the user drag them apart.
  const ids=groupOf(d,id);
- const a=bounds(byId(d,id)),b=bounds(byId(d,mate));
+ const a=bounds(byId(before,id)),b=bounds(byId(before,mate));
  const unit=a.r===b.x?[-1,0]:a.x===b.r?[1,0]:a.b===b.y?[0,-1]:[0,1];
  const gap=isStrip(byId(d,id))?4:2;
  return relocate(d,ids,scale(unit,gap))||relocate(d,ids,unit)||d;

@@ -214,5 +214,5 @@ function readProject(obj){
   if(k==='text'){p.boxed=!!q.boxed;p.size=one(q.size,[.65,.85,1,1.25,1.5])}
   if(!fits(d,p))bad();d.items.push(p);
  }
- return d;
+ return d.boards?upgradeRailSpacing(d):d;
 }

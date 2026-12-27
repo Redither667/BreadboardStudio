@@ -66,7 +66,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 #views button{font-size:13px;height:33px;padding:0 17px;color:#566368;gap:7px}
 #views button.active{color:white;background:var(--green);font-weight:500}
 #views svg{width:16px;height:16px}
-#stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:none;overscroll-behavior:contain}
 #sheet{position:absolute;display:block;overflow:visible}
 #drawing g[data-part]{cursor:move}
 #drawing g[data-label]{cursor:grab}
@@ -194,7 +194,8 @@ table{border-collapse:collapse;width:100%;font-size:13px;user-select:text}
 th,td{border-bottom:1px solid var(--border);text-align:left;padding:8px 4px;overflow-wrap:anywhere}
 td:last-child,th:last-child{text-align:right}
 th{font-weight:500;color:#606d6b}
-dialog .guide{display:grid;grid-template-columns:114px 1fr;gap:13px 10px;color:#536461;font-size:13px;user-select:text}
+dialog .row>select[data-field=scrollMode]{width:170px}
+dialog .guide{margin-top:15px;display:grid;grid-template-columns:114px 1fr;gap:13px 10px;color:#536461;font-size:13px;user-select:text}
 .guide b{font-weight:550;color:#142c2d}
 .closeSide,#tools .openSide{display:none}
 @media(min-width:1550px){:root{--left:248px;--right:292px}.tile{height:91px}.tile svg{height:52px}.block{padding:22px}.edition svg{height:77px}}

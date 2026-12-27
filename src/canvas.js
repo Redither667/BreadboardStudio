@@ -72,7 +72,7 @@ const canvas=(()=>{
   }
   for(const m of d.boards){
    const node=element(modules,boards,m.id);
-   const key=[d.ed,d.view,d.marks,m.kind,m.rows,!!m.standard,!!m.right].join();
+   const key=[d.ed,d.view,d.marks,m.kind,m.rows,!!m.standard,!!m.right,!!m.shared].join();
    // A rigid translation preserves the local copper strips in X-ray mode.
    const active=tracks.get(m.id);
    if(node.panelKey!==key||xray&&!dragging&&node.active!==active){

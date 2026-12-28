@@ -1,6 +1,7 @@
 // Additional teaching models. Devices see only the terminal voltages of the
 // assembled network. All operating state belongs to one run.
 const isRelay=c=>c.type==='relay'||c.type==='relay4100';
+const simSampleRate=48000;
 const logicICs=['4011','4069','4013','4017','4026'];
 function deviceKind(p){
  if(p.type==='chip'){
@@ -34,8 +35,11 @@ function resetDevice(c){
  Object.assign(c,{picked:false,elapsed:0,coilI:0,coilV:0,peak:0,ib:0,ic:0,baseSegment:0,historyBE:0,historyCE:0,
   saturated:false,sign:c.reference?.polarity==='PNP'?-1:1,illum:15,temp:25,level:25,micMv:1,
   logic:[],lastClock:[false,false],memory:[false,false],digit:0,bits:c.p.bits||0,
-  segments:0,illuminated:0,clip:0,amplitude:0,rms2:0,tone:0,prevV:0,crossing:0,
-  trace:new Float32Array(192),sampleIndex:0,record:[],active:false,sourcing:false});
+  segments:0,illuminated:0,clip:0,active:false,sourcing:false});
+ if(c.kind==='microphone')Object.assign(c,{micHz:c.rating.toneHz,phase:0});
+ if(c.kind==='speaker'||c.kind==='buzzer')Object.assign(c,{
+  rms2:0,tone:0,voiceI:0,sampleArea:0,terminalArea:0,dc:0,prevV:0,armed:false,
+  crossing:0,period:0,trace:new Float32Array(simSampleRate*.008),sampleIndex:0,record:[]});
  if(c.kind==='UNO')resetUno(c);
 }
 // A perfectly matched cross-coupled oscillator can stay balanced forever.
@@ -120,14 +124,17 @@ function stampDevice(c,sim,h,put){
   else put(c,a,b,1e-9,-amps*1e9,null,'terminal');
   c.target=amps;return;
  }
- if(t==='speaker')put(c,a,b,1/c.value,0,null,'terminal');
+ if(t==='speaker'){
+  const xl=sim.semi?r.voiceMh*.001/h:0;
+  put(c,a,b,1/(c.value+xl),-xl*c.voiceI,null,'terminal');
+ }
  // The load stays connected below the sound threshold. Disconnecting it
  // would alternate between on/off forever with a weak supply.
  if(t==='buzzer')put(c,a,b,.001*r.drawMa/(simVoltage(c.p.value)||9),0,null,'terminal');
  if(t==='microphone'){
   // Electret drain current into the external bias resistor. The test source
   // gives the selected open-loop mV amplitude across 4.7 kΩ.
-  const u=c.micMv*.001*Math.sin(2*Math.PI*r.toneHz*(sim.time+h));
+  const u=c.micMv*.001*Math.sin(2*Math.PI*(c.phase+c.micHz*h));
   put(c,a,b,1e-5,-1e5*(.0004+u/4700),null,'terminal');
  }
  if(kind==='UNO')stampUno(c,put);
@@ -162,6 +169,9 @@ function measureDevice(c,sim,v,dt){
   c.v=v(q[j])-v(q[j+1]);c.power=c.i*c.i*c.rating.coilOhm;
   if(dt&&!c.failed){c.coilI=c.i;c.coilV=c.v}
   c.peak=Math.max(c.peak,Math.abs(c.v));
+ }else if(kind==='speaker'){
+  if(dt)c.voiceI=c.i;
+  c.power=c.i*c.i*c.value;
  }else if(kind==='UNO')measureUno(c,v);
  else if(logicICs.includes(kind))c.v=v(q[c.output])-v(q[q.length/2-1]);
  else if(kind==='display')c.v=Math.max(...q.map(i=>v(i)-v(q[4])));
@@ -182,27 +192,42 @@ function advanceDevice(c,sim,dt){
    c.picked=!c.picked;c.elapsed=0;return true;
   }
  }
- if(c.kind==='speaker'||c.kind==='buzzer'){
-  const time=sim.time;
-  const value=c.failed?0:c.type==='buzzer'?(c.active?Math.sin(2*Math.PI*c.tone*time):0):c.v;
-  c.rms2+=(value*value-c.rms2)*(-Math.expm1(-dt/.012));
-  if(c.type==='speaker'){
-   if(c.prevV<=0&&value>0&&c.crossing!==time){
-    const cross=time-dt*value/(value-c.prevV);
-    if(c.crossing&&cross>c.crossing){
-     const freq=1/(cross-c.crossing);
-     c.tone=c.tone?.9*c.tone+.1*freq:freq;
-    }
-    c.crossing=cross;
-   }
-   if(time-c.crossing>.03)c.tone=0;
-   c.prevV=value;
-  }
-  c.trace[c.sampleIndex++%c.trace.length]=value;
-  if(sim.recordSound)c.record.push(value);
- }
+ if(c.kind==='microphone')c.phase=(c.phase+c.micHz*dt)%1;
+ if(c.kind==='speaker'||c.kind==='buzzer')sampleOutput(c,sim,dt);
  if(c.kind==='UNO')return advanceUno(c,sim.time);
  return false;
+}
+
+// Keep the meter and scope in terminal volts. Cone drive follows voice-coil
+// current, scaled by R so a purely resistive speaker reproduces its voltage.
+function sampleOutput(c,sim,dt){
+ const speaker=c.kind==='speaker';
+ const v=c.failed?0:speaker?c.v:c.active?Math.sin(2*Math.PI*c.tone*sim.time):0;
+ c.rms2+=(v*v-c.rms2)*(-Math.expm1(-dt/.012));
+ c.terminalArea+=v*dt;
+ c.sampleArea+=(speaker&&!c.failed?c.i*c.value:v)*dt;
+ if(!sim.sampleDue)return;
+ const drive=c.sampleArea*simSampleRate;
+ c.trace[c.sampleIndex++%c.trace.length]=c.terminalArea*simSampleRate;
+ c.sampleArea=c.terminalArea=0;
+ if(sim.recordSound)c.record.push(drive);
+ if(!speaker)return;
+ // Debias before finding the rising edge. Require a negative excursion
+ // and interpolate the crossing between samples to reduce pitch jitter.
+ c.dc+=.004*(drive-c.dc);
+ const ac=drive-c.dc;
+ if(ac< -1e-6)c.armed=true;
+ if(c.armed&&c.prevV<=0&&ac>0){
+  const cross=sim.time-ac/(ac-c.prevV)/simSampleRate;
+  if(c.crossing){
+   const period=cross-c.crossing;
+   c.period=c.period?c.period+(period-c.period)*Math.min(1,period/.008):period;
+   c.tone=1/c.period;
+  }
+  c.crossing=cross;c.armed=false;
+ }
+ if(sim.time-c.crossing>Math.max(.04,2*c.period))c.tone=c.crossing=c.period=0;
+ c.prevV=ac;
 }
 
 // DIP numbering is counterclockwise. Digital inputs sample the same voltage

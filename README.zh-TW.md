@@ -4,13 +4,13 @@
 
 在瀏覽器繪製麵包板接線圖。首次開啟會顯示可編輯的 555 雙燈範例，按「新增」可以選擇空白畫板或其他範例。下載 [docs/index.html](docs/index.html) 後可直接離線使用。
 
-按上方的[檢視範例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-TW)，可預覽 3 個書中實驗和 5 個基礎範例。按 **1**、**2**、**3** 切換接線圖、透視圖和取值圖。選擇「在新分頁編輯」會開啟該範例的獨立草稿，並保留原本的畫布和復原紀錄。
+按上方的[檢視範例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-TW)，可預覽 3 個書中實驗和 5 個基礎範例。按 **1**、**2**、**3** 切換接線圖、透視圖和取值圖。選擇「在新分頁編輯」會開啟範例原圖，並保留原本的畫布和復原紀錄。重新整理範例頁會還原原圖。要保留修改，請先按「儲存」下載 JSON 專案。
 
 首次使用時會依照瀏覽器偏好選擇語言。右上角可切換繁體中文、簡體中文與英文，並保留畫布、復原紀錄和自訂文字。網址指定的語言優先。
 
 ## 電路模擬
 
-按畫布下方的 **模擬**，可使用目前圖紙的接線執行，或選擇獨立實驗。按元件查看讀數及最近 8 秒的曲線，按開關改變通斷。可以暫停、調速或每次前進 0.1 秒。切換模式、修改參數或按「重設」會清除電荷及損壞，開關回到初始位置。
+按畫布下方的 **模擬**，可使用目前圖紙的接線執行，或選擇獨立實驗。按元件查看讀數及最近 8 秒的曲線。左右拖動可變電阻的旋鈕可調整滑動端，0% 和 100% 分別接通端子 2 和 3。按開關、按鈕或單個指撥開關，第二版和第三版的實物圖都會同步顯示狀態。可以暫停、調速或每次前進 0.1 秒。切換模式、修改參數或按「重設」會清除電荷及損壞，開關回到初始位置。
 
 - **理想模擬**忽略漏電及損壞。試試[電容保壓](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=zh-TW)，執行一秒後斷開 S1，C1 兩端仍維持約 9 V。
 - **半理想模擬**為電容並聯漏電電阻。開啟[同一電路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-TW)，10 μF 的電容透過約 5.33 MΩ 放電，斷開 S1 約 10 秒後剩約 7.46 V。也可以比較 [555 雙燈](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-TW)的閃爍週期。
@@ -35,13 +35,15 @@
 - [光溫警報器](https://redither667.github.io/BreadboardStudio/?sim=alarm&simMode=semi&lang=zh-TW)以光敏電阻、NTC 和 LM339 控制主動式蜂鳴器。[按鍵計數器](https://redither667.github.io/BreadboardStudio/?sim=counter&simMode=semi&lang=zh-TW)每次閉合 S1 時由 [4026B](https://www.ti.com/lit/ds/symlink/cd4026b.pdf) 計數，共陰七段顯示器逐段亮起。另支援 4011、4069、4013、4017、LM741、LM386、7805、7806、78M33 和 ULN2003 的簡化模型。
 - [Uno 閃燈](https://redither667.github.io/BreadboardStudio/?sim=uno&simMode=semi&lang=zh-TW)使用模擬 USB 電源。展開「Uno 程式」修改 setup 和 loop，支援 pinMode、digitalWrite、analogWrite、delay，以及以 digitalRead 或 analogRead 為條件的單句 if。loop 至少有一個 1–60000 ms 的 delay。D3、5、6、9、10、11 統一採用 500 Hz PWM。僅直譯這些指令，不編譯 C++，不存取實體[開發板](https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf)。選取目前圖紙時可儲存程式。
 
-**模型範圍**　每次使用一對直流電源線、一組電池或一塊 Uno。支援獨立板、分段電源軌、跳線、電阻、電容、可變電阻、開關、磁簧開關、二極體、LED 與 8 腳 555。電源短路或遇到尚未建模的元件時停止計算。時間步長上限為 5 ms，依電路和開關狀態縮短。麥克風使用合成測試訊號，喇叭用電阻近似，顯示最近 8 ms 的波形。按「試聽」以 1× 播放 24 kHz 取樣的訊號，暫停即靜音。
+**模型範圍**　每次使用一對直流電源線、一組電池或一塊 Uno。支援獨立板、分段電源軌、跳線、電阻、電容、可變電阻、開關、磁簧開關、二極體、LED 與 8 腳 555。電源短路或遇到尚未建模的元件時停止計算。時間步長上限為 5 ms，依電路和開關狀態縮短。
+
+**音訊**　麥克風使用合成正弦波，執行時可調整頻率和振幅。理想模式將喇叭視為電阻，半理想模式串聯音圈電感，預設 0.2 mH 參考 [VISATON FRS 5 (8 Ω)](https://www.visaton.de/index.php/en/products/drivers/fullrange-systems/frs-5-8-ohm)。其他喇叭也用這個初值，可依實物修改。波形和 RMS 顯示喇叭端電壓，試聽訊號取自音圈電流。按「試聽」以 48 kHz、1× 播放，暫停即靜音。試聽音量只影響播放。模型未模擬振膜、音箱和環境聲學。
 
 **教學假設**　取功率比、正向電流比及電壓比的平方三者中的最大值估算負荷。矽二極體正向壓降近似取 0.7 V，未模擬反向崩潰曲線。電解電容反接時假定限值為 1 V。統一採用 4 秒時間常數，失效一律開路。參數及失效時間僅供示範，不能據此判斷實物安全。模型參考 [KEMET 電容等效電路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 電阻脈衝負載說明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)及 [TI NE555 說明](https://www.ti.com/product/NE555)。
 
 ## 書中實驗
 
-在「新增 → 書中實驗」開啟可編輯的接線圖。下方每個連結都有獨立的草稿，不會覆蓋主編輯器的草稿。要恢復初始接線，可在「新增」裡重選實驗。按 **2** 追蹤銅條，按 **3** 查看元件參數，按 **1** 回到接線圖。
+在「新增 → 書中實驗」開啟可編輯的接線圖。下方連結每次都會開啟原圖，不會讀寫主畫布的草稿。按 **2** 追蹤銅條，按 **3** 查看元件參數，按 **1** 回到接線圖。
 
 - [可調延時燈](https://redither667.github.io/BreadboardStudio/?example=delay&lang=zh-TW) · [可編輯 SVG](docs/examples/delay.svg)。Charles Platt，*Make: Electronics* 第三版，實驗 10，第 96 頁圖 10-21、10-22。在 9 V 雙列電源軌板上，從 10K 可變電阻的滑動端追蹤到 1000 μF 電容及 2N3904 基極。按住 Alt 拖動電晶體外殼，接腳仍留在原孔位。
 - [光控變調器](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=zh-TW) · [可編輯 SVG](docs/examples/light-sound.svg)。Charles Platt，*Make: More Electronics*，實驗 3，第 18 頁圖 3-2 及附錄 B 第 343–344 頁。用第二版單列畫法呈現 5 V 電路。綠色跳線連接 555 的第 2、6 腳。PT334-6C 光電晶體的短腳為集極 C，長腳接第 5 腳。採用原理圖的 100 Ω 串聯電阻及 50 Ω 揚聲器。圖 3-3 的照片改用 63 Ω 揚聲器並省略這顆電阻。

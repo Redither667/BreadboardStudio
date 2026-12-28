@@ -38,10 +38,10 @@ const btn=(cmd,title,ic=cmd,cls='')=>'<button class="iconbtn '+cls+'" data-cmd="
 const activate=b=>b?' active':'';
 const divider='<span class="sep"></span>';
 const $tools=$('tools'),$stage=$('stage'),$sheet=$('sheet'),$dialog=$('modal');
-// An example opened by link has its own draft, separate from the main drawing.
+// Every example link opens a fresh copy. Only the main canvas uses a draft.
 const queryParams=new URL(location.href).searchParams;
 const linkedExample=[...bookExamples,...basicExamples].find(e=>e.id===queryParams.get('example'));
-const KEY='breadboard-studio.project.v1'+(linkedExample?'.'+linkedExample.id:'');
+const KEY='breadboard-studio.project.v1';
 const startingDrawing=()=>linkedExample?linkedExample.create():sample(1);
 // Factory drawings can include localized callout text before the first render.
 language=initialLanguage();
@@ -50,7 +50,7 @@ let D, selected=null, tool='select',placingModel='',wireColor='green',wireStyle=
 const powerTool={polarity:'auto',direction:'auto',length:null};
 let undoStack=[],redoStack=[],zoom=1,pan=[0,0],drag=null,wireStart=null,waypoints=[],space=false;
 let storageOK=true,bodyOnly=false;
-try{const data=localStorage.getItem(KEY);D=data?readProject(JSON.parse(data)):startingDrawing()}
+try{const data=linkedExample?null:localStorage.getItem(KEY);D=data?readProject(JSON.parse(data)):startingDrawing()}
 catch{D=startingDrawing();storageOK=false}
 const multi=new Set();
 const current=()=>D.items.find(p=>p.id===selected);
@@ -150,8 +150,8 @@ function refreshTools(){
  $('views').innerHTML=drawingViews.map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+tr(s)+'</button>').join('')+
   '<button data-cmd="simulate" aria-haspopup="dialog" title="'+tr('电路仿真')+'">'+icon('simulate')+tr('仿真')+'</button>';
  $('name').textContent=projectTitle(D);document.title=projectTitle(D)+' · '+tr('面包板工坊');
- $('saved').innerHTML=storageOK?icon('cloud')+tr(linkedExample?'示例草稿':'本机草稿'):tr('请保存工程');
- $('saved').title=tr('此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。');
+ $('saved').innerHTML=linkedExample?tr('示例 · 刷新还原'):storageOK?icon('cloud')+tr('本机草稿'):tr('请保存工程');
+ $('saved').title=tr(linkedExample?'每次打开示例都会还原原图。要保留修改，请保存工程。':'此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。');
  const boards=D.boards?.length||(D.rails===2?3:1);
  const wires=D.items.filter(p=>p.type==='wire').length,parts=boards+D.items.filter(p=>!['wire','text'].includes(p.type)).length;
  $('total').textContent=partCount(parts);$('stats').textContent=partCount(parts)+' · '+wireCount(wires);

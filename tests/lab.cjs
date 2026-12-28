@@ -18,6 +18,23 @@ const input=(s,type,on)=>{
  get(s,type).closed=on;s.refresh();
 };
 const sampleRun=(key,mode)=>makeSimulation(readProject(simulationExample(key)),mode);
+for(const mode of ['ideal','semi']){
+ const {d,add,wire}=fixture();
+ add('trimmer',[2,6],null,{value:'10K'});
+ wire([-4,4],[0,5]);wire([15,7],[0,7]);
+ const s=makeSimulation(readProject(d),mode),vr=get(s,'trimmer');
+ for(const position of [0,.01,.5,.99,1,0]){
+  vr.wiper=position;s.refresh();s.step(.02);
+  near(vr.wiperV,5*(1-position),1e-9);
+  near(s.source.i,.0005,1e-9);near(vr.power,.0025,1e-9);
+  near(Math.abs(vr.i),.0005,1e-9);
+ }
+ wire([15,6],[0,6]);
+ const short=makeSimulation(readProject(d),mode),wiper=get(short,'trimmer');
+ wiper.wiper=0;assert.throws(()=>short.refresh(),/短路/);
+ wiper.wiper=.5;short.refresh();near(short.source.i,.001,1e-9);
+}
+console.log('OK wiper stops, intact track, direct short and recovery');
 for(const key of ['counter','flyback','unprotected','alarm']){
  const d=readProject(simulationExample(key));
  const pins=d.items.flatMap(p=>contacts(p).map(h=>h.join()));
@@ -115,13 +132,37 @@ for(const mode of ['ideal','semi']){
  ldr.illum=30;s.refresh();assert(buzzer.tone>0);
  ntc.temp=70;s.refresh();assert(ntc.ohm<3000);assert.equal(buzzer.tone,0);
  const light=sampleRun('light-sound',mode),sensor=get(light,'phototransistor'),ls=get(light,'speaker');
- sensor.level=5;light.refresh();light.step(.08);const tone=ls.tone;
- sensor.level=50;light.refresh();light.step(.08);
- assert(tone>ls.tone&&ls.tone>500);
+ light.recordSound=true;
+ let last=Infinity;
+ for(const level of [0,20,21,22,23,30,50]){
+  sensor.level=level;light.refresh();ls.record.length=0;light.step(.09);
+  // Independent RC prediction for the book circuit, below sensor saturation.
+  const control=(5/5000+.0035*level/100)/(1/5000+1/10000+1/3300);
+  const period=10e-9*(43000*Math.log((5-control/2)/(5-control))+33000*Math.log(2));
+  near(ls.tone*period,1,.008);assert(ls.tone<last);last=ls.tone;
+  assert.equal(ls.record.length,4320);
+ }
+ light.reset();ls.record.length=0;
+ light.step(.000003);assert.equal(ls.record.length,0);
+ light.step(.009997);assert.equal(ls.record.length,480);
  const amp=sampleRun('amplifier',mode),sp=get(amp,'speaker');
  amp.step(2.3);assert(sp.rms2>1e-6);near(sp.tone,440,2);
- amp.recordSound=true;amp.step(.05);assert.equal(sp.record.length,1200);
+ amp.recordSound=true;amp.step(.05);assert.equal(sp.record.length,2400);
  assert(sp.record.every(Number.isFinite));assert(!amp.events.length);
+ const mic=get(amp,'microphone'),phase=mic.phase;
+ mic.micHz=880;amp.refresh();near(mic.phase,phase,1e-10);
+ amp.step(.12);near(sp.tone,880,1);
+ const rms=Math.sqrt(sp.rms2);mic.micMv=2;amp.refresh();amp.step(.15);
+ near(Math.sqrt(sp.rms2)/rms,2,.05);
+ mic.micMv=0;amp.refresh();amp.step(.5);assert.equal(sp.tone,0);
+ amp.reset();assert.equal(mic.micHz,440);assert.equal(sp.record.length,0);
+ const {d,add}=fixture();
+ add('speaker',[-4,1],[15,1],{value:'8Ω',sim:{voiceMh:.2}});
+ const coil=makeSimulation(readProject(d),mode),driver=coil.audio[0];
+ coil.step(1/48000);
+ near(driver.i,5/(8+(mode==='semi'?.0002*48000:0)),1e-9);
+ near(driver.power,driver.i**2*8,1e-9);
+ coil.step(.001);near(driver.i,5/8,1e-6);
  console.log('OK '+mode+' 4026 decade and display, LM339 sensor alarm, PT334, 555, LM741 and LM386 waveforms');
 }
 function dip(kind,high=[],low=[],inputs=false){

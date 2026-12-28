@@ -46,11 +46,23 @@ async function check(){
    const tab=page.waitForEvent('popup');await page.locator('#galleryEdit').click();
    const p=await tab;await p.waitForLoadState();p.setDefaultTimeout(4000);return p;
   };
+  // Simulate a browser that still has a modified draft from an older version.
+  const oldKey='breadboard-studio.project.v1.amplifier';
+  await page.evaluate(([k,v])=>localStorage.setItem(k,v),[oldKey,main]);
   const example=await open();
   assert.equal(await example.locator('#name').innerText(),names.get('amplifier'));
   await example.locator('[data-mode=parts]').click();
-  await example.reload();
   assert.equal(await example.locator('[data-mode=parts]').getAttribute('aria-pressed'),'true');
+  await example.click('[data-cmd=title]');await example.fill('#edit','Changed');await example.keyboard.press('Enter');
+  assert.equal(await example.locator('#name').innerText(),'Changed');
+  await example.click('[data-cmd=undo]');assert.equal(await example.locator('#name').innerText(),names.get('amplifier'));
+  await example.click('[data-cmd=redo]');
+  const again=await open();
+  assert.equal(await again.locator('#name').innerText(),names.get('amplifier'));await again.close();
+  await example.reload();
+  assert.equal(await example.locator('#name').innerText(),names.get('amplifier'));
+  assert.equal(await example.locator('[data-mode=board]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),oldKey),main);
   await example.close();
   await page.keyboard.press('Escape');
   assert.equal(await draft(),main);

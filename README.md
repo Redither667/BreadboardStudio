@@ -4,7 +4,7 @@
 
 面包板工坊是一个离线可用的面包板插图编辑器。打开网站即可编辑 555 双灯示例，或通过「新建」选择空白画板和其他示例。离线使用时下载 [docs/index.html](docs/index.html) 并用浏览器打开即可，无需安装依赖。
 
-点击顶部的[查看示例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-CN)，可以预览 3 个书中实验和 5 个基础示例。按 **1**、**2**、**3** 切换接线图、透视图和取值图。选择「在新标签页编辑」会打开该示例的独立草稿，当前画布和撤销记录都会保留。
+点击顶部的[查看示例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-CN)，可以预览 3 个书中实验和 5 个基础示例。按 **1**、**2**、**3** 切换接线图、透视图和取值图。选择「在新标签页编辑」会打开示例原图，当前画布和撤销记录都会保留。示例页刷新后会还原。要保留修改，请先点「保存」下载 JSON 工程。
 
 右上角可切换简体中文、繁体中文和英文。首次访问按浏览器偏好选择，之后记住你的选择。切换语言会保留画布、撤销记录和自定义文字。可用链接直接指定 [简体中文](https://redither667.github.io/BreadboardStudio/?lang=zh-CN)、[繁體中文](https://redither667.github.io/BreadboardStudio/?lang=zh-TW) 或 [English](https://redither667.github.io/BreadboardStudio/?lang=en)。
 
@@ -12,7 +12,7 @@
 
 ## 电路仿真
 
-点击画布下方的 **仿真**，可用当前图纸的接线运行，也可以选择独立实验。点元件看读数和最近 8 秒的曲线，点开关改变通断。可以暂停、调速或每次前进 0.1 秒。切换模式、修改参数或点「复位」会清除电荷和损坏，开关回到初始位置。
+点击画布下方的 **仿真**，可用当前图纸的接线运行，也可以选择独立实验。点元件看读数和最近 8 秒的曲线。在实物图上左右拖动电位器旋钮可调节滑片，0% 和 100% 分别接通端子 2 和 3。点开关、按钮或单个拨码，第二版和第三版的实物图都会同步显示状态。可以暂停、调速或每次前进 0.1 秒。切换模式、修改参数或点「复位」会清除电荷和损坏，开关回到初始位置。
 
 - **理想仿真**忽略漏电和损坏。试试[电容保压](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=zh-CN)，运行一秒后断开 S1，C1 两端仍保持约 9 V。
 - **半理想仿真**给电容并联漏电电阻。打开[同一电路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-CN)，10 μF 电容通过约 5.33 MΩ 放电，断开 S1 约 10 秒后剩约 7.46 V。还可以比较 [555 双灯](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-CN)的闪烁周期。
@@ -37,13 +37,15 @@
 - [光温报警器](https://redither667.github.io/BreadboardStudio/?sim=alarm&simMode=semi&lang=zh-CN)用光敏电阻、NTC 和 LM339 控制有源蜂鸣器。[按键计数器](https://redither667.github.io/BreadboardStudio/?sim=counter&simMode=semi&lang=zh-CN)每次闭合 S1 时让 [4026B](https://www.ti.com/lit/ds/symlink/cd4026b.pdf) 前进一步，七段共阴数码管逐段响应。另支持 4011、4069、4013、4017、LM741、LM386、7805、7806、78M33 和 ULN2003 的简化模型。
 - [Uno 闪灯](https://redither667.github.io/BreadboardStudio/?sim=uno&simMode=semi&lang=zh-CN)使用模拟 USB 电源。展开「Uno 程序」修改 setup 和 loop，支持 pinMode、digitalWrite、analogWrite、delay、以 digitalRead 或 analogRead 为条件的单句 if。loop 至少有一个 1–60000 ms 的 delay。D3、5、6、9、10、11 使用统一的 500 Hz PWM。仅解释此子集，不编译 C++，不访问实际[开发板](https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf)。选择当前图纸时可主动保存程序。
 
-**模型范围**　每次使用一对直流电源线、一组电池或一块 Uno。支持独立板、分段电源轨、跳线、阻容、电位器、开关、干簧管、二极管、LED 和 8 脚 555。电源短路或遇到未建模的器件时会停止计算。求解步长上限为 5 ms，按电路和开关状态缩短。话筒使用合成测试信号，扬声器用电阻近似，波形显示最近 8 ms。点「试听」以 1× 播放 24 kHz 采样的信号，暂停即静音。
+**模型范围**　每次使用一对直流电源线、一组电池或一块 Uno。支持独立板、分段电源轨、跳线、阻容、电位器、开关、干簧管、二极管、LED 和 8 脚 555。电源短路或遇到未建模的器件时会停止计算。求解步长上限为 5 ms，按电路和开关状态缩短。
+
+**音频**　话筒使用合成正弦波，运行时可调整频率和幅度。理想模式把扬声器视为电阻，半理想模式串联音圈电感，默认 0.2 mH 参考 [VISATON FRS 5 (8 Ω)](https://www.visaton.de/index.php/en/products/drivers/fullrange-systems/frs-5-8-ohm)。其他扬声器也用这个初值，可按实物修改。波形和 RMS 显示扬声器端电压，试听信号取自音圈电流。点「试听」以 48 kHz、1× 播放，暂停即静音。试听音量只影响播放。模型未模拟振膜、箱体和环境声学。
 
 **教学假设**　取功率比、正向电流比和电压比的平方中最大的一项估算负荷。硅二极管正向压降近似取 0.7 V，未模拟反向击穿曲线。电解电容反接时假定限值为 1 V。统一使用 4 秒时间常数，失效一律开路。参数与失效时间只用于演示，不能据此判断实物安全。建模参考 [KEMET 电容等效电路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 电阻脉冲负载说明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)和 [TI NE555 说明](https://www.ti.com/product/NE555)。
 
 ## 书中实验
 
-在「新建 → 书中实验」打开可编辑的接线图。下方每个直达链接都有独立的草稿，不影响主编辑器。要恢复初始接线，在「新建」里重选该实验。按 **2** 追踪铜条，按 **3** 查看元件参数，按 **1** 回到接线图。
+在「新建 → 书中实验」打开可编辑的接线图。下方直达链接每次都打开原图，不读写主画布的草稿。按 **2** 追踪铜条，按 **3** 查看元件参数，按 **1** 回到接线图。
 
 | [可调延时灯](https://redither667.github.io/BreadboardStudio/?example=delay) | [光控变调器](https://redither667.github.io/BreadboardStudio/?example=light-sound) | [双级音频放大器](https://redither667.github.io/BreadboardStudio/?example=amplifier) |
 | --- | --- | --- |
@@ -197,6 +199,7 @@ node tests/model.cjs
 node tests/simulation.cjs
 node tests/lab.cjs
 node tests/lab-ui.cjs
+node tests/controls-ui.cjs
 node tests/simulation-ui.cjs
 node tests/assemblies.cjs
 node tests/power.cjs
@@ -217,4 +220,4 @@ node tests/performance.cjs
 
 GitHub Pages 从 main 分支的 docs 目录发布。构建时会更新 docs/index.html、对照图和本地的面包板工坊.html。若根目录有 artwork.local.json，只有本地 HTML 会内嵌该文件。请保持本地文件处于 Git 忽略列表内。
 
-[simulation.js](src/simulation.js) 负责电路求解与失效计算，[sim-devices.js](src/sim-devices.js) 定义器件模型和 Uno 指令，[sim-ui.js](src/sim-ui.js) 负责仿真界面，[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[experiments.js](src/experiments.js) 定义基础示例和书中实验，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。
+[simulation.js](src/simulation.js) 负责电路求解与失效计算，[sim-devices.js](src/sim-devices.js) 定义器件模型和 Uno 指令，[sim-ui.js](src/sim-ui.js) 负责仿真界面，[sim-controls.js](src/sim-controls.js) 绘制可操作的元件，[sim-audio.js](src/sim-audio.js) 处理试听，[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[experiments.js](src/experiments.js) 定义基础示例和书中实验，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。

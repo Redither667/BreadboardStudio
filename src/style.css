@@ -374,8 +374,8 @@ dialog:has(.simulator){width:min(978px,96vw);max-height:95dvh;padding:20px 22px}
 #sim-code button{margin:8px 6px 0 0}
 #sim-listen[aria-pressed=true]{background:var(--mint);color:var(--green)}
 #sim-values b{text-align:right;overflow-wrap:anywhere}
-#sim-switches label{flex-wrap:wrap}
-#sim-switches output{min-width:50px}
+#sim-switches label{max-width:100%;min-width:0}
+#sim-switches output{width:7ch;flex:none;white-space:nowrap}
 #sim-data,#sim-params label{min-width:0;overflow-wrap:anywhere}
 .sim-top,.sim-modes,.sim-transport,#sim-switches,#sim-switches label,.sim-supply,#sim-values>div,#sim-chart>div,.sim-heat>div{display:flex;align-items:center;gap:8px}
 .sim-top{justify-content:space-between;gap:12px}
@@ -393,7 +393,8 @@ dialog:has(.simulator){width:min(978px,96vw);max-height:95dvh;padding:20px 22px}
 #sim-stage>svg{width:100%;height:100%;display:block}
 #sim-stage .measurable{cursor:pointer}
 #sim-stage .measurable:hover{opacity:.83}
-#sim-stage .switched{filter:drop-shadow(0 0 .2px #12d498) brightness(1.16)}
+#sim-stage [data-knob]{cursor:ew-resize;touch-action:none}
+#sim-stage .switched [data-open],#sim-stage :not(.switched)[data-sim-item] [data-closed]{display:none}
 #sim-stage .burnt{filter:grayscale(1) brightness(.46)!important}
 .sim-transport,#sim-switches{flex-wrap:wrap;margin-top:12px}
 .sim-transport button,.sim-transport select,#sim-switches button{height:33px}
@@ -402,7 +403,21 @@ dialog:has(.simulator){width:min(978px,96vw);max-height:95dvh;padding:20px 22px}
 #sim-clock{margin-left:auto;font-size:14px;color:#355657;font-weight:550}
 #sim-switches:empty{display:none}
 #sim-switches [aria-pressed=true]{background:var(--mint);color:var(--green);border-color:#85c6b6}
-#sim-switches input{width:95px;accent-color:var(--green)}
+/* Keep the native range input for keyboard and touch. Text-field padding
+   would stop the thumb before the end of the track in WebKit and Chromium. */
+#sim-switches input[type=range]{
+ appearance:none;-webkit-appearance:none;cursor:pointer;flex:1 1 116px;min-width:54px;width:116px;height:32px;
+ border:0;padding:0;margin:0;background:transparent;accent-color:var(--green);
+ --track:linear-gradient(to right,var(--green) 0 var(--fill),#d5e1df var(--fill) 100%);
+}
+#sim-switches input::-webkit-slider-runnable-track{height:6px;border-radius:4px;background:var(--track)}
+#sim-switches input::-webkit-slider-thumb{
+ appearance:none;-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;
+ background:var(--green);box-shadow:0 1px 2px #183d342e;
+}
+#sim-switches input::-moz-range-track{height:6px;border-radius:4px;background:var(--track)}
+#sim-switches input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--green)}
+@media(forced-colors:active){#sim-switches input[type=range]{appearance:auto}}
 #sim-tip{margin-top:9px}
 .sim-right{border-left:1px solid var(--border);padding-left:20px}
 .sim-supply{color:#425b5b;justify-content:space-between}

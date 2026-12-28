@@ -72,11 +72,13 @@ function soundCase(type,old){
  const x=mic?-.89:-1.33,y=mic?.73:.05;
  return s+dot(x,y,.274,'#fff',ink,.036)+lettering(x,y,'+',.5,'#d73232','middle',700);
 }
-function reedCase(old){
+function reedCase(old,closed=false){
  // Two overlapping blades are visible inside the glass envelope.
  return box(-2.12,-.41,4.24,.82,old?'#d8eef0':grad('band'),.38,ink,.063)+
   box(-1.86,-.313,3.72,.625,old?'#e5f6f7':'#c1dde1',.26)+
-  path('M-2.09 .01H-1.37L-.61 -.115H.38M2.09 0H1.37L.6 .115H-.38','none','#334652',.125,'butt')+
+  path(closed?'M-2.09 .01H-1.37L-.61 -.05H.38M2.09 0H1.37L.6 .05H-.38':
+   'M-2.09 .01H-1.37L-.61 -.115H.38M2.09 0H1.37L.6 .115H-.38','none','#334652',.125,'butt')+
+  (closed?box(-.3,-.13,.6,.26,old?'#526877':grad('gold'),.06,ink,.044):'')+
   [-1,1].map(i=>box(1.55*i-.137,-.386,.274,.77,old?'#656168':grad('barrel'),.105,ink,.044)).join('')+
   path('M-1.3 -.25H.56M.75 -.25H1.15','none','white',.073);
 }
@@ -102,7 +104,7 @@ function sensorArt(d,p,old){
  }
  return s+at(c,face,sign===1?180:0);
 }
-function extraFixed(d,p,old){
+function extraFixed(d,p,old,live=false){
  const t=p.type,pins=localPins(p);
  const block=(x,y,w,h,fill,side='#4b4b51',bottom='#303033')=>old?
   box(x,y,w,h,fill,.055,ink,.066):raisedCase(x,y,w,h,.16,.17,fill,side,bottom);
@@ -114,9 +116,10 @@ function extraFixed(d,p,old){
   s+=block(.32,-.53,2.36,n+.06,old?'#ce5057':'#bf3239','#842833','#5d232c');
   for(let i=0;i<n;i++){
    const on=!!(p.bits&(1<<i));
-   s+=box(.92,i-.362,1.38,.724,'#70222b',.08)+box(1,i-.31,1.22,.62,'#422c30',.05)+
-    box(on?1.67:1.008,i-.31,.55,.62,old?'white':grad('band'),.05,ink,.042)+
-    lettering(.622,i,String(i+1),.5,'white','middle',600);
+   const key=box(on?1.67:1.008,i-.31,.55,.62,old?'white':grad('band'),.05,ink,.042);
+   const row=box(.92,i-.362,1.38,.724,'#70222b',.08)+box(1,i-.31,1.22,.62,'#422c30',.05)+
+    (live?'<g data-lever>'+key+'</g>':key)+lettering(.622,i,String(i+1),.5,'white','middle',600);
+   s+=live?'<g data-sim-bit="'+i+'">'+row+box(.3,i-.5,2.4,1,'transparent')+'</g>':row;
   }
   return s+at([2.49,0],lettering(0,0,'ON',.245,'white','middle',700),90);
  }

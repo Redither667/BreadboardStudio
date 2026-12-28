@@ -401,6 +401,7 @@ async function test(){
    const link=new URL(url);link.searchParams.set('example',id);link.searchParams.set('lang','en');
    await page.goto(link.href);assert.equal(await page.locator('#name').innerText(),title);
    await click('[data-mode=parts]');await page.reload();
+   assert.equal(await page.getAttribute('[data-mode=board]','aria-pressed'),'true');
    assert.equal(await page.locator('#name').innerText(),title);
    assert.deepEqual(await draft(),last,'Direct example link must preserve the main draft');
    await page.setViewportSize({width:360,height:720});await act('new');await shot('books-en');

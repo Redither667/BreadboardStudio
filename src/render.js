@@ -302,7 +302,7 @@ function transistor(d,p){
  const shell=old?at([right?2:0,0],profile('transistor2')):profile(right?'transistorRight3':'transistorLeft3');
  return at(origin,legs+at(shift,shell),rot*90);
 }
-function twoPin(d,p,hit){
+function twoPin(d,p,hit,closed=false){
  const old=d.ed===2,a=project(d,p.a),b=project(d,p.b),ctr=mid(a,b),angle=pinAngle(d,p);
  const t=p.type,r=dist(a,b)/2, left=[-r,0],right=[r,0],side=p.side||1;
  if(t==='wire')return cable(wirePoints(d,p),colorMap[p.color],hit);
@@ -326,7 +326,7 @@ function twoPin(d,p,hit){
   const folded=needsFold(r,half)&&body[1]!==0;
   s+=folded?foldedLeads(r,body,half,foot):join(foot);
   if(t==='resistor')s+=at(body,resistor(p.value,old));
-  else if(t==='reed')s+=at(body,reedCase(old));
+  else if(t==='reed')s+=at(body,reedCase(old,closed));
   else{
    s+=at(body,profile((glass?'glass':'rectifier')+d.ed));
    const mark=folded?Math.sign(body[1])*(glass?.39:.72):glass?.33:-.69;

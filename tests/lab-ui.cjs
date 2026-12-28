@@ -20,7 +20,7 @@ async function run(){
   el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));
  },String(v));
  const toggle=async()=>{await click('[data-sim-toggle]');await check()};
- const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('breadboard-studio.project.v1.uno')));
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('breadboard-studio.project.v1')));
  try{
   url.searchParams.set('sim','transistors');url.searchParams.set('simMode','semi');url.searchParams.set('lang','zh-CN');
   await page.goto(url.href);await check();await tick(6);
@@ -57,7 +57,8 @@ async function run(){
   assert(!await page.isVisible('dialog'));
   assert.equal(await page.locator('#drawing [data-part]:not([data-label])').count()>20,true);
   await click('[data-cmd=undo]');
-  url.searchParams.set('example','uno');url.searchParams.set('sim','current');
+  url.searchParams.set('sim','uno');await page.goto(url.href);await check();await click('#sim-edit');
+  url.searchParams.set('sim','current');
   await page.goto(url.href);await check();await click('#sim-code summary');
   const code='void setup(){pinMode(13, OUTPUT);} void loop(){ digitalWrite(13, LOW); delay(100); }';
   await page.fill('#sim-sketch',code);await click('#sim-store');await check();
@@ -65,6 +66,11 @@ async function run(){
   await page.reload();await check();assert.equal(await page.inputValue('#sim-sketch'),code);
   await page.selectOption('#sim-part','0');assert.match(await get('#sim-values'),/LOW/);
   await page.keyboard.press('Escape');
+  url.searchParams.set('example','uno');await page.goto(url.href);await check();await click('#sim-code summary');
+  const original=await page.inputValue('#sim-sketch');assert.notEqual(original,code);
+  await page.fill('#sim-sketch',code);await click('#sim-store');await check();
+  await page.reload();await check();assert.equal(await page.inputValue('#sim-sketch'),original);
+  assert.equal((await saved()).sketch,code);
   url.searchParams.delete('example');
   for(const [lang,width] of [['zh-TW',390],['en',360],['en',1080]]){
    url.searchParams.set('lang',lang);url.searchParams.set('sim','transistors');

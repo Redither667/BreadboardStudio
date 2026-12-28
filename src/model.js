@@ -441,7 +441,8 @@ function simReference(p,custom={}){
   case 'phototransistor':return ref('Everlight PT334-6C','https://en.everlight.com/wp-content/plugins/ItemRelationship/product_files/pdf/PT334-6C.pdf',{photoMa:3.5,offNa:100,maxMa:20,volts:30});
   case 'buzzer':return ref('DC','',{toneHz:2300,drawMa:20});
   case 'microphone':return ref('ECM','',{toneHz:440});
-  case 'speaker':return ref('Ω','',{watts:Number(/(\d*\.?\d+)\s*W/i.exec(p.value)?.[1])||.5});
+  case 'speaker':return ref('FRS 5 · 8 Ω','https://www.visaton.de/index.php/en/products/drivers/fullrange-systems/frs-5-8-ohm',
+   {watts:Number(/(\d*\.?\d+)\s*W/i.exec(p.value)?.[1])||.5,voiceMh:.2});
   case 'ceramic':{
    // KEMET C1050, p. 4, C32X. Minimum R = min(RC/C, ceiling).
    const c=cap()||.01,volts=c>4.7?25:50;

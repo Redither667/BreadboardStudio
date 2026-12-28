@@ -56,6 +56,12 @@ function simNodes(parts,source){
  for(const c of parts){
   const [a,b,z]=c.pins;
   if(c.type==='wire'||c.type==='resistor'&&c.value===0)join(a,b);
+  // A wiper at either stop is a contact. Merge it before checking for
+  // supply shorts, and keep the remaining full track in the solver.
+  if(c.type==='trimmer'&&!c.failed){
+   if(c.wiper===0)join(a,b);
+   if(c.wiper===1)join(a,z);
+  }
   if(!c.failed&&c.type==='relay'){
    const side=c.picked?0:2;
    join(c.pins[4],c.pins[side]);join(c.pins[5],c.pins[side+1]);
@@ -140,18 +146,19 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
  sim.hasBjt=sim.devices.some(c=>c.kind==='BJT');
  sim.relays=components.filter(isRelay);
  sim.audio=components.filter(c=>['speaker','buzzer'].includes(c.type));
- sim.fast=sim.audio.length||components.some(c=>c.type==='microphone');
- sim.maxStep=sim.fast?1/24000:sim.relays.length?.0005:sim.hasBjt?.001:.005;
+ sim.fast=sim.audio.length>0||components.some(c=>c.type==='microphone');
+ sim.timers=components.filter(c=>c.timer);
+ sim.maxStep=sim.fast?1/simSampleRate:sim.relays.length?.0005:sim.hasBjt?.001:.005;
  sim.reset=()=>{
-  sim.time=0;sim.events=[];
-  for(const c of components)Object.assign(c,{heat:0,failed:null,chargeV:0,closed:!!c.p.bits,
+  sim.time=0;sim.sampleTime=0;sim.events=[];
+  for(const c of components)Object.assign(c,{heat:0,failed:null,chargeV:0,capI:0,closed:!!c.p.bits,
    wiper:.5,region:0,high:false,v:0,i:0,power:0,leak:0});
   for(const c of sim.devices)resetDevice(c);
   sim.size=simNodes(parts,source);
   seedOscillator(sim);
   // Bound the timer step by its actual timing network. DC and long
-  // experiments keep their larger step. Audio uses a 24 kHz sample clock.
-  if(!sim.fast)for(const timer of components.filter(c=>c.timer)){
+  // experiments keep their larger step. Audio has its own sample clock.
+  if(!sim.fast)for(const timer of sim.timers){
    const cap=components.find(c=>simCap(c.type)&&c.nodes.includes(timer.nodes[5]));
    const resistor=components.find(c=>c.type==='resistor'&&c.nodes.includes(timer.nodes[5])&&c.value);
    if(cap&&resistor)sim.maxStep=Math.min(sim.maxStep,Math.max(1/48000,cap.value*resistor.value/30));
@@ -161,6 +168,9 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
  };
  sim.refresh=()=>{
   sim.size=simNodes(parts,source);
+  if(sim.fast&&sim.timers.length)for(const c of components)if(simCap(c.type)){
+   c.timing=sim.timers.some(({nodes:q})=>q[1]===q[5]&&c.nodes.includes(q[5])&&c.nodes.includes(q[0]));
+  }
   if(sim.relays.length)sim.fastFor=.0002;
   simSolve(sim,0);
   // The interpreter requires a delay in every loop, so the number of
@@ -175,7 +185,9 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
   let left=dt;
   while(left>1e-12){
    let h=Math.min(left,sim.fastFor>0?.000005:sim.maxStep);
+   if(sim.fast)h=Math.min(h,1/simSampleRate-sim.sampleTime);
    if(sim.uno)h=Math.min(h,unoStep(sim.uno,sim.time));
+   let edge=null;
    if(sim.dynamic){
     // Back up only discrete Newton regions. History, heat and clocks are
     // committed after convergence, so failed attempts consume no time.
@@ -184,21 +196,34 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
      c.lastSeg=c.baseSegment;c.lastSat=c.saturated;c.lastRegion=c.region;c.lastHigh=c.high;
     }
     for(;;){
-     try{simSolve(sim,h);break}
+     try{
+      const split=simSolve(sim,h,edge);
+      if(!split)break;
+      edge=split;h=edge.h;
+     }
      catch(err){
       if(!retry||h<1e-10)throw err;
       for(const c of components){
        c.baseSegment=c.lastSeg;c.saturated=c.lastSat;c.region=c.lastRegion;c.high=c.lastHigh;
       }
-      h/=4;
+      h/=4;edge=null;
      }
     }
    }
    sim.time+=h;left-=h;sim.fastFor-=h;
+   // Relay, PWM and threshold events can split one audio sample into
+   // several solves. Only completed sample periods go to the sound card.
+   if(sim.fast){
+    sim.sampleTime+=h;
+    sim.sampleDue=sim.sampleTime>=1/simSampleRate-1e-12;
+    if(sim.sampleDue)sim.sampleTime=0;
+   }
    let changed=false;
    for(const c of sim.devices)if((!c.failed||c.type==='speaker')&&advanceDevice(c,sim,h))changed=true;
    if(sim.semi&&simHeat(sim,h))changed=true;
+   if(edge)edge.timer.high=edge.high;
    if(changed)sim.refresh();
+   else if(edge)simSolve(sim,0);
   }
  };
  sim.reset();
@@ -206,7 +231,7 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
 }
 // Controlled sources may produce nonsymmetric rows. Pivot by magnitude. An isolated island needs one arbitrary reference.
 // A zero pivot is the unreferenced common voltage, not a leakage path to ground.
-function simLinear(a,n){
+function simLinear(a,n,x){
  for(let k=0;k<n;k++){
   let pick=k;
   for(let j=k+1;j<n;j++)if(Math.abs(a[j][k])>Math.abs(a[pick][k]))pick=j;
@@ -219,7 +244,6 @@ function simLinear(a,n){
    for(let j=k+1;j<=n;j++)other[j]-=row[j]*factor;
   }
  }
- const x=new Float64Array(n);
  for(let i=n-1;i>=0;i--){
   let v=a[i][n];
   for(let j=i+1;j<n;j++)v-=a[i][j]*x[j];
@@ -228,10 +252,14 @@ function simLinear(a,n){
  }
  return x;
 }
-function simSolve(sim,dt){
+function simSolve(sim,dt,edge=null){
  const {size:n,components,source,semi}=sim;
  const fixed=j=>j===-1?source.v:0;
- const matrix=Array.from({length:n},()=>new Float64Array(n+1));
+ if(sim.matrix?.length!==n){
+  sim.matrix=Array.from({length:n},()=>new Float64Array(n+1));
+  sim.solution=new Float64Array(n);
+ }
+ const matrix=sim.matrix;
  // Backward Euler uses the previous capacitor voltage as a history source.
  // Zero-time refreshes hold charge during a switch operation.
  const h=dt||1e-9;
@@ -270,13 +298,18 @@ function simSolve(sim,dt){
    if(c.kind){stampDevice(c,sim,h,branch);continue}
    if(t==='resistor'&&r)branch(c,a,b,1/r);
    if(t==='trimmer'){
-    branch(c,b,a,1/(r*c.wiper));
-    branch(c,a,z,1/(r*(1-c.wiper)));
+    if(c.wiper>0)branch(c,b,a,1/(r*c.wiper),0,null,'pin2');
+    if(c.wiper<1)branch(c,a,z,1/(r*(1-c.wiper)),0,null,'pin3');
    }
    if(simCap(t)){
     // Across an ideal voltage source charge is imposed instantly. Omit the
     // impulse instead of displaying an arbitrary current set by the time step.
-    if(a>=0||b>=0)branch(c,a,b,r/h,c.chargeV);
+    if(a>=0||b>=0){
+     // Trapezoidal integration for the astable timing ramp. At a switch
+     // the zero-time solve supplies a fresh derivative on the new branch.
+     const ramp=dt&&c.timing,g=ramp?2*r/h:r/h;
+     branch(c,a,b,g,c.chargeV+(ramp?c.capI/g:0),null,'storage');
+    }
     if(semi)branch(c,a,b,1e-6/c.rating.leakM);
    }
    // Forward conduction retains the fixed-drop approximation. Interpolate
@@ -300,7 +333,7 @@ function simSolve(sim,dt){
     if(!c.high)branch(c,q[6],q[0],.1);
    }
   }
-  const x=simLinear(matrix,n);
+  const x=simLinear(matrix,n,sim.solution);
   const v=i=>i<0?fixed(i):x[i];
   let changed=false;
   for(const c of components){
@@ -319,16 +352,33 @@ function simSolve(sim,dt){
    if(c.timer){
     const pin=k=>v(q[k-1])-v(q[0]);
     const high=pin(8)<=0||pin(4)<.7?false:pin(2)<pin(5)/2?true:pin(6)>pin(5)?false:c.high;
-    if(c.high!==high){c.high=high;changed=true}
+    c.nextHigh=high;
+    c.nextMargin=c.high?pin(6)-pin(5):pin(5)/2-pin(2);
+    if(c.high!==high&&(!dt||!sim.fast)){c.high=high;changed=true}
    }
   }
   if(changed)continue;
+  // Locate the first 555 threshold crossing within this sample. Retry
+  // that interval with the old output before committing charge or heat.
+  if(sim.fast&&dt&&!edge&&sim.timers.length){
+   let first=null;
+   for(const timer of sim.timers)if(!timer.failed&&timer.high!==timer.nextHigh){
+    const before=timer.margin,after=timer.nextMargin;
+    const fraction=before<0&&after>=0?-before/(after-before):1;
+    const when=Math.min(dt,Math.max(1e-10,dt*fraction));
+    if(!first||when<first.h)first={timer,high:timer.nextHigh,h:when};
+   }
+   if(first)return first;
+  }
   source.i=0;
   for(const c of components){
    const [a,b,z]=c.nodes;
+   if(c.timer)c.margin=c.nextMargin;
    c.v=c.timer?v(z)-v(a):c.type==='trimmer'?v(b)-v(z):v(a)-v(b);
    c.i=c.power=c.leak=0;
+   if(c.type==='trimmer')c.wiperV=v(a);
    if(simCap(c.type)&&!c.failed){
+    c.capI=0;
     if(semi)c.leak=c.v*1e-6/c.rating.leakM;
     if(dt||a<0&&b<0||a===b)c.chargeV=c.v;
    }
@@ -344,7 +394,9 @@ function simSolve(sim,dt){
     continue;
    }
    if(!c.timer){
-    if(c.type!=='trimmer'||i===c.nodes[1])c.i+=current;
+    if(tag==='storage')c.capI=current;
+    if(c.type!=='trimmer'||tag==='pin2')c.i+=current;
+    else if(c.wiper===0)c.i-=current; // report the intact end, pin 3
     c.power+=dv*current;
    }
   }

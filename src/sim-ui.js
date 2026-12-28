@@ -8,7 +8,7 @@ const simTips={
  alarm:'改变光照和温度，让 LM339 切换蜂鸣器。',
  counter:'每次闭合 S1 计数一次。点击数码管可以查看点亮的段。',
  'light-sound':'运行后拖动光照滑块，观察扬声器频率。',
- amplifier:'话筒输入为测试正弦波。运行约 2 秒后调节输入幅度或电位器。',
+ amplifier:'话筒输入为测试正弦波。运行约 2 秒后调节输入频率、幅度或电位器。',
  uno:'点击运行观察 D13。展开下方程序可修改闪烁间隔。'
 };
 function litSegments(d,p){
@@ -26,7 +26,7 @@ function simPicture(drawing){
  }
  for(const p of d.items){
   const pos=plus(center(d,p),movableBody(p)?bodyOffset(d,p):[0,0]);
-  s+='<g data-sim-item="'+p.id+'">'+partArt(d,p,false,rect)+'</g>';
+  s+='<g data-sim-item="'+p.id+'">'+livePartArt(d,p,rect)+'</g>';
   const label=labelInfo(d,p,rect);
   if(label)labels+=label.html;
   if(p.type==='display')marks+=litSegments(d,p);
@@ -85,7 +85,7 @@ function simulationDialog(initial='current',preferred=null){
   '<details class="sim-info"><summary>'+tr('支持范围与模型假设')+'</summary>'+
   '<p>'+tr('使用一对直流电源线、一组电池或一块 USB 供电的 Uno。支持阻容、开关、二极管、LED、555、三极管、继电器、光敏与热敏器件。未建模的器件会停止计算。')+'</p>'+
   '<p>'+tr('数字模型包括 4011、4069、4013、4017、4026B 和共阴数码管。模拟模型包括 LM339、LM741、LM386、78xx 和 ULN2003。忽略门延迟及芯片内部损耗。')+'</p>'+
-  '<p>'+tr('扬声器按电阻负载计算。话筒与有源蜂鸣器使用合成信号。音频按 24 kHz 采样，试听速度取 1×。Uno 使用简化的指令解释器和 500 Hz PWM，不访问硬件。')+'</p>'+
+  '<p>'+tr('话筒与有源蜂鸣器使用合成信号。半理想模式计入扬声器音圈电感。波形显示端电压，试听按音圈电流以 48 kHz、1× 播放。试听音量不影响电路。Uno 使用简化的指令解释器和 500 Hz PWM，不访问硬件。')+'</p>'+
   '<p>'+tr('半理想模式估算三极管增益、漏电和线圈电感。断电尖峰超过三极管耐压时按开路处理，尖峰幅度和失效时间仅作示意。')+'</p>'+
   '<p>'+tr('两种模式都采用理想电源、近似恒压降二极管和简化的 555。半理想模式按手册限值估算电容漏电和二极管反向电流。用功率比、正向电流比和电压比的平方中最大的一项计算负荷。电解电容反向限值假定为 1 V。')+'</p>'+
   '<p>'+tr('点击参考型号可查看手册。漏电按测试点线性折算，不代表典型值。硅二极管正向压降近似取 0.7 V，未模拟反向击穿曲线。')+'</p>'+
@@ -95,38 +95,19 @@ function simulationDialog(initial='current',preferred=null){
  const q=s=>panel.querySelector(s);
  let drawing,sim,selected,playing=false,frame=0,last=0,budget=0,history=[],nextSample=0,program;
  const listen=$('sim-listen'),sketch=$('sim-sketch'),speed=$('sim-speed');
- let audio=null,nextSound=0,dc=0;
+ let audio=null,level=55;
  function stopSound(){
-  if(audio){audio.close();audio=null}
-  if(sim){sim.recordSound=false;for(const c of sim.audio)c.record.length=0}
+  if(audio){audio.stop();audio=null;last=performance.now();budget=0}
   listen.setAttribute('aria-pressed','false');listen.textContent=tr('试听');
   speed.disabled=false;
  }
  function playSound(){
   if(audio){stopSound();return}
-  audio=new AudioContext();
-  audio.resume();dc=nextSound=0;
-  sim.recordSound=true;
+  try{audio=makeMonitor(sim,step,fail)}catch(err){fail(err);return}
   speed.value='1';speed.disabled=true;
   listen.setAttribute('aria-pressed','true');listen.textContent=tr('静音');
   if(!playing)playback(true);
- }
- function flushSound(){
-  if(!audio||!sim.audio[0].record.length)return;
-  const signals=sim.audio.map(c=>c.record);
-  const count=signals[0].length;
-  if(count<720)return;
-  const buffer=audio.createBuffer(1,count,24000),samples=buffer.getChannelData(0);
-  for(let i=0;i<count;i++){
-   const x=signals.reduce((sum,a)=>sum+(a[i]||0),0)/signals.length;
-   dc+=.005*(x-dc);
-   samples[i]=.16*Math.tanh((x-dc)*.75);
-  }
-  for(const a of signals)a.length=0;
-  const source=audio.createBufferSource();
-  source.buffer=buffer;source.connect(audio.destination);
-  nextSound=Math.max(nextSound,audio.currentTime+.035);
-  source.start(nextSound);nextSound+=buffer.duration;
+  audio.start(level);
  }
  const changes=new Map();
  const currentPart=()=>sim.components.find(c=>c.p.id===selected);
@@ -179,7 +160,7 @@ function simulationDialog(initial='current',preferred=null){
    }
   }catch(err){fail(err);return}
   $('sim-data').hidden=false;
-  $('sim-run').disabled=$('sim-tick').disabled=false;
+  $('sim-run').disabled=$('sim-tick').disabled=listen.disabled=false;
   const list=sim.components;
   part.innerHTML=list.map(({p})=>'<option value="'+p.id+'">'+esc(p.type==='uno'?p.value:p.ref+' · '+tr(types[p.type][0])+(p.value?' '+p.value:''))+'</option>').join('');
   const focus=({transistors:'BJT',delay:'relay',flyback:'BJT',unprotected:'BJT',counter:'4026',alarm:'buzzer',amplifier:'speaker','light-sound':'speaker',uno:'UNO'})[source.value];
@@ -188,6 +169,8 @@ function simulationDialog(initial='current',preferred=null){
   switches();
   for(const c of list){
    c.element=q('[data-sim-item="'+c.p.id+'"]');
+   if(c.type==='trimmer')c.dial=c.element.querySelector('[data-dial]');
+   if(c.type==='dipswitch')c.levers=c.element.querySelectorAll('[data-lever]');
    c.lamp=q('[data-lamp="'+c.p.id+'"]');
    c.fault=q('[data-fault="'+c.p.id+'"]');
    if(isRelay(c))c.contact=q('[data-contact="'+c.p.id+'"]');
@@ -196,23 +179,32 @@ function simulationDialog(initial='current',preferred=null){
   }
   render();
  }
+ function switchState(c){
+  if(c.pins.length===3)return c.closed?'2–3':'2–1';
+  if(c.type==='button'||c.type==='pushbutton')return tr(c.closed?'按下':'松开');
+  return tr(c.closed?'闭合':'断开');
+ }
  function switches(){
   $('sim-switches').innerHTML=sim.components.map(c=>{
    const {type:t,p}=c;
    if(simSwitch(t)||t==='pushbutton'){
-    const state=c.pins.length===3?(c.closed?'2–3':'2–1'):tr(c.closed?'闭合':'断开');
+    const state=switchState(c);
     return '<button data-sim-toggle="'+p.id+'" aria-pressed="'+c.closed+'">'+esc(p.ref)+' · '+state+'</button>';
    }
    if(t==='dipswitch')return range(p.count).map(i=>'<button data-dip="'+p.id+'" data-bit="'+i+'" aria-pressed="'+!!(c.bits&(1<<i))+'">'+esc(p.ref)+' · '+(i+1)+'</button>').join('');
-   const control=({ldr:['illum','光照',0,500,1,' lx'],phototransistor:['level','光照',0,100,1,'%'],
-    thermistor:['temp','温度',-20,100,1,' °C'],microphone:['micMv','输入幅度',0,10,.1,' mV']})[t];
-   if(control){
-    const [key,name,min,max,step,unit]=control;
-    return '<label>'+esc(p.ref)+' · '+tr(name)+' <input type="range" min="'+min+'" max="'+max+'" step="'+step+'" data-id="'+p.id+'" data-input="'+key+'" data-unit="'+unit+'" value="'+c[key]+'"><output>'+c[key]+unit+'</output></label>';
-   }
-   if(t==='trimmer')return '<label>'+esc(p.ref)+' <input type="range" min="1" max="99" data-wiper="'+p.id+'" value="'+Math.round(c.wiper*100)+'"><output>'+Math.round(c.wiper*100)+'%</output></label>';
+   const slider=(key,name,min,max,step,unit)=>
+    '<label>'+esc(p.ref)+' · '+tr(name)+' <input type="range" min="'+min+'" max="'+max+'" step="'+step+'" data-id="'+p.id+'" data-input="'+key+'" data-unit="'+unit+'" value="'+c[key]+'"><output></output></label>';
+   if(t==='ldr')return slider('illum','光照',0,500,1,' lx');
+   if(t==='phototransistor')return slider('level','光照',0,100,1,'%');
+   if(t==='thermistor')return slider('temp','温度',-20,100,1,' °C');
+   if(t==='microphone')return slider('micMv','输入幅度',0,10,.1,' mV')+
+    slider('micHz','输入频率',Math.min(20,c.micHz),Math.max(4000,c.micHz),Number.isInteger(c.micHz)?1:'any',' Hz');
+   if(t==='trimmer')return '<label title="'+tr('左右拖动图中的旋钮也可调节。')+'">'+esc(p.ref)+' <input type="range" min="0" max="100" data-wiper="'+p.id+'" value="'+Math.round(c.wiper*100)+'"><output></output></label>';
    return '';
   }).join('');
+  if(!listen.hidden)$('sim-switches').insertAdjacentHTML('beforeend','<label>'+tr('试听音量')+
+   ' <input id="sim-volume" type="range" min="0" max="100" value="'+level+'"><output></output></label>');
+  for(const el of $('sim-switches').querySelectorAll('input'))syncRange(el);
  }
  function selectPart(c){
   selected=c.p.id;part.value=selected;
@@ -233,6 +225,7 @@ function simulationDialog(initial='current',preferred=null){
   else if(t==='resistor'||t==='trimmer')note=formatText(tr('70 °C 额定功率 {0} W。'),defaults.watts);
   else if(t==='transistor')note=tr('增益为工作估值。请按具体封装核对引脚顺序。');
   else if(isRelay(c))note=tr('线圈电感为估值，吸合和释放按电流与延时判断。');
+  else if(t==='speaker')note=tr('音圈电感参考 FRS 5（8 Ω），请按实际扬声器调整。');
   else if(t==='phototransistor')note=tr('光照百分比线性缩放参考光电流。');
   else note=tr('按同类规格估算。');
   const label=tr('参考')+' · '+esc(t==='speaker'?c.p.value:name);
@@ -245,12 +238,12 @@ function simulationDialog(initial='current',preferred=null){
    beta:[tr('直流增益'),'β'],offNa:[tr('截止漏电流'),'nA'],coilV:[tr('线圈额定电压'),'V'],coilOhm:[tr('线圈电阻'),'Ω'],
    coilMh:[tr('线圈电感'),'mH'],pickMs:[tr('吸合时间'),'ms'],dropMs:[tr('释放时间'),'ms'],
    r10:[tr('10 lx 阻值'),'kΩ'],gamma:[tr('光照指数'),'γ'],betaK:[tr('材料常数'),'K'],photoMa:[tr('参考光电流'),'mA'],
-   toneHz:[tr('信号频率'),'Hz'],drawMa:[tr('工作电流'),'mA']};
+   voiceMh:[tr('音圈电感'),'mH'],toneHz:[tr(c.type==='microphone'?'初始频率':'信号频率'),'Hz'],drawMa:[tr('工作电流'),'mA']};
   let html='';
   if(sim.semi)for(const [key,value] of Object.entries(c.rating)){
    const [name,unit]=fields[key];
    const manual=Object.hasOwn(c.custom,key);
-   html+='<label><span>'+name+(manual?' <em>•</em>':'')+'</span><input data-rating="'+key+'" aria-label="'+name+'" type="number" min="0.000001" max="1000000" step="any" value="'+(manual?value:Number(value.toPrecision(5)))+'"><span>'+unit+'</span></label>';
+   html+='<label><span>'+name+(manual?' <em>•</em>':'')+'</span><input data-rating="'+key+'" aria-label="'+name+'" type="number" min="0.000001" max="'+(key==='toneHz'?20000:1000000)+'" step="any" value="'+(manual?value:Number(value.toPrecision(5)))+'"><span>'+unit+'</span></label>';
   }
   if(html){
    html=referenceInfo(c)+html;
@@ -290,16 +283,8 @@ function simulationDialog(initial='current',preferred=null){
    }
    if(item.fault)item.fault.style.display=item.failed?'':'none';
    if(item.contact)item.contact.style.display=item.picked?'':'none';
-   if(item.p.bits!==undefined){
-    const bits=item.type==='dipswitch'?item.bits:Number(item.closed);
-    if(bits!==(item.shownBits??item.p.bits)){
-     const d={...drawing,view:'board'};
-     item.element.innerHTML=partArt(d,{...item.p,bits},false,pageBox(d));
-     item.shownBits=bits;
-    }
-   }
+   syncMechanism(item);
    item.element.classList.toggle('burnt',!!item.failed);
-   item.element.classList.toggle('switched',item.type==='dipswitch'?!!item.bits:!!(item.closed||item.picked));
    item.lights?.forEach((el,i)=>el.style.display=item.segments&(1<<i)?'':'none');
   }
   const value=(key,v)=>'<div><span>'+tr(key)+'</span><b>'+v+'</b></div>';
@@ -312,7 +297,12 @@ function simulationDialog(initial='current',preferred=null){
    report+=value(c.reference.polarity+' · '+bjtOrder(c.p),tr(status))+value('VBE',simUnits(c.vbe,'V'))+
     value('IB',simUnits(c.ib,'A'))+value('IC',simUnits(c.i,'A'));
    if(sim.relays.length)report+=value('峰值 VCE',c.failed?.spike?'&gt; '+simUnits(c.rating.volts,'V'):simUnits(c.peak,'V'));
-  }else if(c.rating.watts||c.rating.maxMa||simCap(c.type)||isRelay(c)||['buzzer','ldr','thermistor','78xx','display'].includes(c.kind))report+=value(c.type==='trimmer'?'端子 2 的电流':'电流',simUnits(c.i,'A'));
+  }else if(c.type==='trimmer'){
+   report+=value('滑片电压',simUnits(c.wiperV,'V'))+
+    value('滑片至端子 2',simUnits(c.value*c.wiper,'Ω'))+
+    value('滑片至端子 3',simUnits(c.value*(1-c.wiper),'Ω'))+
+    value(c.wiper===0?'端子 3 的电流':'端子 2 的电流',simUnits(c.i,'A'));
+  }else if(c.rating.watts||c.rating.maxMa||simCap(c.type)||isRelay(c)||['buzzer','ldr','thermistor','78xx','display'].includes(c.kind))report+=value('电流',simUnits(c.i,'A'));
   if(isRelay(c))report+=value('触点',tr(c.picked?'已吸合':'已释放'));
   if(c.kind==='ldr'||c.kind==='thermistor')report+=value('阻值',simUnits(c.ohm,'Ω'));
   if(sim.audio.includes(c))report+=value('频率',simUnits(c.tone,'Hz'));
@@ -335,24 +325,31 @@ function simulationDialog(initial='current',preferred=null){
     ' ('+(e.spike?tr('断电过压'):(e.reverse?tr('反接')+' ':'')+simUnits(e.metric==='V'?e.v:e.metric==='A'?e.i:e.power,e.metric))+')</div>').join('');
   }
  }
+ function step(){
+  sim.step(.005);
+  if(sim.time+1e-8>=nextSample)record();
+ }
  function advance(count){
   const until=performance.now()+9;
   let done=0;
   try{
    while(done<count){
-    sim.step(.005);done++;
-    if(sim.time+1e-8>=nextSample)record();
+    step();done++;
     if(playing&&performance.now()>until)break;
    }
-   flushSound();render();
+   render();
   }catch(err){fail(err)}
   return done;
  }
  function tick(now){
   if(!$dialog.open||!playing||!panel.isConnected)return;
-  budget+=Math.max(0,Math.min(100,now-last))*Number($('sim-speed').value)/5;
-  last=now;
-  if(budget>=1)budget=Math.min(80,budget-advance(Math.floor(budget)));
+  if(audio){
+   if(now-last>=32){render();last=now}
+  }else{
+   budget+=Math.max(0,Math.min(100,now-last))*Number(speed.value)/5;
+   last=now;
+   if(budget>=1)budget=Math.min(80,budget-advance(Math.floor(budget)));
+  }
   if(playing)frame=requestAnimationFrame(tick);
  }
  function clicked(b){
@@ -382,7 +379,8 @@ function simulationDialog(initial='current',preferred=null){
   if(b.dataset.dip){
    const c=sim.components.find(c=>c.p.id===+b.dataset.dip);
    c.bits^=1<<Number(b.dataset.bit);
-   try{sim.refresh();switches();render()}catch(err){fail(err)}
+   b.setAttribute('aria-pressed',!!(c.bits&(1<<Number(b.dataset.bit))));
+   refreshControls();
   }
   if(b.id==='sim-auto'){
    if(source.value==='current'&&D.items.find(p=>p.id===selected).sim)changes.set(selected,{});
@@ -394,7 +392,9 @@ function simulationDialog(initial='current',preferred=null){
   if(b.dataset.simToggle){
    const c=sim.components.find(c=>c.p.id===+b.dataset.simToggle);
    c.closed=!c.closed;
-   try{sim.refresh();switches();render();q('[data-sim-toggle="'+c.p.id+'"]').focus({preventScroll:true})}catch(err){fail(err)}
+   b.setAttribute('aria-pressed',c.closed);
+   b.textContent=c.p.ref+' · '+switchState(c);
+   refreshControls();
   }
   if(b.id==='sim-save'){
    change(()=>{for(const p of D.items)if(changes.has(p.id)){
@@ -412,30 +412,62 @@ function simulationDialog(initial='current',preferred=null){
   if(!sim||!item)return;
   const c=sim.components.find(c=>c.p.id===+item.dataset.simItem);
   if(!c)return;
-  if(simSwitch(c.type)||c.type==='pushbutton')clicked(q('[data-sim-toggle="'+c.p.id+'"]'));
-  else {selectPart(c);render()}
+  const bit=e.target.closest('[data-sim-bit]')?.dataset.simBit;
+  if(bit!==undefined)clicked(q('[data-dip="'+c.p.id+'"][data-bit="'+bit+'"]'));
+  else if(simSwitch(c.type)||c.type==='pushbutton')clicked(q('[data-sim-toggle="'+c.p.id+'"]'));
+  else if($('sim-error').hidden){selectPart(c);render()}
  };
- $('sim-switches').oninput=e=>{
-  const {id,input,unit}=e.target.dataset;
-  if(input){
-   const c=sim.components.find(c=>c.p.id===+id);
-   c[input]=Number(e.target.value);
-   e.target.nextElementSibling.textContent=e.target.value+unit;
-   try{sim.refresh();render()}catch(err){fail(err)}
-   return;
+ // Keep a temporary short at an end stop recoverable without losing the controls.
+ function refreshControls(){
+  let error;
+  try{sim.refresh()}catch(err){error=err;playback(false)}
+  $('sim-error').textContent=error?.message||'';
+  $('sim-error').hidden=!error;
+  $('sim-data').hidden=$('sim-run').disabled=$('sim-tick').disabled=listen.disabled=!!error;
+  if(!error){render();return}
+  for(const c of sim.components){
+   syncMechanism(c);
+   if(c.lamp)c.lamp.style.opacity=0;
+   if(c.lights)c.lights.forEach(el=>el.style.display='none');
   }
-  if(!e.target.dataset.wiper)return;
-  const c=sim.components.find(c=>c.p.id===+e.target.dataset.wiper);
-  c.wiper=e.target.value/100;e.target.nextElementSibling.textContent=e.target.value+'%';
-  try{sim.refresh();render()}catch(err){fail(err)}
+ }
+ function setRange(el){
+  if(el.id==='sim-volume'){
+   level=el.valueAsNumber;syncRange(el);audio?.setLevel(level);return;
+  }
+  const {id,input,wiper}=el.dataset;
+  const c=sim.components.find(c=>c.p.id===Number(wiper||id));
+  if(wiper)c.wiper=el.valueAsNumber/100;
+  else {
+   if(input==='micHz')el.value=Math.round(el.valueAsNumber);
+   c[input]=el.valueAsNumber;
+  }
+  syncRange(el);refreshControls();
+ }
+ $('sim-switches').oninput=e=>setRange(e.target);
+ let dragDial;
+ stage.onpointerdown=e=>{
+  const knob=e.target.closest('[data-knob]');
+  if(!sim||!knob||e.button!==0||!e.isPrimary)return;
+  const id=knob.closest('[data-sim-item]').dataset.simItem;
+  const el=q('[data-wiper="'+id+'"]');
+  dragDial={id:e.pointerId,el,x:e.clientX,value:el.valueAsNumber};
+  knob.setPointerCapture(e.pointerId);
  };
+ stage.onpointermove=e=>{
+  if(!sim||dragDial?.id!==e.pointerId)return;
+  const {el,x,value}=dragDial;
+  const next=clamp(value+Math.round(e.clientX-x),0,100);
+  if(el.valueAsNumber!==next){el.value=next;setRange(el)}
+ };
+ stage.onlostpointercapture=stage.onpointercancel=stage.onpointerup=()=>{dragDial=null};
  $('sim-params').onkeydown=e=>{
   if(e.key==='Enter'&&!e.isComposing&&e.target.dataset.rating)e.target.blur();
  };
  $('sim-params').onchange=e=>{
   const name=e.target.dataset.rating;
   if(!name)return;
-  if(!validRating(e.target.valueAsNumber)){e.target.value=currentPart().rating[name];return}
+  if(!validRating(e.target.valueAsNumber)||e.target.validity.rangeOverflow){e.target.value=currentPart().rating[name];return}
   changes.set(selected,{...currentPart().custom,[name]:e.target.valueAsNumber});
   start();
  };

@@ -10,6 +10,20 @@
 
 [四种版式](四种版式.svg)　[元件对照](元件对照.svg)　[短引脚](引脚对照.svg)　[主体位置](主体位置.svg)　[芯片缺口](芯片缺口.svg)
 
+## 电路仿真
+
+点击画布下方的 **仿真**，可用当前图纸的接线运行，也可以选择独立实验。点元件看读数和最近 8 秒的曲线，点开关改变通断。可以暂停、调速或每次前进 0.1 秒。切换模式、修改参数或点「复位」会清除电荷和损坏，开关回到初始位置。
+
+- **理想仿真**忽略漏电和损坏。试试[电容保压](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=zh-CN)，运行一秒后断开 S1，C1 两端仍保持约 9 V。
+- **半理想仿真**给电容并联漏电电阻。打开[同一电路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-CN)，10 μF 电容通过 1 MΩ 放电，断开 S1 约 10 秒后只剩约 3.3 V。还可以比较 [555 双灯](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-CN)的闪烁周期。
+- 运行[电阻过载](https://redither667.github.io/BreadboardStudio/?sim=overload&simMode=semi&lang=zh-CN)，150 Ω 电阻在 9 V 下消耗 0.54 W，超过默认的 0.25 W。持续过载时热负荷逐渐上升，达到 100% 时按烧毁开路处理。把额定功率改成 1 W，再运行一次对比。中途降低功耗可以让尚未烧毁的元件冷却。
+
+半理想模式可逐个修改额定功率、漏电电阻和耐压。电解电容默认 1 MΩ、16 V，瓷片电容默认 1000 MΩ、50 V。仿真状态不会写进工程。对当前图纸点击「将参数保存到图纸」才会保存这些参数，支持撤销。
+
+**模型范围**　支持一对直流电源线或一组电池、跳线、电阻、电位器、按钮、单刀开关、干簧管、二极管、LED、电容和 8 脚 555。计算会区分各块板、独立的电源轨和断点。电源短路或遇到未建模的元件会停止计算。两种模式都采用理想电源、近似恒压降二极管和简化的 555。计算步长为 5 毫秒，快速瞬态和浪涌电流不在适用范围内。
+
+**教学假设**　电阻、电位器、二极管及 LED 的热负荷按功耗与额定功率之比变化，电容的应力按电压与耐压之比的平方变化。电解电容反接时假定限值为 1 V。统一使用 4 秒时间常数，失效一律开路。参数与失效时间只用于演示，不能据此判断实物安全。建模参考 [KEMET 电容等效电路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 电阻脉冲负载说明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)和 [TI NE555 说明](https://www.ti.com/product/NE555)。
+
 ## 书中实验
 
 在「新建 → 书中实验」打开可编辑的接线图。下方每个直达链接都有独立的草稿，不影响主编辑器。要恢复初始接线，在「新建」里重选该实验。按 **2** 追踪铜条，按 **3** 查看元件参数，按 **1** 回到接线图。
@@ -23,7 +37,7 @@
 - **光控变调器**把原理图排成第二版单列接线图。绿色跳线接通 555 的 2、6 脚。PT334-6C 光敏三极管的短脚标为 C，长脚接 5 脚的控制电压节点。采用图 3-2 的 100 Ω 串联电阻和清单中的 50 Ω 扬声器。图 3-3 照片采用 63 Ω 扬声器，省略了这颗电阻。
 - **双级音频放大器**按图 12-3 从上往下排列驻极体麦克风、LM741 前置放大器、10 kΩ 音量电位器和 LM386 功率放大器。按 **2**，沿两根橙色跳线找出 LM741 的 100 kΩ 反馈电阻，再沿绿色跳线从电位器滑动端找到 LM386 的 3 脚。照片只露出扬声器引线，接线图按图 12-2 补全输出支路，扬声器选用附录 B 第 345 页建议的最低阻抗 50 Ω。
 
-这些接线图用工坊内置元件绘制，支持改线、切换版式、导出元件清单和图片。工坊不模拟计时、发光或声音。
+这些接线图用工坊内置元件绘制，支持改线、切换版式、导出元件清单和图片。这三个实验用到了三极管、光敏三极管或音频芯片，暂不支持仿真。
 
 ## 《Make: More Electronics》元件
 
@@ -125,7 +139,7 @@ LED、陶瓷电容、电解电容、电阻、整流二极管、信号二极管�
 ## 画板与文件
 
 - 左右接线区各五孔，中间相距三个孔距。每侧一列或两列电源轨，沿竖向每五孔空一格。由双列改为单列前，请移开连接在内轨的引脚。切换版本本身不改变电源轨数量。
-- 工坊用于绘制插图。透视图按各轨的断点分别高亮，重复插孔会提示并允许叠放。没有电路仿真、自动布线或实物封装校验。标签及密集元件可能需要手动排开。
+- 工坊用于绘制插图。透视图按各轨的断点分别高亮，重复插孔会提示并允许叠放。暂不支持自动布线或实物封装校验。标签及密集元件可能需要手动排开。
 - 在右侧「画布背景」选择书本蓝或白色，底色会铺满绘图区。导出 SVG 和 PNG 时可单独选择书本蓝、白色或透明。预览中的棋盘格表示透明区域，导出设置仅对这一次生效。旧版透明工程在白色画布上打开，默认仍导出透明底。
 - 「保存」下载可编辑的 JSON 工程。「导出」下载当前视图的 SVG 或 PNG。单张 SVG 保存了工程数据，也能用「打开」继续编辑。外部软件如删除 SVG 的 metadata，仍可用 JSON 恢复。附带的对照图仅供预览。
 - 工坊尝试在当前浏览器中保留一份草稿。换浏览器、换目录、使用隐私模式或清理网站数据前请保存工程。「元件清单」可导出 CSV。
@@ -161,6 +175,8 @@ LED、陶瓷电容、电解电容、电阻、整流二极管、信号二极管�
 ```sh
 node build.mjs
 node tests/model.cjs
+node tests/simulation.cjs
+node tests/simulation-ui.cjs
 node tests/assemblies.cjs
 node tests/power.cjs
 node tests/experiments.cjs
@@ -180,4 +196,4 @@ node tests/performance.cjs
 
 GitHub Pages 从 main 分支的 docs 目录发布。构建时会更新 docs/index.html、对照图和本地的面包板工坊.html。若根目录有 artwork.local.json，只有本地 HTML 会内嵌该文件。请保持本地文件处于 Git 忽略列表内。
 
-[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[experiments.js](src/experiments.js) 定义基础示例和书中实验，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。
+[simulation.js](src/simulation.js) 负责电路求解与失效计算，[sim-ui.js](src/sim-ui.js) 负责仿真界面，[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[experiments.js](src/experiments.js) 定义基础示例和书中实验，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。

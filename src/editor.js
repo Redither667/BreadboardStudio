@@ -484,6 +484,7 @@ function action(cmd){
   case 'title':editName(tr('图纸名称'),projectTitle(D),t=>change(()=>{D.title=t;D.defaultTitle=false}),64);break;
   case 'open':$('import').click();break;
   case 'examples':examplesDialog();break;
+  case 'simulate':simulationDialog();break;
   case 'new':newDialog();break;
   case 'save':download(JSON.stringify(D,null,2),'application/json','.breadboard.json');break;
   case 'help':helpDialog();break;
@@ -1102,7 +1103,7 @@ function bomDialog(){
 function helpDialog(){
  const lines=[[tr('添加板件'),tr('新板默认无接头。只要有一侧无接头，长短不同的板件也能错开拼接。可在板件属性中开启公母接头。')],[tr('拼接与拆卸'),tr('选中板件按 R 顺时针旋转 90°，也可直接选择朝向。双方都开启接头时，板件须等长，整边对齐且公榫对准母槽。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('两脚元件'),tr('从一孔拖到另一孔连接两脚，单击使用默认间距')],[tr('复制与粘贴'),tr('按住 Shift 单击元件，可增选或取消选择。')+' '+tr('选中元件或板件，按 ⌘ / Ctrl + C 复制，移到目标位置按 ⌘ / Ctrl + V 粘贴。整组板件粘贴到右侧。')],[tr('电源线'),tr('选择方向和长度，或拖动圆头。默认长度随版式和孔位调整。')+' '+tr('放到孔位会自动吸附，也可以放在空白处。按住 ⌥ / Alt 可关闭吸附。')+' '+tr('拖动圆头调整方向和长度，拖动白点改接，拖动线身整体移动。')],[tr('绘制跳线 W'),tr('画完一根可继续接线。按住 Shift 点击可加折点，点选择工具结束。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 创建副本，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
  const scroll=row(tr('滚动操作'),choose('scrollMode',scrollMode,[['auto',tr('自动')],['pan',tr('触控板平移')],['zoom',tr('鼠标滚轮缩放')]]));
- dialog(tr('操作指南'),scroll+'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图只点亮插有引脚的铜条。可在板件属性中设置电源轨断点。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
+ dialog(tr('操作指南'),scroll+'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插有引脚的铜条。点击画布下方的「仿真」，可切换理想与半理想模式。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
  $dialog.querySelector('[data-field="scrollMode"]').onchange=e=>{
   scrollMode=e.target.value;cursor();
   try{localStorage.setItem(scrollKey,scrollMode)}catch{}
@@ -1115,3 +1116,4 @@ initLanguage();
 redraw(true);
 if(!storageOK)toast(tr('浏览器草稿不可用，请用「保存」下载工程'),4500);
 if(queryParams.has('examples'))examplesDialog(queryParams.get('examples'));
+else if(queryParams.has('sim'))simulationDialog(queryParams.get('sim'),queryParams.get('simMode'));

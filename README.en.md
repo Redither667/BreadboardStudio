@@ -8,6 +8,20 @@ Select [Examples](https://redither667.github.io/BreadboardStudio/?examples=ampli
 
 The editor starts in the first supported browser language. Switch between English, Simplified Chinese and Traditional Chinese using the menu in the top right. Your drawing, custom labels and undo history stay in place. A language specified in the URL takes priority.
 
+## Circuit simulation
+
+Select **Simulate** below the canvas to run your drawing or try a separate experiment. Click a part to see readings and the last eight seconds of data. Click a switch to toggle it. You can pause, change speed or advance by 0.1 s. Changing modes or parameters resets charge, damage and switches.
+
+- **Ideal** ignores leakage and damage. Run [Capacitor leakage](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=en) for one second and open S1. C1 stays near 9 V.
+- **Semi-ideal** adds a parallel leakage resistance. In [the same circuit](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=en), the 10 μF capacitor discharges through 1 MΩ to about 3.3 V ten seconds after opening S1. Compare the [555 flasher](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=en) in both modes too.
+- Run [Resistor overload](https://redither667.github.io/BreadboardStudio/?sim=overload&simMode=semi&lang=en). The 150 Ω resistor dissipates 0.54 W at 9 V. With the default 0.25 W rating it heats up and fails open at 100% thermal load. Try a 1 W rating. Reducing power before failure lets the part cool.
+
+In semi-ideal mode you can edit individual power ratings, leakage resistances and voltage limits. The defaults are 1 MΩ and 16 V for electrolytics, 1000 MΩ and 50 V for ceramics. Only the explicit save button writes these settings to your drawing. Undo restores the previous settings. The drawing never stores charge or damage.
+
+**Scope**　Use one DC supply pair or one battery pack, wires, resistors, trimmers, buttons, single-pole or reed switches, diodes, LEDs, capacitors and 8-pin 555s. Separate boards and split rails retain their electrical boundaries. Supply shorts and unsupported parts stop the run. Both modes use ideal sources, approximately constant diode drops and a simplified 555. A 5 ms step excludes fast transients and surge measurements.
+
+**Teaching assumptions**　Thermal load tracks power divided by rated power for resistors, trimmers, diodes and LEDs. Capacitor stress tracks the squared voltage ratio, with a 1 V reverse limit for electrolytics. The model assumes a 4 s time constant and open-circuit failure throughout. Settings and failure times are illustrative. Do not use them to assess hardware safety. See [KEMET on capacitor models](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2), [Vishay on pulse loads](https://www.vishay.com/docs/28810/pulseloadhandling.pdf) and [TI on the NE555](https://www.ti.com/product/NE555).
+
 ## Book experiments
 
 Open **New → Book experiments** to choose a circuit. Each direct link has its own draft and leaves your main drawing alone. To restore the original, choose the experiment again under **New**. Press **2** for X-ray, **3** for values and **1** to return to wiring.
@@ -16,7 +30,7 @@ Open **New → Book experiments** to choose a circuit. Each direct link has its 
 - [Light-controlled tone](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=en) · [Editable SVG](docs/examples/light-sound.svg). Charles Platt, *Make: More Electronics*, experiment 3, p. 18, Fig. 3-2 and Appendix B, pp. 343–344. This 5 V layout uses the second-edition style. Follow the green jumper from 555 pin 2 to 6 and the PT334-6C emitter to pin 5. The short collector lead is marked C. The layout keeps the 100 Ω resistor from the schematic in series with a 50 Ω speaker. The 63 Ω speaker in the photo in Fig. 3-3 omits the resistor.
 - [Two-stage audio amplifier](https://redither667.github.io/BreadboardStudio/?example=amplifier&lang=en) · [Editable SVG](docs/examples/amplifier.svg). Charles Platt, *Make: More Electronics*, experiment 12, pp. 88–89, Figs. 12-2 and 12-3. On this 9 V board, follow the microphone signal through the LM741 preamp, 10 kΩ volume control and LM386 power amp. Press **2** to trace the orange jumpers to the 100 kΩ feedback resistor and the green jumper from the wiper to LM386 pin 3. The photo shows only the speaker wires. The drawing includes the full output branch from Fig. 12-2 and uses a 50 Ω speaker, the minimum impedance listed in Appendix B, p. 345.
 
-All drawings use the built-in parts and can be edited. The editor does not simulate the circuits or play audio.
+All drawings use the built-in parts and can be edited. The three book experiments use transistors, phototransistors or audio chips that the simulator does not yet support.
 
 ## Parts from Make: More Electronics
 
@@ -44,7 +58,7 @@ The [9V battery](https://data.energizer.com/pdfs/522.pdf) measures 26.5 × 48.5 
 2. Drag parts from the library or select a part and click a hole. Drag endpoints to reconnect. Hold **Alt / Option** and drag to move the body while keeping the pins in place. Use **Body only** and the arrow keys for small adjustments.
    - Select a transistor and drag a white dot to reconnect E, B or C. Hover over a dot to see its pin and hole in the status bar. With E and C two pitches apart in one row or column, the editor recognizes B at **−2, −1, 0 or +1** pitches along the perpendicular bisector. Choosing a preset moves only B. Other arrangements use a free layout. **Reset body** positions the case using the current holes and leaves all three connections intact.
 3. Press **W** and click two holes to connect them. Shift-click to insert bends. Drag a dot to adjust a bend, or double-click a solid dot to remove it.
-4. Press **R** to rotate, **T** to label, **1 / 2 / 3** to change views, **0** to fit and **Esc** to leave a tool. Hold Space to pan. X-ray highlights occupied strips and individual rail segments. It does not simulate the circuit.
+4. Press **R** to rotate, **T** to label, **1 / 2 / 3** to change views, **0** to fit and **Esc** to leave a tool. Hold Space to pan. X-ray highlights occupied strips and individual rail segments. Click **Simulate** to run supported circuits.
 5. Click **Save** for a JSON project, **Export** for an editable SVG or a PNG, and **Parts list** for CSV. Drafts are local to your browser. Save a file before switching devices.
 
 Drag between holes to place both pins of a two-terminal part, or click for default spacing. You can also start a wire, pick a two-pin part and click the second hole. The wire tool stays active between wires. Use the selection tool to finish.
@@ -83,7 +97,7 @@ The two built-in styles are drawn in code and inspired by Charles Platt’s *Mak
 
 Import an optional local artwork JSON file via **Drawing style → Part artwork → Import**. Projects and artwork are processed in the browser. The JSON project does not include the artwork pack. Exported SVGs include the rendered shapes and project metadata.
 
-Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs`, `node tests/assemblies.cjs`, `node tests/power.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/browser.cjs`, `tests/boards.cjs`, `tests/gallery.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
+Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/simulation.cjs`, `node tests/model.cjs`, `node tests/assemblies.cjs`, `node tests/power.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/simulation-ui.cjs`, `tests/browser.cjs`, `tests/boards.cjs`, `tests/gallery.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
 
 Run `node tests/performance.cjs` to measure drag performance and verify that the editor reuses SVG elements. Pass a previous HTML build as the first argument for comparison.
 

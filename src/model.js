@@ -368,6 +368,20 @@ function sample(n){
  return d;
 }
 // A project file only supplies validated drawing data. SVG markup is never executed.
+// Illustrative ratings, not inferred from package artwork or a part number.
+// Only explicit overrides are serialized. Charge, heat and failures are transient.
+function simDefaults(p){
+ switch(p.type){
+  case 'ceramic':return {leakM:1000,volts:50};
+  case 'electrolytic':return {leakM:1,volts:16};
+  case 'resistor':case 'trimmer':return {watts:.25};
+  case 'led':return {watts:.06};
+  case 'signal':return {watts:.25};
+  case 'diode':return {watts:1};
+  default:return {};
+ }
+}
+const validRating=v=>Number.isFinite(v)&&v>=.000001&&v<=1000000;
 function readProject(obj){
  // A full legacy file may gain up to two converted leads per module.
  if(obj?.format!=='BreadboardStudio'||![1,2].includes(obj.version)||!Array.isArray(obj.items)||
@@ -390,6 +404,15 @@ function readProject(obj){
    p.id=q.id;
   }
   p.rot=one(q.rot,[0,1,2,3]);p.ref=str(q.ref,16);p.value=str(q.value,48);
+  if(q.sim!==undefined){
+   const defaults=simDefaults(p);
+   if(!q.sim||typeof q.sim!=='object'||Array.isArray(q.sim)||!Object.keys(q.sim).length)bad();
+   p.sim={};
+   for(const [name,val] of Object.entries(q.sim)){
+    if(!Object.hasOwn(defaults,name)||!validRating(val))bad();
+    p.sim[name]=val;
+   }
+  }
   if(k==='aaHolder')p.cells=one(q.cells,[1,2,3,4]);
   if(k==='led'&&q.mm!==undefined)p.mm=one(q.mm,[3,5]);
   if(k==='transistor'&&q.baseOffset!==undefined)p.baseOffset=one(q.baseOffset,baseOffsets);

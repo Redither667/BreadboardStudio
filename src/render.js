@@ -80,11 +80,15 @@ function cable(pts,color,hit=false){
  path(route,'none',ink,.46,'butt')+path(route,'none',color,.337,'butt');
 }
 const bands=['#100f0d','#8d3938','#ec2226','#fa8a0b','#f6e716','#2ba549','#3462b6','#a75db5','#a3a4a5','#fff',grad('gold'),'#bcc0c4'];
-function resistCode(value){
+function resistance(value){
  const v=value.trim().replace(/\s/g,'').replace(/(Ω|ohms?)$/i,'').replace(/^(\d+)([kKmMrR])(\d+)$/,'$1.$3$2');
  const m=/^(\d*\.?\d+)([KkMmRr]?)$/.exec(v);
  if(!m)return null;
- const ohms=Number(m[1])*({K:1000,k:1000,M:1e6,m:.001}[m[2]]||1);
+ return Number(m[1])*({K:1000,k:1000,M:1e6,m:.001}[m[2]]||1);
+}
+function resistCode(value){
+ const ohms=resistance(value);
+ if(!Number.isFinite(ohms))return null;
  if(ohms===0)return [0];
  const [mant,e]=ohms.toExponential(1).split('e');
  const n=Number(e)-1;

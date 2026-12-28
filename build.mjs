@@ -1,7 +1,7 @@
 import {readFileSync, writeFileSync, mkdirSync, existsSync} from 'node:fs';
 const src = name => readFileSync(new URL('src/'+name,import.meta.url),'utf8');
 const core = ['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels','experiments'].map(n=>src(n+'.js')).join('\n');
-const script = [core, ...['ui','board-ui','canvas','clipboard','editor'].map(n=>src(n+'.js'))].join('\n');
+const script = [core, ...['simulation','ui','board-ui','canvas','clipboard','sim-ui','editor'].map(n=>src(n+'.js'))].join('\n');
 const page=src('index.html').replace('/*STYLES*/',()=>src('style.css')).replace('/*CODE*/',()=>script);
 mkdirSync(new URL('docs/',import.meta.url),{recursive:true});
 writeFileSync(new URL('docs/.nojekyll',import.meta.url),'');

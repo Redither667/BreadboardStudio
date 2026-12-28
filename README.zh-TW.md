@@ -8,6 +8,20 @@
 
 首次使用時會依照瀏覽器偏好選擇語言。右上角可切換繁體中文、簡體中文與英文，並保留畫布、復原紀錄和自訂文字。網址指定的語言優先。
 
+## 電路模擬
+
+按畫布下方的 **模擬**，可使用目前圖紙的接線執行，或選擇獨立實驗。按元件查看讀數及最近 8 秒的曲線，按開關改變通斷。可以暫停、調速或每次前進 0.1 秒。切換模式、修改參數或按「重設」會清除電荷及損壞，開關回到初始位置。
+
+- **理想模擬**忽略漏電及損壞。試試[電容保壓](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=zh-TW)，執行一秒後斷開 S1，C1 兩端仍維持約 9 V。
+- **半理想模擬**為電容並聯漏電電阻。開啟[同一電路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-TW)，10 μF 的電容透過 1 MΩ 放電，斷開 S1 約 10 秒後剩下約 3.3 V。也可以比較 [555 雙燈](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-TW)的閃爍週期。
+- 執行[電阻過載](https://redither667.github.io/BreadboardStudio/?sim=overload&simMode=semi&lang=zh-TW)，150 Ω 電阻在 9 V 下消耗 0.54 W，超過預設的 0.25 W。持續過載時熱負荷逐漸上升，達到 100% 時視為燒毀開路。把額定功率改為 1 W 再試一次。提前降低功耗能讓尚未燒毀的元件冷卻。
+
+半理想模式可逐一修改額定功率、漏電電阻與耐壓。電解電容預設為 1 MΩ、16 V，陶瓷電容預設為 1000 MΩ、50 V。模擬狀態不會寫入專案。只有按下儲存參數的按鈕才會把設定寫入目前圖紙，支援復原。
+
+**模型範圍**　支援一對直流電源線或一組電池、跳線、電阻、可變電阻、按鈕、單刀開關、磁簧開關、二極體、LED、電容及 8 腳 555。計算會區分各塊板、獨立電源軌及斷點。電源短路或遇到尚未建模的元件會停止計算。兩種模式皆採用理想電源、近似定壓降二極體及簡化的 555。每步 5 毫秒，不適合分析快速暫態及突波電流。
+
+**教學假設**　電阻、可變電阻、二極體及 LED 的熱負荷隨功耗與額定功率之比變化，電容應力隨電壓與耐壓之比的平方變化。電解電容反接時假定限值為 1 V。統一採用 4 秒時間常數，失效一律開路。參數及失效時間僅供示範，不能據此判斷實物安全。模型參考 [KEMET 電容等效電路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 電阻脈衝負載說明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)及 [TI NE555 說明](https://www.ti.com/product/NE555)。
+
 ## 書中實驗
 
 在「新增 → 書中實驗」開啟可編輯的接線圖。下方每個連結都有獨立的草稿，不會覆蓋主編輯器的草稿。要恢復初始接線，可在「新增」裡重選實驗。按 **2** 追蹤銅條，按 **3** 查看元件參數，按 **1** 回到接線圖。
@@ -16,7 +30,7 @@
 - [光控變調器](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=zh-TW) · [可編輯 SVG](docs/examples/light-sound.svg)。Charles Platt，*Make: More Electronics*，實驗 3，第 18 頁圖 3-2 及附錄 B 第 343–344 頁。用第二版單列畫法呈現 5 V 電路。綠色跳線連接 555 的第 2、6 腳。PT334-6C 光電晶體的短腳為集極 C，長腳接第 5 腳。採用原理圖的 100 Ω 串聯電阻及 50 Ω 揚聲器。圖 3-3 的照片改用 63 Ω 揚聲器並省略這顆電阻。
 - [雙級音訊放大器](https://redither667.github.io/BreadboardStudio/?example=amplifier&lang=zh-TW) · [可編輯 SVG](docs/examples/amplifier.svg)。Charles Platt，*Make: More Electronics*，實驗 12，第 88–89 頁圖 12-2、12-3。這塊 9 V 單列電源軌板由上往下排列麥克風、LM741 前置放大器、10 kΩ 音量可變電阻與 LM386 功率放大器。按 **2**，沿橘色跳線找出 100 kΩ 回授電阻，再沿綠色跳線從滑動端找到 LM386 的第 3 腳。照片只露出揚聲器引線，接線圖依圖 12-2 補全輸出支路，揚聲器選用附錄 B 第 345 頁建議的最低阻抗 50 Ω。
 
-這些接線圖以內建元件繪製，可修改接線及匯出元件清單和圖片。工坊不模擬計時、發光或聲音。
+這些接線圖以內建元件繪製，可修改接線及匯出元件清單和圖片。這三個實驗使用了電晶體、光電晶體或音訊晶片，暫不支援模擬。
 
 ## 《Make: More Electronics》元件
 
@@ -44,7 +58,7 @@
 2. 從元件庫拖曳到孔位，或先選取元件再點選孔位。拖曳端點可改接。按住 **Option / Alt** 拖曳，或將「拖曳範圍」設為「僅主體」，可固定孔位並單獨調整外殼。用方向鍵微調，按「重設主體」還原。
    - 選取電晶體後，拖曳三個白點可分別改接射極 E、基極 B、集極 C。游標停在白點上時，狀態列會顯示接腳和孔號。E、C 在同一行或同一列且相距兩格時，工坊會沿兩腳的中垂線辨識 B 的 **−2、−1、0、+1** 四種偏移。選擇偏移值只移動 B。其他排列採用自由配置。按「重設主體」可依目前的孔位重新放置外殼，三個接腳均保持原位。
 3. 按 **W** 並點選起點與終點繪製跳線。按住 Shift 點選可新增轉折點，拖曳白點可改變路徑，按兩下實心點即可移除。
-4. 按 **R** 旋轉、**T** 加文字、**1 / 2 / 3** 切換檢視模式。按住空白鍵平移，按 **0** 符合視窗，按 Esc 結束工具。透視圖會標示已插入接腳的銅條，電源軌依斷點分段顯示。工坊僅用於繪圖，沒有電路模擬功能。
+4. 按 **R** 旋轉、**T** 加文字、**1 / 2 / 3** 切換檢視模式。按住空白鍵平移，按 **0** 符合視窗，按 Esc 結束工具。透視圖會標示已插入接腳的銅條，電源軌依斷點分段顯示。按「模擬」試跑支援的電路。
 5. 按「儲存」下載 JSON 專案。「匯出」可產生能重新編輯的 SVG 或一般 PNG 圖片。「元件清單」可匯出 CSV。草稿只保存在此瀏覽器，換裝置前請儲存專案。
 
 從「常用元件」選擇**電源線**，點選任一插孔或空白處，每次放置一條。電源軌和 Arduino 的 GND 孔會自動辨識極性，按住 ⌥ / Alt 可關閉吸附。選取後可改極性和文字，拖曳圓頭調整方向和長度，拖曳白點改接，拖曳線身整體移動。舊專案和可編輯 SVG 裡的電源標記會自動轉換為獨立電源線。
@@ -83,7 +97,7 @@
 
 選擇「繪圖樣式 → 元件外觀 → 匯入外觀…」可載入本機外觀 JSON。專案與外觀都在瀏覽器內處理。JSON 專案不包含外觀包，匯出的 SVG 則包含已繪製的圖形及專案資料。
 
-執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs`、`node tests/assemblies.cjs`、`node tests/power.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
+執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/simulation.cjs`、`node tests/model.cjs`、`node tests/assemblies.cjs`、`node tests/power.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/simulation-ui.cjs`、`tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
 
 執行 `node tests/performance.cjs` 可量測拖曳效能並檢查 SVG 元素是否重複使用。也可在指令後加上舊版 HTML 的路徑來比較。
 

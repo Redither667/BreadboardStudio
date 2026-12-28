@@ -1,5 +1,8 @@
 const $=id=>document.getElementById(id);
 const icons={
+ simulate:'M2 12h5l3-8 4 16 3-8h5',
+ run:'M6 4l13 8-13 8z',pause:'M8 5v14M16 5v14',
+ restart:'M4 10a8 8 0 1 1 1 7M4 4v6h6',
  book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',
  launch:'M14 4h6v6M20 4L10 14M10 5H5q-1 0-1 1v13q0 1 1 1h13q1 0 1-1v-5',
  pencil:'M14 5l5 5M4 16l12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1z',
@@ -144,7 +147,8 @@ function refreshTools(){
   b.disabled=act==='undo'?!undoStack.length:act==='redo'?!redoStack.length:act==='rotate'?(!boardSelection&&!current()&&!types[tool]):act==='paste'?!drawingClip:['trash','clipCopy'].includes(act)&&!boardSelection&&!multi.size&&!current();
  });
  $('tiles').querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',tileActive(b.dataset.kind,b.dataset.model)));
- $('views').innerHTML=drawingViews.map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+tr(s)+'</button>').join('');
+ $('views').innerHTML=drawingViews.map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+tr(s)+'</button>').join('')+
+  '<button data-cmd="simulate" aria-haspopup="dialog" title="'+tr('电路仿真')+'">'+icon('simulate')+tr('仿真')+'</button>';
  $('name').textContent=projectTitle(D);document.title=projectTitle(D)+' · '+tr('面包板工坊');
  $('saved').innerHTML=storageOK?icon('cloud')+tr(linkedExample?'示例草稿':'本机草稿'):tr('请保存工程');
  $('saved').title=tr('此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。');

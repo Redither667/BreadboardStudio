@@ -62,22 +62,42 @@ function primitive([data,fill,stroke,sw,rounded],color='red'){
 // Unknown layouts stay intact. No live markup goes in the editor cache.
 const movingLayers={
  slider2:[15,[12,13]],slider3:[14,[11,14]],
- button2:[7,[2,3]],button3:[10,[4,5],[9,10]],
+ button2:[7,[2,3]],button3:[10,[4,10]],
  trimmer2:[13,[8,12]],trimmer3:[15,[2,6]],
  relay2:[25,[2,3],[5,6]],relay3:[23,[12,13],[13,14]]
 };
+// The oblique button's side runs along the lower rim, then up to the
+// right and left ends of the cap diameter. Its two edges give the travel
+// axis in the artwork's own coordinates. Keep the original tilted cap.
+function pressedPlunger(layers,color){
+ const [[wall,...finish],...pins]=layers,cap=pins.pop();
+ if(wall.replace(/[-\d., ]/g,'')!=='MCCLLZ')return;
+ const [foot,r,l]=wall.split('L');
+ const coords=s=>(s.match(/-?\d*\.?\d+/g)||[]).map(Number);
+ const base=coords(foot),right=coords(r),left=coords(l);
+ if(base.length!==14||right.length!==2||left.length!==2)return;
+ const axis=scale(plus(minus(base,left),minus(base.slice(-2),right)),.5);
+ const travel=scale(axis,.8);
+ const side=foot+'L'+plus(right,travel)+'L'+plus(left,travel)+'Z';
+ return primitive([side,...finish],color)+pins.map(p=>primitive(p,color)).join('')+
+  at(travel,primitive(cap,color));
+}
 function movingProfile(name,pieces,color,move){
  const layers=pieces.map(layer=>primitive(layer,color));
  for(const [from,to] of movingLayers[name].slice(1).reverse()){
   const original=layers.slice(from,to).join('');
-  let picked;
+  let alternate;
+  if(name==='button3'){
+   alternate=pressedPlunger(pieces.slice(from,to),color);
+   if(!alternate)continue;
+  }
   if(name.startsWith('relay')){
    // Mirror only the free end of the printed arm about the pivot.
    const [d,...paint]=pieces[from];
    const path=d.replace(/(L-?[\d.]+ )(-?[\d.]+)$/,(_,x,y)=>x+round(2-Number(y)));
-   picked=primitive([path,...paint],color);
+   alternate=primitive([path,...paint],color);
   }
-  layers.splice(from,to-from,move(original,picked));
+  layers.splice(from,to-from,move(original,alternate));
  }
  return layers.join('');
 }

@@ -171,7 +171,9 @@ function fixedCase(type,old,move=restingFace){
   case 'button':
    if(old)return dot(0,1,1.26,'#5c5d67',ink,.069)+move(dot(0,1,.47,'#b0b0b4'))+pin(0,0)+pin(0,2);
    return dot(-.065,1.08,1.21,grad('edge'),ink,.06)+dot(0,.90,1.17,'#39383a',ink,.043)+
-    pin(0,0)+pin(0,2)+dot(0,.86,.921,grad('button'))+move(oval(.055,.75,.608,.652,grad('plunger'))+dot(.115,.53,.568,'#8e8f8e'));
+    pin(0,0)+pin(0,2)+dot(0,.86,.921,grad('button'))+
+    move(oval(.055,.75,.608,.652,grad('plunger'))+dot(.115,.53,.568,'#8e8f8e'),
+     dot(.01,.89,.57,grad('plunger'))+dot(.03,.81,.57,'#797a79'));
   case 'slider':
    if(old)return box(-.73,-.91,1.46,3.82,'#414145')+box(-.47,.045,.94,1.96,'#acacae')+
     move(box(-.37,.14,.74,.72,'#111112'))+box(-.47,-.91,.94,.16,ink)+box(-.47,2.75,.94,.16,ink)+

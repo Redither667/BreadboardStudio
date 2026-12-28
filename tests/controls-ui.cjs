@@ -63,6 +63,33 @@ async function checkButtonCenters(page){
    assert(Math.abs(a[k]+a[size]/2-b[k]-b[size]/2)<.03,'button '+id+' off centre on '+k);
  }
 }
+// In the local third-edition kit the face is an ellipse. Its lower edge
+// must follow the wall of the plunger even after a quarter turn of the board.
+async function checkCapTravel(page){
+ const button=page.locator('[data-sim-item="5"]');
+ const measure=()=>button.evaluate(el=>{
+  const face=el.querySelector(el.classList.contains('switched')?'[data-closed]':'[data-open]');
+  const layers=face.querySelectorAll('path');
+  if(!layers.length)return null;
+  const side=layers[0],cap=layers[layers.length-1];
+  const point=(path,fraction)=>{
+   const pt=path.getPointAtLength(path.getTotalLength()*fraction).matrixTransform(path.getScreenCTM());
+   return [pt.x,pt.y];
+  };
+  return {d:cap.getAttribute('d'),foot:point(side,0),left:point(cap,.5),right:point(cap,0)};
+ });
+ const up=await measure();
+ if(!up)return; // the built-in illustration uses circles
+ await page.click('[data-sim-toggle="5"]');
+ const down=await measure();
+ assert.equal(down.d,up.d,'pressed button should keep its original outline');
+ for(let i=0;i<2;i++){
+  const travel=.8*(up.foot[i]-up.left[i]);
+  assert(Math.abs(down.foot[i]-up.foot[i])<.01,'plunger seat moved');
+  for(const point of ['left','right'])
+   assert(Math.abs(down[point][i]-up[point][i]-travel)<.05,'button moved off axis');
+ }
+}
 async function run(){
  const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true});
  try{
@@ -132,7 +159,7 @@ async function run(){
      await checkButtonCenters(page);
      await page.click('[data-sim-toggle="5"]');await page.click('[data-sim-toggle="8"]');
      await checkButtonCenters(page);
-    }
+    }else await checkCapTravel(page);
    }
   }
   console.log('OK editor-simulation pixel parity, four orientations, saved positions and button centres');

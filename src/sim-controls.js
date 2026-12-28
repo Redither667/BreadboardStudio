@@ -11,9 +11,7 @@ function livePartArt(d,p,rect){
   // In the flat view the cap stays concentric with the two-pin housing.
   // In the oblique view the pressed cap leaves just a short sidewall.
   if(old)return mechanism(cap=>controlFaces(cap,dot(0,1,.37,'#86878e')));
-  const seat=profile('button3','red',()=>'');
-  const pressed=dot(.01,.89,.57,grad('plunger'))+dot(.03,.81,.57,'#797a79');
-  return local(controlFaces(profile('button3'),seat+pressed));
+  return mechanism(controlFaces);
  }
  if(t==='trimmer'){
   // Retain the printed slot angle at 50%. A short tick distinguishes

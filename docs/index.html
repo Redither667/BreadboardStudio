@@ -2604,22 +2604,42 @@ function primitive([data,fill,stroke,sw,rounded],color='red'){
 // Unknown layouts stay intact. No live markup goes in the editor cache.
 const movingLayers={
  slider2:[15,[12,13]],slider3:[14,[11,14]],
- button2:[7,[2,3]],button3:[10,[4,5],[9,10]],
+ button2:[7,[2,3]],button3:[10,[4,10]],
  trimmer2:[13,[8,12]],trimmer3:[15,[2,6]],
  relay2:[25,[2,3],[5,6]],relay3:[23,[12,13],[13,14]]
 };
+// The oblique button's side runs along the lower rim, then up to the
+// right and left ends of the cap diameter. Its two edges give the travel
+// axis in the artwork's own coordinates. Keep the original tilted cap.
+function pressedPlunger(layers,color){
+ const [[wall,...finish],...pins]=layers,cap=pins.pop();
+ if(wall.replace(/[-\d., ]/g,'')!=='MCCLLZ')return;
+ const [foot,r,l]=wall.split('L');
+ const coords=s=>(s.match(/-?\d*\.?\d+/g)||[]).map(Number);
+ const base=coords(foot),right=coords(r),left=coords(l);
+ if(base.length!==14||right.length!==2||left.length!==2)return;
+ const axis=scale(plus(minus(base,left),minus(base.slice(-2),right)),.5);
+ const travel=scale(axis,.8);
+ const side=foot+'L'+plus(right,travel)+'L'+plus(left,travel)+'Z';
+ return primitive([side,...finish],color)+pins.map(p=>primitive(p,color)).join('')+
+  at(travel,primitive(cap,color));
+}
 function movingProfile(name,pieces,color,move){
  const layers=pieces.map(layer=>primitive(layer,color));
  for(const [from,to] of movingLayers[name].slice(1).reverse()){
   const original=layers.slice(from,to).join('');
-  let picked;
+  let alternate;
+  if(name==='button3'){
+   alternate=pressedPlunger(pieces.slice(from,to),color);
+   if(!alternate)continue;
+  }
   if(name.startsWith('relay')){
    // Mirror only the free end of the printed arm about the pivot.
    const [d,...paint]=pieces[from];
    const path=d.replace(/(L-?[\d.]+ )(-?[\d.]+)$/,(_,x,y)=>x+round(2-Number(y)));
-   picked=primitive([path,...paint],color);
+   alternate=primitive([path,...paint],color);
   }
-  layers.splice(from,to-from,move(original,picked));
+  layers.splice(from,to-from,move(original,alternate));
  }
  return layers.join('');
 }
@@ -2846,7 +2866,9 @@ function fixedCase(type,old,move=restingFace){
   case 'button':
    if(old)return dot(0,1,1.26,'#5c5d67',ink,.069)+move(dot(0,1,.47,'#b0b0b4'))+pin(0,0)+pin(0,2);
    return dot(-.065,1.08,1.21,grad('edge'),ink,.06)+dot(0,.90,1.17,'#39383a',ink,.043)+
-    pin(0,0)+pin(0,2)+dot(0,.86,.921,grad('button'))+move(oval(.055,.75,.608,.652,grad('plunger'))+dot(.115,.53,.568,'#8e8f8e'));
+    pin(0,0)+pin(0,2)+dot(0,.86,.921,grad('button'))+
+    move(oval(.055,.75,.608,.652,grad('plunger'))+dot(.115,.53,.568,'#8e8f8e'),
+     dot(.01,.89,.57,grad('plunger'))+dot(.03,.81,.57,'#797a79'));
   case 'slider':
    if(old)return box(-.73,-.91,1.46,3.82,'#414145')+box(-.47,.045,.94,1.96,'#acacae')+
     move(box(-.37,.14,.74,.72,'#111112'))+box(-.47,-.91,.94,.16,ink)+box(-.47,2.75,.94,.16,ink)+
@@ -6087,9 +6109,7 @@ function livePartArt(d,p,rect){
   // In the flat view the cap stays concentric with the two-pin housing.
   // In the oblique view the pressed cap leaves just a short sidewall.
   if(old)return mechanism(cap=>controlFaces(cap,dot(0,1,.37,'#86878e')));
-  const seat=profile('button3','red',()=>'');
-  const pressed=dot(.01,.89,.57,grad('plunger'))+dot(.03,.81,.57,'#797a79');
-  return local(controlFaces(profile('button3'),seat+pressed));
+  return mechanism(controlFaces);
  }
  if(t==='trimmer'){
   // Retain the printed slot angle at 50%. A short tick distinguishes

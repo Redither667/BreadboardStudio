@@ -49,6 +49,7 @@ const drawingViews=[['board','接线图'],['xray','透视图'],['parts','取值�
 let D, selected=null, tool='select',placingModel='',wireColor='green',wireStyle='direct',placingRot=0;
 const powerTool={polarity:'auto',direction:'auto',length:null};
 let undoStack=[],redoStack=[],zoom=1,pan=[0,0],drag=null,wireStart=null,waypoints=[],space=false;
+let snapBends=true;
 let storageOK=true,bodyOnly=false;
 try{const data=linkedExample?null:localStorage.getItem(KEY);D=data?readProject(JSON.parse(data)):startingDrawing()}
 catch{D=startingDrawing();storageOK=false}
@@ -162,7 +163,7 @@ function cursor(){
  let hint=tr('拖入元件，或选中元件后点击孔位放置');
  const p=current();
  if(tool==='hand'||space)hint=scrollPans()?tr('拖动或双指滑动平移，捏合缩放，按 0 适合窗口'):tr('拖动画布平移，滚轮缩放，按 0 适合窗口');
- else if(tool==='wire')hint=wireStart?tr('点击终点完成跳线，Shift 加折点，Esc 取消'):tr('依次点击两个孔位接线，也可以从起点拖到终点');
+ else if(tool==='wire')hint=wireStart?tr('点击终点完成跳线，Shift 加折点，⌥ / Alt 暂停吸附'):tr('依次点击两个孔位接线，也可以从起点拖到终点');
  else if(singleLead({type:tool}))hint=tr('点击孔位或空白处放置，按住 Shift 可连续放置');
  else if(twoTerminals(tool))hint=wireStart?tr('选择第二个孔位'):tr('从一孔拖到另一孔连接两脚，单击使用默认间距');
  else if(tool==='text')hint=tr('单击画布添加文字，双击文字重新编辑');
@@ -183,6 +184,11 @@ const choices=(key,value,opts,extra='')=>'<div class="seg '+extra+'">'+opts.map(
 const sw=(key,enabled,label)=>'<button class="toggle'+activate(enabled)+'" data-set="'+key+'" data-val="'+(!enabled)+'" aria-label="'+label+'" role="switch" aria-checked="'+!!enabled+'"></button>';
 const swatches=(key,val,opts=Object.keys(colorMap))=>'<div class="paints">'+opts.map(c=>'<button data-set="'+key+'" data-val="'+c+'" title="'+colorLabel(c)+'" class="paint'+activate(val===c)+'" aria-label="'+colorLabel(c)+'" style="background:'+colorMap[c]+'"></button>').join('')+'</div>';
 const routing=()=>[['direct',tr('直连')],['hv',tr('先横')],['vh',tr('先竖')],['bend',tr('绕线')]];
+function bendControls(){
+ const label=tr('折点吸附到孔心');
+ return row(label,sw('snapBends',snapBends,label))+
+  '<p class="note">'+tr('按住 ⌥ / Alt 可自由放置折点。只有两端接入电路。')+'</p>';
+}
 const configHead=(name,extra='')=>'<div class="head"><h2>'+name+'</h2>'+extra+'</div>';
 const railSwitch=()=>row(tr('电源轨'),choices('rails',D.rails,[[1,tr('单列')],[2,tr('双列')]]));
 function styles(){
@@ -240,7 +246,7 @@ function properties(p){
  let s='<section class="block setup">'+configHead(label,'<span class="tag">'+esc(p.ref)+'</span>'+btn('select',tr('取消选择'),'close'));
  if(t==='wire'){
   s+='<h3>'+tr('导线颜色')+'</h3>'+swatches('color',p.color)+
-    '<h3 style="margin-top:16px">'+tr('重新布线')+'</h3>'+choices('route','',routing(),'full');
+    '<h3 style="margin-top:16px">'+tr('重新布线')+'</h3>'+choices('route','',routing(),'full')+bendControls();
  }else if(singleLead(p)){
   const caption=tr(isPower(p)?'电源文字':'文字');
   s+=powerControls(p)+row(caption,field('value',p.value,48,'aria-label="'+caption+'"'))+
@@ -342,7 +348,7 @@ function properties(p){
 let styleNode,styleKey,styleKit;
 function inspect(){
  const p=current();
- const wireOpts=tool==='wire'?'<section class="block">'+configHead(tr('绘制跳线'),btn('select',tr('结束接线'),'close'))+swatches('wireColor',wireColor)+choices('wireStyle',wireStyle,routing(),'full')+'<p class="note">'+tr('画完一根可继续接线。按住 Shift 点击可加折点，点选择工具结束。')+'</p></section>':'';
+ const wireOpts=tool==='wire'?'<section class="block">'+configHead(tr('绘制跳线'),btn('select',tr('结束接线'),'close'))+swatches('wireColor',wireColor)+choices('wireStyle',wireStyle,routing(),'full')+bendControls()+'<p class="note">'+tr('画完一根可继续接线。按住 Shift 点击可加折点，点选择工具结束。')+'</p></section>':'';
  const powerOpts=tool==='power'?'<section class="block setup">'+configHead(tr('电源线'),btn('select',tr('取消选择'),'close'))+
   powerControls(null)+'<p class="note">'+tr('放到孔位会自动吸附，也可以放在空白处。按住 ⌥ / Alt 可关闭吸附。')+'</p></section>':'';
  // The two SVG style thumbnails depend on the style and artwork, not on

@@ -95,6 +95,13 @@ function nearest(d,pos,main=false){
  }
  return best;
 }
+// A bend is a drawing coordinate, never an electrical terminal. Compare
+// in physical pitch units, then store in the same space as the endpoints.
+function wireBend(d,pos,snap=true,near=null){
+ const hole=snap&&(near||nearest(d,pos));
+ if(hole&&dist(project(d,hole),pos)<=.36)return {point:hole.slice(),snapped:true};
+ return {point:unproject(d,pos).map(round),snapped:false};
+}
 function localPins(p){
  switch(p.type){
   case 'probe':case 'touch':case 'power':return [[0,0]];

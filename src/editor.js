@@ -146,6 +146,7 @@ function boardFit(p){
 function setOption(key,raw){
  if(['module','dock','railMode','railGap','moduleRows','assemblyRails','boardRot','connectors'].includes(key)){moduleOption(key,raw);return}
  if(key==='artwork'){changeArtwork(raw);return}
+ if(key==='snapBends'){snapBends=raw==='true';inspect();return}
  const p=current();
  const v=['ed','rails','rows','size','count','positions','bits','bit','cells','mm','baseOffset'].includes(key)?Number(raw):['boxed','wide','socket'].includes(key)?raw==='true':raw;
  if(key==='powerMode'){powerTool.polarity=v;inspect();return}
@@ -534,10 +535,13 @@ function preview(e,pos,h=null){
   h??=nearest(D,pos);
   if(D.boards&&dist(h,pos)>1.15&&!wireStart){feedback();return}
   if(!wireStart){feedback(ring(h));return}
-  const end=project(D,h);
-  const pts=[project(D,wireStart),...(waypoints.length?waypoints:route(wireStart,h,wireStyle)).map(t=>project(D,t)),end];
-  const cablePart=eq(h,wireStart)&&pts.length<3?'':cable(pts,colorMap[wireColor]);
-  feedback('<g opacity=".78">'+cablePart+'</g>'+ring(wireStart)+ring(h));return;
+  const bend=e.shiftKey&&!drag?bendAt(e,pos,h):null;
+  const via=(bend||waypoints.length)?waypoints:route(wireStart,h,wireStyle);
+  const pts=[wireStart,...via],target=bend?bend.point:h;
+  if(!eq(pts.at(-1),target))pts.push(target);
+  const cablePart=pts.length<2?'':cable(pts.map(t=>project(D,t)),colorMap[wireColor]);
+  const mark=bend?bendGuide(bend)+dot(...project(D,target),.18,'#14796d'):ring(h);
+  feedback('<g opacity=".78">'+cablePart+'</g>'+ring(wireStart)+mark);return;
  }
  if(!types[tool])return;
  const p=placeCandidate(tool,pos,!e.altKey);
@@ -554,8 +558,11 @@ function endWire(h,repeat){
  wireStart=null;waypoints=[];
  insert(p,tool==='wire'||repeat);
 }
-function gridPoint(pos){
- return unproject(D,pos.map(v=>Math.round(v*2)/2));
+const bendAt=(e,pos,near)=>wireBend(D,pos,snapBends&&!e.altKey,near);
+const bendLabel=(point,snapped)=>snapped?formatText(tr('折点对齐 {0}'),pinName(point,D)):tr('自由折点');
+function bendGuide({point,snapped}){
+ showPosition(bendLabel(point,snapped));
+ return snapped?'<g data-bend-snap>'+dot(...project(D,point),.5,'none','#118572',clamp(1.8/px,.045,.1))+'</g>':'';
 }
 $('tiles').addEventListener('pointerdown',e=>{
  const tile=e.target.closest('[data-kind]');
@@ -581,7 +588,7 @@ $stage.addEventListener('pointerdown',e=>{
   if(wireStart){
    if(tool==='wire'&&e.shiftKey){
     if(waypoints.length>=64){toast(tr('每根线最多 64 个折点'));return}
-    waypoints.push(gridPoint(pos));preview(e,pos);
+    waypoints.push(bendAt(e,pos,h).point);preview(e,pos,h);
    }else endWire(h,e.shiftKey);
   }else{wireStart=h;waypoints=[];grab(e,'wire');feedback(ring(h));cursor()}
   return;
@@ -616,6 +623,8 @@ function showPosition(value){
 function hoverCanvas(e){
  const pos=loc(e),h=inside(pos)&&!(singleLead({type:tool})&&e.altKey)?nearest(D,pos):null;
  const key=e.target?.closest('[data-handle]')?.dataset.handle;
+ const point=key?.startsWith('via')&&current()?.via?.[Number(key.slice(3))];
+ if(point){showPosition(bendLabel(point,isHole(D,point)));return}
  const lead=key?.startsWith('pin')&&current()?.type==='transistor'?bjtOrder(current())[Number(key.slice(3))]+' · ':'';
  showPosition(h&&dist(project(D,h),pos)<.66?lead+pinName(h,D):'');
  if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
@@ -627,13 +636,15 @@ window.addEventListener('pointermove',e=>{
  const g=drag;
  if(!g){
   if(!$stage.contains(e.target))return;
-  hoverPoint={clientX:e.clientX,clientY:e.clientY,altKey:e.altKey};
+  hoverPoint=pointerSample(e);
   if(!viewFrame)hoverCanvas(e);
   return;
  }
  if(e.pointerId!==g.id)return;
  if(!g.moved){
-  if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<=3)return;
+  // On a fitted board an old off-center bend can be only one pixel from its hole.
+  const threshold=g.handleKey?.startsWith('via')&&e.pointerType==='mouse' ? .75 : 3;
+  if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<=threshold)return;
   g.moved=true;lastBend=null;
   if(g.kind==='board')cursor();
  }
@@ -691,7 +702,9 @@ function moveDrag(g,e){
   }else{
    const add=handleKey.startsWith('add'),idx=Number(handleKey.slice(3));
    if(add&&q.via.length>=64)return;
-   const point=gridPoint(pos);q.via=original.via.slice();q.via.splice(idx,add?0:1,point);
+   const bend=bendAt(e,pos);
+   q.via=original.via.slice();q.via.splice(idx,add?0:1,bend.point);
+   extra=bendGuide(bend);
   }
  }else if(g.kind==='body'){
   q.body=plus(bodyOffset(D,original),minus(pos,g.start)).map(round);
@@ -719,13 +732,16 @@ function moveDrag(g,e){
   if(g.kind==='move'&&p.type!=='text')showPosition(p.free?tr('自由放置，未连接孔位'):pinName(p.a,D));
  }
 }
+const draggingBend=g=>g?.kind==='handle'&&/^(add|via)/.test(g.handleKey);
 function finishDrag(e,canceled=false){
  const g=drag;if(!g||g.id!==e.pointerId)return;
- if(g.frame){
-  cancelAnimationFrame(g.frame);
-  if(!canceled)moveDrag(g,g.pending);
+ if(g.frame)cancelAnimationFrame(g.frame);
+ if(!canceled){
+  if(g.moved&&draggingBend(g))moveDrag(g,e);
+  else if(g.frame)moveDrag(g,g.pending);
  }
  drag=null;
+ if(draggingBend(g))showPosition('');
  const pos=g.kind==='palette'||g.kind==='wire'?loc(e):null;
  $('floating').style.display='none';
  if(canceled){
@@ -790,7 +806,7 @@ function flushView(){
  if(hoverPoint)hoverCanvas(hoverPoint);
 }
 function scheduleView(point){
- hoverPoint={clientX:point.clientX,clientY:point.clientY};
+ hoverPoint=pointerSample(point);
  if(!viewFrame)viewFrame=requestAnimationFrame(flushView);
 }
 $stage.addEventListener('wheel',e=>{
@@ -843,6 +859,22 @@ $('inspector').addEventListener('change',e=>{
  const key=e.target.dataset.field;
  if(key)setOption(key,e.target.value);
 });
+function pointerSample(point,keys=point){
+ return {clientX:point.clientX,clientY:point.clientY,altKey:keys.altKey,shiftKey:keys.shiftKey};
+}
+// Toggle precision placement without requiring another pointer movement.
+function updateBendModifiers(e){
+ if(e.repeat||$dialog.open||!['Alt','Shift'].includes(e.key))return;
+ if(draggingBend(drag)&&drag.moved&&e.key==='Alt'){
+  drag.pending=pointerSample(drag.pending,e);
+  if(!drag.frame)moveDrag(drag,drag.pending);
+ }else if(!drag&&tool==='wire'&&wireStart&&hoverPoint){
+  hoverPoint=pointerSample(hoverPoint,e);
+  if(!viewFrame)hoverCanvas(hoverPoint);
+ }
+}
+document.addEventListener('keydown',updateBendModifiers);
+document.addEventListener('keyup',updateBendModifiers);
 document.addEventListener('keydown',e=>{
  if($dialog.open)return;
  if(e.target.closest('input,select,textarea')){
@@ -1103,7 +1135,7 @@ function bomDialog(){
  });
 }
 function helpDialog(){
- const lines=[[tr('添加板件'),tr('新板默认无接头。只要有一侧无接头，长短不同的板件也能错开拼接。可在板件属性中开启公母接头。')],[tr('拼接与拆卸'),tr('选中板件按 R 顺时针旋转 90°，也可直接选择朝向。双方都开启接头时，板件须等长，整边对齐且公榫对准母槽。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('两脚元件'),tr('从一孔拖到另一孔连接两脚，单击使用默认间距')],[tr('复制与粘贴'),tr('按住 Shift 单击元件，可增选或取消选择。')+' '+tr('选中元件或板件，按 ⌘ / Ctrl + C 复制，移到目标位置按 ⌘ / Ctrl + V 粘贴。整组板件粘贴到右侧。')],[tr('电源线'),tr('选择方向和长度，或拖动圆头。默认长度随版式和孔位调整。')+' '+tr('放到孔位会自动吸附，也可以放在空白处。按住 ⌥ / Alt 可关闭吸附。')+' '+tr('拖动圆头调整方向和长度，拖动白点改接，拖动线身整体移动。')],[tr('绘制跳线 W'),tr('画完一根可继续接线。按住 Shift 点击可加折点，点选择工具结束。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 创建副本，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
+ const lines=[[tr('添加板件'),tr('新板默认无接头。只要有一侧无接头，长短不同的板件也能错开拼接。可在板件属性中开启公母接头。')],[tr('拼接与拆卸'),tr('选中板件按 R 顺时针旋转 90°，也可直接选择朝向。双方都开启接头时，板件须等长，整边对齐且公榫对准母槽。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('两脚元件'),tr('从一孔拖到另一孔连接两脚，单击使用默认间距')],[tr('复制与粘贴'),tr('按住 Shift 单击元件，可增选或取消选择。')+' '+tr('选中元件或板件，按 ⌘ / Ctrl + C 复制，移到目标位置按 ⌘ / Ctrl + V 粘贴。整组板件粘贴到右侧。')],[tr('电源线'),tr('选择方向和长度，或拖动圆头。默认长度随版式和孔位调整。')+' '+tr('放到孔位会自动吸附，也可以放在空白处。按住 ⌥ / Alt 可关闭吸附。')+' '+tr('拖动圆头调整方向和长度，拖动白点改接，拖动线身整体移动。')],[tr('绘制跳线 W'),tr('点击起点后，按住 Shift 点击可添加折点，再点击终点。选中导线后，拖动白点添加折点，拖动实心点调整，双击实心点删除。折点靠近孔心时会吸附，按住 ⌥ / Alt 可自由放置。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 创建副本，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
  const scroll=row(tr('滚动操作'),choose('scrollMode',scrollMode,[['auto',tr('自动')],['pan',tr('触控板平移')],['zoom',tr('鼠标滚轮缩放')]]));
  dialog(tr('操作指南'),scroll+'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插有引脚的铜条。点击画布下方的「仿真」，可切换理想与半理想模式。主画布会在本机保存草稿。示例页刷新即还原，保留修改请先保存工程。')+'</p>');
  $dialog.querySelector('[data-field="scrollMode"]').onchange=e=>{

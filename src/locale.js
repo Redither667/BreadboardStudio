@@ -1,5 +1,9 @@
 // Source text, Traditional Chinese, English. Only translate interface strings.
 const messages={
+ "折点吸附到孔心": ["轉折點吸附到孔心", "Snap bends to holes"],
+ "按住 ⌥ / Alt 可自由放置折点。只有两端接入电路。": ["按住 ⌥ / Alt 可自由放置轉折點。只有兩端接入電路。", "Hold ⌥ / Alt to position bends freely. Only the ends make electrical connections."],
+ "折点对齐 {0}": ["轉折點對齊 {0}", "Bend aligned to {0}"],
+ "自由折点": ["自由轉折點", "Free bend"],
  "输入频率": ["輸入頻率", "Input frequency"],
  "试听音量": ["試聽音量", "Playback volume"],
  "音圈电感": ["音圈電感", "Voice coil inductance"],
@@ -376,7 +380,7 @@ const messages={
  "拖入元件，或选中元件后点击孔位放置": ["拖入元件，或選取元件後點選孔位放置","Drag a part onto the board or select it and click a hole."],
  "拖动画布平移，滚轮缩放，按 0 适合窗口": ["拖曳畫布平移，滾輪縮放，按 0 符合視窗","Drag to pan, scroll to zoom, or press 0 to fit."],
  "拖动或双指滑动平移，捏合缩放，按 0 适合窗口": ["拖曳或雙指滑動平移，捏合縮放，按 0 符合視窗","Drag or swipe with two fingers to pan. Pinch to zoom. Press 0 to fit."],
- "点击终点完成跳线，Shift 加折点，Esc 取消": ["點選終點完成跳線，Shift 加轉折點，Esc 取消","Click to finish. Shift-click to bend. Esc cancels."],
+ "点击终点完成跳线，Shift 加折点，⌥ / Alt 暂停吸附": ["點選終點完成跳線，Shift 加轉折點，⌥ / Alt 暫停吸附","Click to finish. Shift-click to bend. Hold ⌥ / Alt for free bends."],
  "依次点击两个孔位接线，也可以从起点拖到终点": ["依序點選兩個孔位接線，也可以從起點拖到終點","Click two holes or drag from one to the other."],
  "单击画布添加文字，双击文字重新编辑": ["點選畫布新增文字，按兩下文字可編輯","Click to add text. Double-click it to edit."],
  "点击孔位放置，R 旋转，Esc 取消": ["點選孔位放置，R 旋轉，Esc 取消","Click to place. R rotates. Esc cancels."],
@@ -528,7 +532,7 @@ const messages={
  "放置元件": ["放置元件","Place a part"],
  "从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。": ["從元件庫拖到孔位，或選取元件再點選。按住 Shift 點選可連續放置。","Drag a part to a hole, or select it and click. Shift-click to place more than one."],
  "绘制跳线 W": ["繪製跳線 W","Wire · W"],
- "点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。": ["點選起點、終點，途中按住 Shift 點選可加轉折點。拖曳白點調整，按兩下實心轉折點即可刪除。","Click the two ends. Shift-click to add bends between them. Drag a white dot to reshape the wire or double-click a solid dot to remove a bend."],
+ "点击起点后，按住 Shift 点击可添加折点，再点击终点。选中导线后，拖动白点添加折点，拖动实心点调整，双击实心点删除。折点靠近孔心时会吸附，按住 ⌥ / Alt 可自由放置。": ["點選起點後，按住 Shift 點選可新增轉折點，再點選終點。選取導線後，拖曳白點新增轉折點，拖曳實心點調整，按兩下實心點刪除。轉折點靠近孔心時會吸附，按住 ⌥ / Alt 可自由放置。","Click the start, Shift-click to add bends, then click the end. On a selected wire, drag a white dot to add a bend. Drag a solid dot to move it or double-click to remove it. Bends snap to nearby holes. Hold ⌥ / Alt to place them freely."],
  "编辑 V": ["編輯 V","Edit · V"],
  "单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。": ["點選元件，拖曳接腳或標籤。按兩下元件可編輯參數。方向鍵移動，R 旋轉，Delete 刪除。","Select a part and drag its leads or label. Double-click to edit. Use arrow keys to move, R to rotate and Delete to remove."],
  "移动主体": ["移動主體","Move the body"],

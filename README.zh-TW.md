@@ -78,7 +78,8 @@
 1. 在右側分別選擇第二版或第三版畫法、單列或雙列電源軌。切換成單列前，請先移開連到內側電源軌的接腳。
 2. 從元件庫拖曳到孔位，或先選取元件再點選孔位。拖曳端點可改接。按住 **Option / Alt** 拖曳，或將「拖曳範圍」設為「僅主體」，可固定孔位並單獨調整外殼。用方向鍵微調，按「重設主體」還原。
    - 選取電晶體後，拖曳三個白點可分別改接射極 E、基極 B、集極 C。游標停在白點上時，狀態列會顯示接腳和孔號。E、C 在同一行或同一列且相距兩格時，工坊會沿兩腳的中垂線辨識 B 的 **−2、−1、0、+1** 四種偏移。選擇偏移值只移動 B。其他排列採用自由配置。按「重設主體」可依目前的孔位重新放置外殼，三個接腳均保持原位。
-3. 按 **W** 並點選起點與終點繪製跳線。按住 Shift 點選可新增轉折點，拖曳白點可改變路徑，按兩下實心點即可移除。
+3. 按 **W** 並點選起點與終點繪製跳線。途中按住 Shift 點選可新增轉折點。選取跳線後，拖曳白點新增轉折點，拖曳實心點調整，按兩下實心點刪除。
+   轉折點靠近孔時會吸附到孔心，孔間可自由放置。按住 **⌥ / Alt** 可暫停吸附，也可在繪製或選取跳線時關閉右側的「轉折點吸附到孔心」。只有跳線兩端接入電路。
 4. 按 **R** 旋轉、**T** 加文字、**1 / 2 / 3** 切換檢視模式。按住空白鍵平移，按 **0** 符合視窗，按 Esc 結束工具。透視圖會標示已插入接腳的銅條，電源軌依斷點分段顯示。按「模擬」試跑支援的電路。
 5. 按「儲存」下載 JSON 專案。「匯出」可產生能重新編輯的 SVG 或一般 PNG 圖片。「元件清單」可匯出 CSV。草稿只保存在此瀏覽器，換裝置前請儲存專案。
 
@@ -118,7 +119,7 @@
 
 選擇「繪圖樣式 → 元件外觀 → 匯入外觀…」可載入本機外觀 JSON。專案與外觀都在瀏覽器內處理。JSON 專案不包含外觀包，匯出的 SVG 則包含已繪製的圖形及專案資料。
 
-執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/lab.cjs`、`node tests/simulation.cjs`、`node tests/model.cjs`、`node tests/assemblies.cjs`、`node tests/power.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/simulation-ui.cjs`、`tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
+執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/lab.cjs`、`node tests/simulation.cjs`、`node tests/model.cjs`、`node tests/assemblies.cjs`、`node tests/power.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/simulation-ui.cjs`、`tests/bends-ui.cjs`、`tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
 
 執行 `node tests/performance.cjs` 可量測拖曳效能並檢查 SVG 元素是否重複使用。也可在指令後加上舊版 HTML 的路徑來比較。
 

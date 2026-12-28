@@ -1,9 +1,9 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const source=['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels'].map(
  name=>fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8')).join('\n');
-const {blank,sample,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,
+const {blank,sample,wireBend,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,
  socket,layout,relocate,release,dock,slide,groupOf,readProject,svgText,makePart,contacts,fits,shifted,
- center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails,nearestSocket,rotateBoard,boardLocal,boardPoint,hasTab,dockDelta,seam,edges,boardVector,setConnectors,connectorEdges}=Function(source+'\nreturn {blank,sample,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,socket,layout,relocate,release,dock,slide,groupOf,readProject,svgText,makePart,contacts,fits,shifted,center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails,nearestSocket,rotateBoard,boardLocal,boardPoint,hasTab,dockDelta,seam,edges,boardVector,setConnectors,connectorEdges}')();
+ center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails,nearestSocket,rotateBoard,boardLocal,boardPoint,hasTab,dockDelta,seam,edges,boardVector,setConnectors,connectorEdges}=Function(source+'\nreturn {blank,sample,wireBend,freshBoard,createBoard,unoExample,externalExample,workspace,holes,pinName,socketsOf,socket,layout,relocate,release,dock,slide,groupOf,readProject,svgText,makePart,contacts,fits,shifted,center,bodyOffset,project,dimensions,clone,adjustableAssembly,changeRails,nearestSocket,rotateBoard,boardLocal,boardPoint,hasTab,dockDelta,seam,edges,boardVector,setConnectors,connectorEdges}')();
 const near=(a,b,tol=.0001)=>assert(Math.abs(a-b)<tol,a+' expected '+b);
 const railGap=2.781;
 const verify=d=>{
@@ -221,16 +221,34 @@ for(const [main,allowed] of filters)for(const pos of probes){
 console.log('OK',filters.length*probes.length,'spatial pin queries match exhaustive snapping');
 
 // A turn must preserve socket identity, not just the rendered outline.
+// Single-rail projects store x in a different space. Check the snap radius
+// in drawing space and leave empty rail rows and the central trench free.
+{
+ const d={...blank(),rails:1};
+ assert.deepEqual(wireBend(d,[-2.3,3]),{point:[-4,3],snapped:true});
+ assert.deepEqual(wireBend(d,[-2.1,3.1],false),{point:[-4.2,3.1],snapped:false});
+ for(const pt of [[-2,5],[5.35,4.2],[2.48,3.04],[14.25,8.9]]){
+  const bend=wireBend(d,pt);
+  assert(!bend.snapped);assert.deepEqual(project(d,bend.point),pt);
+ }
+ const via=[wireBend(d,[-2.3,3]).point,wireBend(d,[2.48,3.04]).point];
+ d.items.push(makePart(d,'wire',[1,4],[4,6],{via}));
+ const w=readProject(clone(d)).items[0];
+ assert.deepEqual(w.via,via);assert.deepEqual(contacts(w),[w.a,w.b]);
+}
 const turns=[0,1,2,3],east=['right','bottom','left','top'],west=['left','top','right','bottom'];
-for(const start of [...['mini','core','single','rail','half','full','uno'].map(k=>freshBoard(k)),
+for(const start of [...['mini','core','single','rail','half','full','syb120','syb130','uno'].map(k=>freshBoard(k)),
  ...turns.map(i=>workspace(sample(i)))]){
  let d=start;
  for(const i of turns){
-  for(const m of d.boards){
-   assert.equal(m.rot||0,i);
+  for(const [index,m] of d.boards.entries()){
+   assert.equal(m.rot||0,((start.boards[index].rot||0)+i)%4);
    for(const {at,local} of socketsOf(m)){
     assert.deepEqual(boardLocal(m,at),local);
     assert.deepEqual(boardPoint(m,local),at);
+    const pos=shifted(at,[.08,.19]);
+    assert.deepEqual(wireBend(d,pos),{point:at,snapped:true});
+    assert.deepEqual(wireBend(d,pos,false),{point:pos,snapped:false});
    }
   }
   assert.deepEqual(terminalMap(d),terminalMap(start));

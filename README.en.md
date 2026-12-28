@@ -78,7 +78,8 @@ The [9V battery](https://data.energizer.com/pdfs/522.pdf) measures 26.5 × 48.5 
 1. Choose a drawing style and single or dual power rails independently. Disconnect the inner rails before switching to a single rail on each side.
 2. Drag parts from the library or select a part and click a hole. Drag endpoints to reconnect. Hold **Alt / Option** and drag to move the body while keeping the pins in place. Use **Body only** and the arrow keys for small adjustments.
    - Select a transistor and drag a white dot to reconnect E, B or C. Hover over a dot to see its pin and hole in the status bar. With E and C two pitches apart in one row or column, the editor recognizes B at **−2, −1, 0 or +1** pitches along the perpendicular bisector. Choosing a preset moves only B. Other arrangements use a free layout. **Reset body** positions the case using the current holes and leaves all three connections intact.
-3. Press **W** and click two holes to connect them. Shift-click to insert bends. Drag a dot to adjust a bend, or double-click a solid dot to remove it.
+3. Press **W** and click two holes to connect them. Shift-click along the way to insert bends. On a selected wire, drag a white dot to add a bend. Drag a solid dot to move it or double-click to remove it.
+   Bends snap to nearby hole centers and move freely between holes. Hold **⌥ / Alt** to bypass snapping, or turn off **Snap bends to holes** in the inspector while drawing or selecting a wire. Only the two ends make electrical connections.
 4. Press **R** to rotate, **T** to label, **1 / 2 / 3** to change views, **0** to fit and **Esc** to leave a tool. Hold Space to pan. X-ray highlights occupied strips and individual rail segments. Click **Simulate** to run supported circuits.
 5. Click **Save** for a JSON project, **Export** for an editable SVG or a PNG, and **Parts list** for CSV. Drafts are local to your browser. Save a file before switching devices.
 
@@ -118,7 +119,7 @@ The two built-in styles are drawn in code and inspired by Charles Platt’s *Mak
 
 Import an optional local artwork JSON file via **Drawing style → Part artwork → Import**. Projects and artwork are processed in the browser. The JSON project does not include the artwork pack. Exported SVGs include the rendered shapes and project metadata.
 
-Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/lab.cjs`, `node tests/simulation.cjs`, `node tests/model.cjs`, `node tests/assemblies.cjs`, `node tests/power.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/simulation-ui.cjs`, `tests/browser.cjs`, `tests/boards.cjs`, `tests/gallery.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
+Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/lab.cjs`, `node tests/simulation.cjs`, `node tests/model.cjs`, `node tests/assemblies.cjs`, `node tests/power.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/simulation-ui.cjs`, `tests/browser.cjs`, `tests/bends-ui.cjs`, `tests/boards.cjs`, `tests/gallery.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
 
 Run `node tests/performance.cjs` to measure drag performance and verify that the editor reuses SVG elements. Pass a previous HTML build as the first argument for comparison.
 

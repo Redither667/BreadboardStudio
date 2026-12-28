@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const source=['locale','model','boards','artwork','profiles','render','more','panels'].map(
+const source=['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels'].map(
  file=>fs.readFileSync(path.join(__dirname,'../src/'+file+'.js'),'utf8')).join('\n');
 const {blank,readProject,makePart,contacts,partArt,svgText,workspace,freshBoard,createBoard,slide,
  moreParts,bookModels,preset,types,bodyOffset,center,plus}=Function(source+
@@ -63,4 +63,4 @@ for(const t of ['microphone','reed','battery','buzzer']){
  const anchor=d=>plus(center(d,d.items[0]),bodyOffset(d,d.items[0]));
  assert.deepEqual(anchor(next),anchor(two));
 }
-console.log('OK 13 More Electronics parts, 31 presets, package validation, legacy pitch and cross-board leads');
+console.log('OK 13 More Electronics parts, 44 presets, package validation, legacy pitch and cross-board leads');

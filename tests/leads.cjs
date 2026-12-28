@@ -2,7 +2,7 @@
 // polarity marks over them. SVG path presence alone cannot catch occlusion.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 module.exports=async function visibleLeads(browser){
- const src=['locale','model','boards','artwork','profiles','render','more','panels'].map(file=>fs.readFileSync(path.join(__dirname,'../src',file+'.js'),'utf8')).join('\n');
+ const src=['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels'].map(file=>fs.readFileSync(path.join(__dirname,'../src',file+'.js'),'utf8')).join('\n');
  const page=await browser.newPage();
  const result=await page.evaluate(source=>{
   const {blank,makePart,partArt,axialTypes}=Function(source+'\nreturn {blank,makePart,partArt,axialTypes}')();

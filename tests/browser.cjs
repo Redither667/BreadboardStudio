@@ -45,7 +45,7 @@ async function test(){
    await page.locator('svg').first().screenshot({path:name(img+'.png')});
   }
   await page.goto(url);await shot('screen');
-  assert.equal(await page.locator('#tiles .tile').count(),34);
+  assert.equal(await page.locator('#tiles .tile').count(),38);
   assert.equal(await page.locator('[data-kind=phototransistor] span').textContent(),'光敏三极管');
   const positions=await page.locator('#drawing [data-part]:not([data-label])').count();
   console.log('items',positions,await page.locator('#sheet').boundingBox());
@@ -162,6 +162,7 @@ async function test(){
   d=await state();assert.equal(d.items[2].color,'blue');assert.equal(d.items[2].via.length,1);
   await option('ed',2);assert.deepEqual((await state()).items,d.items);
   await option('rails',1);assert.equal((await state()).rails,2);
+  await act('select');await page.mouse.click(...await pos(-3,2));
   await drag(await pos(-3,2),await pos(-4,2));
   await option('rails',1);assert.equal((await state()).rails,1);
   await option('ed',3);await press('Escape');
@@ -193,6 +194,7 @@ async function test(){
   await option('ed',3);await page.locator('#sheet').screenshot({path:name('transistor.png')});
   await load(3);await page.locator('#sheet').screenshot({path:name('switch.png')});
   await load(0);await act('wire');await drag(await pos(0,3),await pos(4,3));
+  await act('select');await page.mouse.click(...await pos(2,3));
   await drag(await pos(2,3),await pos(2,5));
   assert.deepEqual((await state()).items[0].via,[[2,5]]);
   await page.mouse.dblclick(...await pos(2,5));

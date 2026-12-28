@@ -1,17 +1,18 @@
 // The unit is 2.54 mm. Top-left module origins can lie between grid lines.
 // Rail contacts are centered on their housing. Older drawings with different
 // left and right shoulders are read using their original contact coordinates.
-const bridgeTypes=['wire','speaker','external','battery','buzzer'];
-const boardKinds=['core','single','mini','rail','uno'];
+const bridgeTypes=['wire','speaker','external','battery','buzzer','aaHolder'];
+const boardKinds=['core','single','mini','rail','uno','syb120','syb130'];
 const maxModules=72;
 const precise=p=>p.map(round);
 const origin=m=>[m.x,m.y];
 const shifted=(p,delta)=>precise(plus(p,delta));
 const byId=(d,id)=>d.boards.find(m=>m.id===id);
-const boardRef=m=>({uno:'UNO',mini:'M',core:'B',single:'B',rail:'P'})[m.kind]+m.id;
+const boardRef=m=>({uno:'UNO',mini:'M',core:'B',single:'B',rail:'P',syb120:'B',syb130:'B'})[m.kind]+m.id;
+const isSyb=m=>m.kind==='syb120'||m.kind==='syb130';
 const isStrip=m=>m.kind==='rail';
 const bareField=m=>m.kind==='core'||m.kind==='mini';
-const hasField=m=>['core','single','mini'].includes(m.kind);
+const hasField=m=>['core','single','mini','syb120','syb130'].includes(m.kind);
 // Nominal envelopes from the BB400 and BB830 data sheets. One drawing unit
 // is a hole pitch. Use even thousandths so a half width survives a turn.
 const pitchMM=2.54;
@@ -27,6 +28,8 @@ function boardSpec(width,length){
 const boardSpecs={30:boardSpec(54.3,84),63:boardSpec(54.6,165.1)};
 function localSize(m){
  if(m.kind==='uno')return [21,27];
+ // Nominal housings. The field and both X/Y rails retain 2.54 mm pitch.
+ if(isSyb(m))return [spanMM(45),spanMM(m.kind==='syb130'?185:175)];
  if(m.profile==='bb'){
   const spec=boardSpecs[m.rows];
   return [spec[m.kind],spec.length];
@@ -69,7 +72,7 @@ function extent(modules){
 function paperBounds(d){
  let {x,y,r,b}=extent(d.boards);
  for(const p of d.items){
-  if(isPower(p))continue;
+  if(singleLead(p))continue;
   const free=p.via||[];
   const anchors=p.type==='text'?[p.a]:p.type==='external'||p.body?[plus(center(d,p),bodyOffset(d,p))]:[];
   for(const h of [...free,...anchors]){
@@ -190,6 +193,38 @@ const unoAux=[
  ['JP2',[[15.7,8.2],[15.7,7.2],[16.7,8.2],[16.7,7.2]]]
 ];
 const ispSignals=['MISO','5V','SCK','MOSI','RESET','GND'];
+// Cuts are stored as numbers of five-hole groups from the local first
+// end. Empty positions alone don't split a bus. Keep the two columns
+// separate so removing or restoring a strip never merges their layouts.
+const hasRails=m=>isStrip(m)||m.kind==='single'||isSyb(m);
+const railGroups=m=>Math.ceil(railRows(m).length/5);
+const railCuts=(m,side=0)=>m.cuts?.[side]||[];
+function defaultCuts(m){
+ const n=railGroups(m);
+ return m.kind==='syb130'?[4,7]:n>1?[Math.floor(n/2)]:[];
+}
+function withCuts(m,a,b=a){
+ const q={...m},n=railGroups(m);
+ const cuts=[a,b].map(list=>list.filter(i=>i<n));
+ if(cuts.some(list=>list.length))q.cuts=cuts;
+ else delete q.cuts;
+ return q;
+}
+function railLengths(m,cuts){
+ const ends=[0,...cuts.map(i=>5*i),railRows(m).length];
+ return ends.slice(1).map((v,i)=>v-ends[i]);
+}
+function railBus(m,j,i){
+ const cuts=railCuts(m,j);
+ return 'P'+j+(cuts.length?'s'+cuts.filter(n=>i>=6*n).length:'');
+}
+function railColumns(m){
+ if(isStrip(m)){
+  const [x]=railOrigin(m);return [x,x+1];
+ }
+ const [x]=fieldOrigin(m);
+ return isSyb(m)?[x+13,x-2]:[x-2,x+13];
+}
 const modulePins=new WeakMap();
 function socketsOf(m){
  if(modulePins.has(m))return modulePins.get(m);
@@ -206,11 +241,15 @@ function socketsOf(m){
   });
  }else if(isStrip(m)){
   const [x,y]=railOrigin(m);
-  for(const dx of [0,1])for(const i of railRows(m))put(x+dx,y+i,(dx?'−':'+')+(i+1),'P'+dx);
+  for(const dx of [0,1])for(const i of railRows(m))put(x+dx,y+i,(dx?'−':'+')+(i+1),railBus(m,dx,i));
  }else{
   const [x,y]=fieldOrigin(m);
-  for(const col of strips)for(let i=0;i<m.rows;i++)put(x+col,y+i,'ABCDEFGHIJ'[strips.indexOf(col)]+(i+1),(col<5?'A':'F')+i,true);
-  if(m.kind==='single')for(const j of [0,1])for(const i of railRows(m))put(j?16:1,y+i,(j?'−':'+')+(i+1),'P'+j);
+  const syb=isSyb(m);
+  // In the book, A and X are above the trench and column 1 is on the left.
+  for(const col of strips)for(let i=0;i<m.rows;i++)put(x+(syb?11-col:col),y+i,'ABCDEFGHIJ'[strips.indexOf(col)]+(i+1),(col<5?'A':'F')+i,true);
+  if(syb||m.kind==='single')for(const [j,rx] of railColumns(m).entries())for(const i of railRows(m)){
+   put(rx,y+i,(syb?'XY'[j]:(j?'−':'+'))+(i+1),railBus(m,j,i));
+  }
  }
  modulePins.set(m,pins);
  return pins;
@@ -266,7 +305,7 @@ function fitsModules(d,p){
  if(p.b&&eq(p.a,p.b)||p.body&&!free(p.body)||p.via&&!p.via.every(free))return false;
  if(unpinned(p))return free(p.a);
  const pins=contacts(p).map(h=>socket(d,h));
- if(!pins.length||pins.some(q=>!q||(!p.b&&!isPower(p)&&!q.main)))return false;
+ if(!pins.length||pins.some(q=>!q||(!p.b&&!singleLead(p)&&!q.main)))return false;
  if(bridgeTypes.includes(p.type))return true;
  const group=groupOf(d,pins[0].m.id);
  return pins.every(pin=>group.has(pin.m.id));
@@ -281,7 +320,7 @@ function readModules(d,obj,bad){
   ids.add(src.id);
   const {id,kind,x,y,rows}=src;
   if(![x,y].every(n=>Number.isFinite(n)&&round(n)===n)||!Number.isInteger(rows)||rows<6||rows>100)bad();
-  if(kind==='mini'&&rows!==17||kind==='uno'&&rows!==27)bad();
+  if(kind==='mini'&&rows!==17||kind==='uno'&&rows!==27||kind==='syb120'&&rows!==60||kind==='syb130'&&rows!==65)bad();
   const m={id,kind,x,y,rows};
   if(src.rot!==undefined){
    if(![0,1,2,3].includes(src.rot))bad();
@@ -301,6 +340,13 @@ function readModules(d,obj,bad){
   }
   if(src.right){if(!isStrip(m))bad();m.right=true}
   if(src.shared){if(!isStrip(m)||m.profile)bad();m.shared=true}
+  if(src.cuts!==undefined){
+   if(!hasRails(m)||!Array.isArray(src.cuts)||src.cuts.length!==2)bad();
+   const n=railGroups(m);
+   for(const list of src.cuts)if(!Array.isArray(list)||list.length>=n||
+    list.some((v,i)=>!Number.isInteger(v)||v<1||v>=n||i&&v<=list[i-1]))bad();
+   m.cuts=src.cuts.map(list=>list.slice());
+  }
   if(src.supply&&!['single','rail'].includes(kind))bad();
   return m;
  });
@@ -313,6 +359,7 @@ function readModules(d,obj,bad){
 function addModule(d,kind,x,y,rows,standard=false){
  const id=Math.max(0,...d.boards.map(m=>m.id))+1;
  const unit=(id,kind,x,y)=>({id,kind,x:round(x),y:round(y),rows,
+  ...(isSyb({kind})?{rot:3}:{}),
   ...(standard?{standard:true,profile:'bb'}:kind==='rail'?{profile:'grid'}:{})});
  if(kind==='dual'){
   const {rail,core}=standard?boardSpecs[rows]:{rail:4,core:14};
@@ -328,7 +375,7 @@ function workspace(source){
  if(source.boards)return source;
  const d=clone(source);
  for(const p of d.items){
-  if(['external','battery'].includes(p.type)&&!p.body)p.body=bodyOffset(source,p);
+  if((p.type==='external'||isBattery(p))&&!p.body)p.body=bodyOffset(source,p);
   p.a=project(source,p.a);
   if(p.b)p.b=project(source,p.b);
   if(p.via)p.via=p.via.map(h=>project(source,h));
@@ -627,20 +674,25 @@ function slideApart(d,id,mate,before){
 const moduleChoices=[
  ['mini','小型面包板','170',17],['uno','Arduino Uno R3','',27],
  ['half','双列面包板','400',30],['full','双列面包板','830',63],
+ ['syb120','SYB-120','700',60],['syb130','SYB-130','760',65],
  ['single','单列面包板','',0],['core','无电源轨面包板','',0],['rail','双列电源轨','',0]
 ];
 function moduleTitle(m){
+ if(isSyb(m))return m.kind==='syb130'?'SYB-130':'SYB-120';
  return m.kind==='uno'?'Arduino Uno R3':tr(({core:'面包板主体',mini:'小型面包板',rail:'双列电源轨',single:'单列面包板'})[m.kind]);
 }
-function createBoard(d,key,x,y,rows=d.rows,standardLength=false){
+function createBoard(d,key,x,y,rows=d.rows,standardLength=false,mode='auto'){
  const choice=moduleChoices.find(q=>q[0]===key);
  const dual=['half','full'].includes(key);
  const standard=dual||standardLength&&['core','rail'].includes(key)&&[30,63].includes(rows);
- return addModule(d,dual?'dual':key,x,y,choice[3]||rows,standard);
+ const id=addModule(d,dual?'dual':key,x,y,choice[3]||rows,standard);
+ if(mode==='split'||mode==='auto'&&key==='syb130')d.boards=d.boards.map(m=>
+  m.id>=id&&hasRails(m)?withCuts(m,defaultCuts(m)):m);
+ return id;
 }
-function freshBoard(key,rows=20){
+function freshBoard(key,rows=20,mode='auto'){
  const d={...blank(),version:2,boards:[],joints:[],rows};
- createBoard(d,key,0,0);
+ createBoard(d,key,0,0,rows,false,mode);
  return d;
 }
 function unoExample(){
@@ -694,17 +746,17 @@ function changeRails(d,unit,mode){
  const shifts=new Map();
  if(mode===1){
   for(const m of [left,right])for(const pin of socketsOf(m)){
-   const inner=pin.bus===(m.right?'P0':'P1');
+   const inner=pin.bus.startsWith(m.right?'P0':'P1');
    shifts.set(pin.at.join(),inner?null:boardVector(core,[m.right?-2:2,0]));
   }
   const conflict=d.items.find(p=>contacts(p).some(h=>shifts.get(h.join())===null));
   if(conflict)return {conflict};
-  next.boards.push(piece(id,'single',-1.5));
+  next.boards.push(withCuts(piece(id,'single',-1.5),railCuts(left,0),railCuts(right,1)));
  }else{
-  for(const pin of socketsOf(core))if(!pin.main)shifts.set(pin.at.join(),boardVector(core,[pin.bus==='P0'?-2:2,0]));
+  for(const pin of socketsOf(core))if(!pin.main)shifts.set(pin.at.join(),boardVector(core,[pin.bus.startsWith('P0')?-2:2,0]));
   const start=Math.max(...d.boards.map(q=>q.id))+1;
-  next.boards.push(piece(id,'core',1.5),piece(start,'rail',-2.5,{profile:'grid'}),
-   piece(start+1,'rail',15.5,{profile:'grid',right:true}));
+  next.boards.push(piece(id,'core',1.5),withCuts(piece(start,'rail',-2.5,{profile:'grid'}),railCuts(core,0)),
+   withCuts(piece(start+1,'rail',15.5,{profile:'grid',right:true}),railCuts(core,1)));
   next.joints.push([id,start],[id,start+1]);
  }
  next.items=d.items.map(p=>unpinned(p)?p:repositionPart(d,p,h=>shifts.get(h.join())||[0,0]));

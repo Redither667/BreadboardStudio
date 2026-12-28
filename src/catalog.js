@@ -93,7 +93,7 @@ function moreCatalog(){
   ['hall','ATS177',33,[-.8,0]],
   ['opto','ITR9606-F',27],
   ['encoder','ECW1J · 24 PPR',15,[-3.27,0]],
-  ['battery','9V',14.6,[0,3.2],{body:[0,3.65]}],
+  ['battery','9V',4.4,[0,11.25],{body:[0,12.8]}],
   ['dipswitch','DIP × 8',19,[0,0],{bits:53,count:8,rot:3}],
   ['pushbutton','DPDT',26,[0,0],{rot:3}],
   ['toggle','SPDT',25],

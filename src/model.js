@@ -35,16 +35,21 @@ const types = {
  lightbar: ['LED 光条','DS','LTL-2450Y',0,'显示 灯条 发光条 led light bar lightbar Lite-On'],
  header: ['排针与排母','J','2.54 mm',0,'连接器 排插 pin header socket male female connector'],
  battery: ['9V 电池','BT','9V',4,'电源 电池扣 6F22 battery snap power'],
+ relay4100: ['4100 继电器','K','4100 5V',0,'SPDT relay 小型继电器 4100 5V 六脚'],
+ aaHolder: ['四节电池盒','BT','6V',4,'5号 五号 电源 5號 AA 4xAA holder battery pack'],
+ probe: ['探针','TP','A',0,'传感 探头 水位 湿度 土壤 探棒 probe moisture water sensor'],
+ touch: ['触摸电极','TP','',0,'触摸片 触摸开关 触点 touch electrode pad'],
  text: ['文字标注','T','标注',0,'文字 text']
 };
 const leadParts = Object.keys(types).filter(k=>types[k][3]);
 const floatingCases=['transistor','hall','encoder'];
 const isPower=p=>p.type==='power';
-const unpinned=p=>p.type==='text'||isPower(p)&&p.free;
+const singleLead=p=>isPower(p)||p.type==='probe'||p.type==='touch';
+const unpinned=p=>p.type==='text'||singleLead(p)&&p.free;
 const wireLike=type=>type==='wire'||type==='power';
-const movableBody=p=>isPower(p)||floatingCases.includes(p.type)||(leadParts.includes(p.type)&&p.type!=='wire');
+const movableBody=p=>singleLead(p)||floatingCases.includes(p.type)||(leadParts.includes(p.type)&&p.type!=='wire');
 const dipWidth=p=>p.wide?6:3;
-const overGap=p=>['chip','relay','dipswitch','latch','pushbutton','opto'].includes(p.type);
+const overGap=p=>['chip','relay','relay4100','dipswitch','latch','pushbutton','opto'].includes(p.type);
 const colorMap={red:'#ed1e25',blue:'#4a71c1',green:'#4bbd3d',yellow:'#f8ec0c',orange:'#ff8c19',purple:'#ac60c4',black:'#41414a',white:'#ffffff',brown:'#8c3944'};
 const colorNames={red:'红',blue:'蓝',green:'绿',yellow:'黄',orange:'橙',purple:'紫',black:'黑',white:'白',brown:'棕'};
 const stripL=[0,1,2,3,4], stripR=[7,8,9,10,11], strips=stripL.concat(stripR);
@@ -92,7 +97,8 @@ function nearest(d,pos,main=false){
 }
 function localPins(p){
  switch(p.type){
-  case 'power':return [[0,0]];
+  case 'probe':case 'touch':case 'power':return [[0,0]];
+  case 'relay4100':return [[0,0],[3,0],[0,1],[3,1],[0,5],[3,5]];
   case 'chip': return [...range(p.count/2).map(i=>[0,i]),...range(p.count/2).reverse().map(i=>[dipWidth(p),i])];
   case 'dipswitch':return range(p.count).flatMap(i=>[[0,i],[3,i]]);
   case 'header':return range(p.count).map(i=>[0,i]);
@@ -104,7 +110,8 @@ function localPins(p){
   // quarter turn gives the left-to-right order in Figs. 30-2 and 33-10.
   case 'hall':case 'encoder':return [[0,2],[0,1],[0,0]];
   case 'toggle':
-  case 'transistor': case 'slider': case 'regulator': return [[0,0],[0,1],[0,2]];
+  case 'slider': case 'regulator': return [[0,0],[0,1],[0,2]];
+  case 'transistor':return [[0,0],[p.baseOffset||0,1],[0,2]];
   case 'trimmer': return [[0,0],[2,-1],[2,1]];
   case 'button': return [[0,0],[0,2]];
   case 'relay': return [0,2,4,7].flatMap(i=>[[0,i],[3,i]]);
@@ -124,7 +131,7 @@ function center(d,p){
 }
 function fits(d,p){
  if(d.boards)return fitsModules(d,p);
- if(isPower(p)){
+ if(singleLead(p)){
   const valid=h=>h.every(v=>Number.isFinite(v)&&Math.abs(v)<400);
   return (p.free?valid(p.a):isHole(d,p.a))&&(!p.body||valid(p.body));
  }
@@ -132,7 +139,8 @@ function fits(d,p){
   const [x,y]=p.a;return x>=-10&&x<=21&&y>=-4.5&&y<=d.rows+1.5;
  }
  if(p.b&&eq(p.a,p.b))return false;
- if(p.body){
+ if(p.body&&isBattery(p)&&p.body.some(v=>!Number.isFinite(v)||Math.abs(v)>=400))return false;
+ if(p.body&&!isBattery(p)){
   const b=baseBox(d,true),[x,y]=plus(center(d,p),p.body);
   if(x<b.x||x>b.x+b.w||y<b.y||y>b.y+b.h)return false;
  }
@@ -144,7 +152,7 @@ function baseBox(d,validateBody=false){
  const l=d.rails===2?-5:-3, r=11-l;
  // Removing, reordering or hiding a power lead must not invalidate another
  // component previously positioned in the space above the board.
- const headroom=validateBody||d.items.some(p=>isPower(p)?d.view!=='parts':p.body&&center(d,p)[1]+p.body[1]<-1.86);
+ const headroom=validateBody||d.items.some(p=>singleLead(p)?d.view!=='parts':p.body&&center(d,p)[1]+p.body[1]<-1.86);
  const pad=old?2.35:1.94, top=headroom?(old?-3.82:-4.26):-1.86;
  const bottom=d.rows+(old?1.23:d.view==='parts'?.75:0);
  return {x:l-pad,y:top,w:r-l+2*pad,h:bottom-top,l,r};
@@ -155,7 +163,7 @@ function pageBox(d){
  // and battery. Extend the paper without changing any socket coordinates.
  let x=b.x,y=b.y,r=x+b.w,end=y+b.h;
  for(const p of d.items){
-  if(isPower(p)&&d.view!=='parts'){
+  if(singleLead(p)&&(!isPower(p)||d.view!=='parts')){
    const geometry=powerGeometry(d,p),{a,tip,r:radius}=geometry,label=powerLabel(d,p,geometry);
    x=Math.min(x,a[0]-.4,tip[0]-radius-.3);r=Math.max(r,a[0]+.4,tip[0]+radius+.3);
    y=Math.min(y,a[1]-.4,tip[1]-radius-.3);end=Math.max(end,a[1]+.4,tip[1]+radius+.3);
@@ -163,6 +171,13 @@ function pageBox(d){
     x=Math.min(x,label.left-.3);r=Math.max(r,label.right+.3);
     y=Math.min(y,label.pos[1]-.75);end=Math.max(end,label.pos[1]+.75);
    }
+   continue;
+  }
+  if(isBattery(p)){
+   const [w,h]=batterySize(p),[cx,cy]=plus(center(d,p),bodyOffset(d,p));
+   // Include lead bends on the terminal side and the automatic caption.
+   x=Math.min(x,cx-w/2-1.75);r=Math.max(r,cx+w/2+1.75);
+   y=Math.min(y,cy-h/2-1.75);end=Math.max(end,cy+h/2+1.75);
    continue;
   }
   const radius=caseClearance[p.type];
@@ -179,7 +194,9 @@ function makePart(d,type,a,b,props={}){
  const p={id:Math.max(0,...d.items.map(p=>p.id))+1,type,a,rot:0,ref:prefix+ix,value:types[type][2]};
  if(b)p.b=b;
  if(type==='wire')Object.assign(p,{color:'green',via:[]});
- if(type==='power')Object.assign(p,{polarity:'+',free:false});
+ if(type==='power')p.polarity='+';
+ if(singleLead(p))p.free=false;
+ if(type==='aaHolder')p.cells=4;
  if(type==='chip')Object.assign(p,{count:8,notch:'shallow'});
  if(type==='dipswitch'||type==='header')p.count=4;
  if(type==='dipswitch'||type==='toggle'||type==='pushbutton')p.bits=0;
@@ -207,7 +224,7 @@ function powerDefaults(d,p,pin=powerPin(d,p)){
   const [w,h]=m?localSize(m):[d.rails===2?21:17,d.rows+1];
   const [x,y]=m?pin.local:[pitchX(d,p.a[0])+(w-11)/2,p.a[1]+1];
   const right=m&&isStrip(m)?m.right:x>w/2;
-  const edge=m?.standard?railOrigin(m)[1]:1;
+  const edge=m?.standard?railOrigin(m)[1]:m&&isSyb(m)?fieldOrigin(m)[1]:1;
   side=y<=edge?0:h-y<=edge+.001?2:right?1:3;
   inset=[y,w-x,h-y,x][side];
  }else if(pin?.m.kind==='uno'&&[1,20].includes(pin.local[0])){
@@ -238,7 +255,7 @@ function newPower(d,pos,{polarity='auto',direction='auto',length=null}={},snap=t
  const p=positionPower(d,makePart(d,'power',pos,null),pos,snap);
  const pin=powerPin(d,p);
  const name=pin?.name||'';
- const negative=pin?/^−|\bGND\b/.test(name):!p.free&&[-3,15].includes(p.a[0]);
+ const negative=pin?pin.bus.startsWith('P1')||/\bGND\b/.test(name):!p.free&&[-3,15].includes(p.a[0]);
  p.polarity=polarity==='auto'?(negative?'-':'+'):polarity;
  if(p.polarity==='-')p.value='';
  else if(/\b5V$/.test(name))p.value='5V';
@@ -324,8 +341,11 @@ function readProject(obj){
    p.id=q.id;
   }
   p.rot=one(q.rot,[0,1,2,3]);p.ref=str(q.ref,16);p.value=str(q.value,48);
-  if(k==='power'){
-   p.polarity=one(q.polarity,['+','-']);
+  if(k==='aaHolder')p.cells=one(q.cells,[1,2,3,4]);
+  if(k==='led'&&q.mm!==undefined)p.mm=one(q.mm,[3,5]);
+  if(k==='transistor'&&q.baseOffset!==undefined)p.baseOffset=one(q.baseOffset,[-1,0,1]);
+  if(singleLead(p)){
+   if(isPower(p))p.polarity=one(q.polarity,['+','-']);
    if(q.free!==undefined)p.free=one(q.free,[true,false]);
    if(q.tilt!==undefined){
     if(!Number.isFinite(q.tilt)||Math.abs(q.tilt)>45||q.body!==undefined)bad();

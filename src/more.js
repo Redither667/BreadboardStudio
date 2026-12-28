@@ -2,7 +2,7 @@
 // parts on placement. Never reinterpret the name of a chip in an old file.
 const bookModels={
  chip:[
-  ['555',8,'timer 定时器'],['7555',8,'CMOS timer 定时器'],
+  ['555',8,'timer 定时器 NE555 MC1555 KA555'],['7555',8,'CMOS timer 定时器'],
   ['LM339',14,'comparator 比较器'],['LM741',8,'op amp opamp 运算放大器 运放'],
   ['LM386',8,'audio amplifier 音频功放'],
   ['74HC08',14,'AND 与门'],['74HC32',14,'OR 或门'],['74HC86',14,'XOR 异或'],
@@ -13,14 +13,19 @@ const bookModels={
   ['74HC4514',24,'decoder 译码器'],['4514B',24,'CD4514B decoder 译码器'],
   ['4067B',24,'CD4067B mux multiplexer 多路复用器'],['4520B',16,'CD4520B counter 计数器'],
   ['74HC4017',16,'ring counter 环形计数器'],['74HC164',14,'shift register 移位寄存器'],
-  ['ULN2003',16,'Darlington 达林顿 driver 驱动器']
+  ['ULN2003',16,'Darlington 达林顿 driver 驱动器'],
+  ['4011',14,'CD4011B CMOS NAND 与非门'],['4013',14,'CD4013B CMOS D flip flop D触发器'],
+  ['4017',16,'CD4017B CMOS counter 计数器'],['4069',14,'CD4069UB CMOS inverter 反相器 非门']
  ],
- transistor:[['2N3904'],['2N2222'],['PN2222']],
+ transistor:[['2N3904'],['2N2222'],['PN2222'],
+  ['9012',0,'S9012 PNP'],['9013',0,'S9013 NPN'],['9011',0,'S9011 NPN'],
+  ['9014',0,'S9014 NPN'],['9015',0,'S9015 PNP'],['9016',0,'S9016 NPN'],
+  ['9018',0,'S9018 NPN'],['8050',0,'S8050 NPN'],['8550',0,'S8550 PNP']],
  regulator:[['LM7805'],['LM7806'],['UA78M33']]
 };
 function preset(type,value){
  const spec=bookModels[type]?.find(([name])=>value===name);
- if(!spec)return {};
+ if(!spec)return kitPreset(type,value);
  return type==='chip'?{value,count:spec[1],wide:spec[1]===24}:{value};
 }
 // Pin names follow localPins() and travel with a rotated part. The slots
@@ -32,23 +37,12 @@ const terminalNames={
 };
 const extraRigid=['hall','encoder','toggle','opto','latch','pushbutton','dipswitch','header','lightbar'];
 const moreParts=[...extraRigid,'microphone','buzzer','battery','reed'];
-const caseClearance={encoder:3.45,hall:1.31,microphone:1.72,buzzer:2.61,battery:3.21,
+const caseClearance={encoder:3.45,hall:1.31,microphone:1.72,buzzer:2.61,
  reed:2.68,resistor:1.69,diode:1.97,signal:1.97,ldr:1.02,speaker:3.27,thermistor:1.11};
-const polarized=['led','electrolytic','microphone','battery','buzzer'];
+const polarized=['led','electrolytic','microphone','battery','aaHolder','buzzer'];
 function extraBodyOffset(d,p){
  const t=p.type,sign=p.side||-1;
  if(t==='hall'||t==='encoder')return turn([sign*(t==='hall'?1.14:3.72),0],p.rot);
- if(t==='battery'){
-  const off=turn([0,4],p.rot);
-  if(d.boards)return off;
-  const b=baseBox(d),c=center(d,p);
-  return off.map((n,i)=>{
-   const lo=i?b.y:b.x,hi=lo+(i?b.h:b.w);
-   const r=(i===p.rot%2?1.72:2.88);
-   const flip=c[i]+n<lo+r||c[i]+n>hi-r;
-   return clamp(c[i]+(flip?-n:n),lo+r,hi-r)-c[i];
-  });
- }
  if(t==='microphone'||t==='buzzer'){
   const r=dist(project(d,p.a),project(d,p.b))/2;
   const reach=t==='microphone'?1.66:2.46;
@@ -84,22 +78,6 @@ function reedCase(old){
   path('M-2.09 .01H-1.37L-.61 -.115H.38M2.09 0H1.37L.6 .115H-.38','none','#334652',.125,'butt')+
   [-1,1].map(i=>box(1.55*i-.137,-.386,.274,.77,old?'#656168':grad('barrel'),.105,ink,.044)).join('')+
   path('M-1.3 -.25H.56M.75 -.25H1.15','none','white',.073);
-}
-function batteryArt(d,p){
- const old=d.ed===2,c=plus(center(d,p),bodyOffset(d,p)),angle=p.rot*90;
- let s='';
- for(const [i,h] of [p.a,p.b].entries()){
-  const tip=project(d,h),sign=i?1:-1,end=plus(c,turn([sign*.72,-2.24],p.rot));
-  const bend=plus(end,turn([sign*.28,-.74],p.rot));
-  s+=cable([tip,bend,end],i?'#414145':'#df3138');
- }
- const shell=old?box(-1.46,-2.14,2.92,4.88,'#41424a',.16,ink):
-  raisedCase(-1.46,-2.14,2.92,4.88,.15,.12,'#34363d','#25262a','#121316');
- let face=shell+box(-1.42,-2.09,2.84,1.54,old?'#ebb16e':'#ce793d',.06)+
-  box(-1.42,-.65,2.84,.105,'#ffdb9e')+lettering(0,.9,p.value,Math.min(1.1,2.44/stringWidth(p.value,1)),'white','middle',700);
- for(const i of [-1,1])face+=box(i*.72-(i<0?.26:.38),-2.52,i<0?.52:.76,.44,old?'#c8ccd0':grad('aluminum'),.09,ink,.054)+
-  lettering(i*.72,-1.4,i<0?'+':'−',.72,ink,'middle',700);
- return s+at(c,face,angle);
 }
 function sensorArt(d,p,old){
  const hall=p.type==='hall';

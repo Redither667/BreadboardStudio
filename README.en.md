@@ -20,7 +20,7 @@ All drawings use the built-in parts and can be edited. The editor does not simul
 
 ## Parts from Make: More Electronics
 
-[Open the 13 new parts](https://redither667.github.io/BreadboardStudio/?library=more&lang=en) · [Browse 31 presets](https://redither667.github.io/BreadboardStudio/?library=models&lang=en) · [Compare the two styles](docs/examples/more-components.svg)
+[Open the 13 new parts](https://redither667.github.io/BreadboardStudio/?library=more&lang=en) · [Browse 44 presets](https://redither667.github.io/BreadboardStudio/?library=models&lang=en) · [Compare the two styles](docs/examples/more-components.svg)
 
 The filter above the search field changes only the parts list. The additions follow Appendix B, pp. 343–350 of Charles Platt's *Make: More Electronics* and the component illustrations in the experiments.
 
@@ -28,15 +28,27 @@ The filter above the search field changes only the parts list. The additions fol
 - Controls include 4- and 8-position DIP switches, a DPDT button, an SPDT toggle, a reed switch, a DS1E latching relay and an ECW1J rotary encoder. Select a switch number to set its illustrated position.
 - The LED light bar, 1–40 pin headers or sockets and a wired 9V battery cover display, connections and power. Parts are drawn to the breadboard grid. Pin functions can vary between models.
 
-Search for a model such as `LM741`, `74HC164` or `4067B`, or use **Presets** in the inspector. There are 25 chip models, three transistors and three regulators. The 24-pin presets start with the wide body. Pin count and row spacing remain editable. Existing projects retain their saved footprints.
+Search for a model such as `LM741`, `74HC164` or `4067B`, or use **Presets** in the inspector. There are 29 chip models, 12 transistors and three regulators. The 24-pin presets start with the wide body. Pin count and row spacing remain editable. Existing projects retain their saved footprints.
+
+## 130 Projects and split rails
+
+[Open the parts list](https://redither667.github.io/BreadboardStudio/?library=130&lang=en) for Wang Xiaopeng’s 《面包板电子制作130例》, tables 1-1-1 and 1-6-1. Search for capacitor markings 102–104, the MG45, 9012 / 9013 or 4011 / 4013 / 4017 / 4069. The kit includes 3 mm LEDs, a six-pin 4100 relay, a holder for up to four AA cells, a probe and a touch pad. The two COM pins share one contact. Check the pin assignments against your package.
+
+Choose **Add board → Power rail continuity**, or select a board and toggle breaks after groups of five holes. The [SYB-130](https://szhenghongtong.en.made-in-china.com/product/MQkRanzUuYhX/China-Syb-130-760-Point-Solderless-Breadboard.html) starts with 20 + 15 + 20 holes per rail, as in Fig. 1-2-4. The [SYB-120](https://electropeak.com/bread-board-8-5-46-175mm) and [MB-102 style board](https://www.handsontec.com/dataspecs/m102-830-bread-board.pdf) start continuous. Splitting either starts at 25 + 25, an editable preset. The 830-hole board retains the BB830 dimensions. Select a detached or mounted rail pair to change one side only. Old continuous rails remain continuous.
+
+The [9V battery](https://data.energizer.com/pdfs/522.pdf) measures 26.5 × 48.5 mm including the terminals. The [four-cell holder](https://www.adafruit.com/product/3859) measures 62.3 × 57 mm with [AA cells](https://data.energizer.com/pdfs/E91NA0426.pdf) 14.5 mm in diameter and 50.5 mm long. Both use the board’s 2.54 mm pitch as a scale. New batteries sit outside the board. Drag the case to adjust its position.
 
 ## Drawing a circuit
 
 1. Choose a drawing style and single or dual power rails independently. Disconnect the inner rails before switching to a single rail on each side.
 2. Drag parts from the library or select a part and click a hole. Drag endpoints to reconnect. Hold **Alt / Option** and drag to move the body while keeping the pins in place. Use **Body only** and the arrow keys for small adjustments.
 3. Press **W** and click two holes to connect them. Shift-click to insert bends. Drag a dot to adjust a bend, or double-click a solid dot to remove it.
-4. Press **R** to rotate, **T** to label, **1 / 2 / 3** to change views, **0** to fit and **Esc** to leave a tool. Hold Space to pan. The X-ray view treats rails as continuous. It highlights occupied strips without simulating the circuit.
+4. Press **R** to rotate, **T** to label, **1 / 2 / 3** to change views, **0** to fit and **Esc** to leave a tool. Hold Space to pan. X-ray highlights occupied strips and individual rail segments. It does not simulate the circuit.
 5. Click **Save** for a JSON project, **Export** for an editable SVG or a PNG, and **Parts list** for CSV. Drafts are local to your browser. Save a file before switching devices.
+
+Drag between holes to place both pins of a two-terminal part, or click for default spacing. You can also start a wire, pick a two-pin part and click the second hole. The wire tool stays active between wires. Use the selection tool to finish.
+
+Shift-click to add or remove parts. Copy with **⌘ / Ctrl + C**, point at the destination and paste with **⌘ / Ctrl + V**. The group keeps its layout and bends and receives new reference designators. Copying a board places the entire joined assembly and its mounted parts on the right. Wires to separate boards stay on the original drawing. Undo and redo keep the camera steady.
 
 Choose **Power lead** in the parts library and click a socket or empty space. Each click places one lead. Power rails and Arduino ground pins set the initial polarity. Hold Option / Alt to disable snapping. Drag the round symbol to adjust the length and direction, the white dot to reconnect, or the wire to move both ends. Select a lead to edit its polarity and label. Older projects and editable SVGs open with each supply symbol converted to a separate lead.
 

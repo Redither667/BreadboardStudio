@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
-const src=['locale','model','boards','artwork','profiles','render','more','panels'].map(
+const src=['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels'].map(
  name=>fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8')).join('\n');
 const {workspace,sample,createBoard,makePart,readProject,socketsOf,center}=Function(src+
  '\nreturn {workspace,sample,createBoard,makePart,readProject,socketsOf,center}')();

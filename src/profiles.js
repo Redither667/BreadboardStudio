@@ -10,6 +10,8 @@ function definitions(body=''){
   };
   paint('cone',['#997444','#dbbf98'],'gradientTransform="rotate(70 .5 .5)"');
   paint('gold',['#d2910b','#f7bc27','#ffeea4','#eba610','#ffe68e','#f0a60c']);
+  paint('aaBlue',['#113653','#3a7696','#578eab','#276485','#175573','#183954','#0f2438'],'x2="100%" y2="0"');
+  paint('aaCopper',['#a85526','#ec9a46','#ffd491','#edaa59','#d58b3b','#b5632b','#793318'],'x2="100%" y2="0"');
   paint('steel',['#626467','#b0b4b7','#f6f7f7','#a5a5ab','#727579'],'x2="38%" y2="100%"');
   paint('aluminum',['#a5a5a6','#b9babb','#f5f6f6','#e2e3e3','#929395'],'x1="35%" y1="8%" x2="70%" y2="99%"');
   paint('bevel',['#171619','#343235','#a4a5a7'],'x2="79%" y2="84%"');

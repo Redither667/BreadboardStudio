@@ -2,7 +2,7 @@
 // Neither the color nor an overlapping free endpoint creates a connection.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const source=['locale','model','boards','artwork','profiles','render','more','panels']
+const source=['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels']
  .map(f=>fs.readFileSync(path.join(__dirname,'../src',f+'.js'),'utf8')).join('\n');
 const {sample,blank,workspace,freshBoard,createBoard,readProject,contacts,project,positionPower,
  newPower,isPower,powerGeometry,powerLabel,makePart,tracks,liveContacts,rotateBoard,release,powerAngle,setPowerGeometry,

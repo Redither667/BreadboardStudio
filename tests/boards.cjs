@@ -161,7 +161,7 @@ async function test(){
   await act('wire');await tap([1,25]);await tap([27.5,20]);
   assert.equal(await lit(),3);
   assert.deepEqual((await draft()).items.at(-1).a,[1,25]);
-  await drag([9,9],[10,10.5]);
+  await act('select');await drag([9,9],[10,10.5]);
   d=await draft();assert.deepEqual(d.items[1].a,[21,12.9]);assert.deepEqual(d.items[1].b,[27.5,13]);
   assert.deepEqual(d.items.at(-1).a,[2,26.5]);assert.deepEqual(d.items.at(-1).b,[27.5,20]);
   assert.equal(d.boards[1].x,26);

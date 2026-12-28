@@ -96,6 +96,23 @@ function panelEdge(w,h,sides){
  }
  return route+'Z';
 }
+function sybDetails(d,m){
+ const [w,h]=localSize(m),[x0,y0]=fieldOrigin(m),ray=d.view==='xray';
+ const color=ray?'#f1f3f2':'#627076';
+ const mark=(x,y,t,size=.49)=>at([x,y],lettering(0,0,t,size,color,'middle',500),90);
+ let s='';
+ for(const y of [1.55,h-1.55]){
+  for(const x of [1.54,w-1.54])s+=dot(x,y,.79,ray?'#55555a':'#e1e1de','#919291',.05)+dot(x,y,.47,ray?'#35373a':'#a3a4a6');
+  s+=box(w/2-3.88,y-.93,7.76,1.86,ray?'#66676b':'#f4f4f2',.9,'#afb3b3',.055);
+  if(y<h/2)s+=lettering(w/2,y,moduleTitle(m),1.02,color,'middle',600);
+ }
+ for(const y of [y0-1.05,h-y0+1.05]){
+  s+=mark(x0+13,y,'X',.61)+mark(x0-2,y,'Y',.61);
+  for(const [i,col] of strips.entries())s+=mark(x0+11-col,y,'ABCDEFGHIJ'[i]);
+ }
+ for(const x of [x0-1,x0+12])for(let i=5;i<=m.rows;i+=5)s+=mark(x,y0+i-1,i);
+ return s;
+}
 function panelArt(d,m,active,sides=connectorEdges(d,m)){
  if(m.kind==='uno')return unoArt(d,m,active);
  const [w,h]=localSize(m),old=d.ed===2,parts=d.view==='parts',xray=d.view==='xray';
@@ -107,6 +124,7 @@ function panelArt(d,m,active,sides=connectorEdges(d,m)){
  };
  if(hasField(m))s+=groove(w/2,1.49);
  if(m.kind==='single')s+=groove(2,.76)+groove(15,.76);
+ if(isSyb(m))s+=sybDetails(d,m);
  if(m.kind==='mini'){
   for(const y of [1.7,h-1.7])s+=dot(w/2,y,.7,'#d4d1cb','#a9a8a6',.055)+dot(w/2,y,.42,xray?'#44454b':'#908d86');
  }
@@ -122,6 +140,8 @@ function panelArt(d,m,active,sides=connectorEdges(d,m)){
   for(const [y,dy] of rim)s+=box(w-.23,y,.19,dy,'#bdbcbc');
  }
  const pins=socketsOf(m);
+ const startY=isStrip(m)?railOrigin(m)[1]:fieldOrigin(m)[1];
+ const cuts=side=>railCuts(m,side).map(i=>round(startY+6*i-1));
  if(xray){
   const lines=new Map();
   for(const p of pins){
@@ -131,13 +151,25 @@ function panelArt(d,m,active,sides=connectorEdges(d,m)){
   }
   for(const {a,b,on} of lines.values())s+=line(a,b,on?'#ff9c15':'#90551d',.49,'square');
  }else{
-  if((d.marks==='on'||d.marks==='auto'&&!old&&isStrip(m))&&!(old&&parts)){
-   const cols=isStrip(m)?[railOrigin(m)[0]-.63,railOrigin(m)[0]+1.63]:m.kind==='single'?[.35,16.65]:[];
+  if((d.marks==='on'||d.marks==='auto'&&!old&&(isStrip(m)||isSyb(m)))&&!(old&&parts)){
+   const cols=isStrip(m)?[railOrigin(m)[0]-.63,railOrigin(m)[0]+1.63]:isSyb(m)?[w-.66,.66]:m.kind==='single'?[.35,16.65]:[];
    cols.forEach((x,i)=>{
     const color=i?(old?'#6da5e3':'#81d4f5'):(old?'#ed6977':'#f673bf');
-    const spans=w-x<.55?rim:[[0,h]];
-    for(const [y,len] of spans)s+=line([x,Math.max(.55,y)],[x,Math.min(h-.55,y+len)],color,old?.14:.2);
+    const spans=isSyb(m)?[[startY-.38,railRows(m).at(-1)+.76]]:w-x<.55?rim:[[0,h]];
+    for(const [y,len] of spans){
+     let at=Math.max(.55,y);
+     const end=Math.min(h-.55,y+len);
+     for(const split of cuts(i)){
+      if(split+.55<at||split-.55>end)continue;
+      if(at<split-.55)s+=line([x,at],[x,split-.55],color,old?.14:.2);
+      at=split+.55;
+     }
+     if(at<end)s+=line([x,at],[x,end],color,old?.14:.2);
+    }
    });
+  }
+  if(m.cuts)for(const [j,x] of railColumns(m).entries())for(const y of cuts(j)){
+   for(const off of [-.11,.11])s+=line([x-.31,y+off+.09],[x+.31,y+off-.09],'#62656a',.088);
   }
   if(!old||!parts)for(const {local:[x,y]} of pins)s+='<use href="#bb-hole" xlink:href="#bb-hole" x="'+x+'" y="'+y+'"/>';
  }

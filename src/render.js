@@ -125,12 +125,12 @@ function mounting(d,p,r=dist(project(d,p.a),project(d,p.b))/2,angle=pinAngle(d,p
  const size=lamp?'S':packageSize(p),idx=['S','M','L'].indexOf(size);
  // Use the same axis for both capacitor styles. The smaller LED in Fig. 2-108
  // can already sit between pads two pitches apart.
- const axial=lamp?(old?1:1.56):(el?[1.26,1.61,2.04]:[1.08,1.28,1.30])[idx];
+ const axial=lamp?(p.mm===3?.88:old?1:1.56):(el?[1.26,1.61,2.04]:[1.08,1.28,1.30])[idx];
  const bent=p.mount==='bend'||r<axial;
  // Distance from the pad to a circular shell, allowing a short exposed tip.
  const circle=reach=>Math.sqrt(Math.max(0,reach*reach-r*r));
  let height;
- if(lamp)height=old?Math.max(.66,circle(1.12)):Math.max(.92,circle(1.59));
+ if(lamp)height=p.mm===3?Math.max(.6,circle(.97)):old?Math.max(.66,circle(1.12)):Math.max(.92,circle(1.59));
  else if(el){
   const radius=[.95,1.16,1.25][idx];
   // Third edition Fig. 8-5: the face centers are about 1.0, 1.9 and 2.5
@@ -143,7 +143,7 @@ function mounting(d,p,r=dist(project(d,p.a),project(d,p.b))/2,angle=pinAngle(d,p
  }
  const body=p.body?orient(p.body,-angle):[0,bent?round(height)*(p.side||1):0];
  const side=Math.sign(body[1])||p.side||1;
- const half=lamp?.55:(el?[.39,.68,.81]:[.27,.43,.50])[idx];
+ const half=lamp?(p.mm===3?.29:.55):(el?[.39,.68,.81]:[.27,.43,.50])[idx];
  const end=Math.min(r*.80,half);
  let leads='';
  for(const sign of [-1,1]){
@@ -189,21 +189,23 @@ function phototransistor(d,p,r,angle){
 }
 function led(d,p,r,angle){
  const {body,bent,leads,side}=mounting(d,p,r,angle);
+ const factor=p.mm===3?(d.ed===2?.78:.53):1;
+ const lens=s=>factor===1?s:group('scale('+factor+')',s);
  if(d.ed===2){
   // The highlight stays at the upper left when the contacts are swapped.
   const dome=profile('led2',p.color);
-  return leads+at(body,dome,(localArtwork()?.led2?61.9:0)-angle)+
-   at(plus(body,[-.37,bent?-side*.09:0]),path('M-.18 0H.18M0 -.18V.18','none','#0e0f0e',.075,'butt'),-angle);
+  return leads+at(body,lens(dome),(localArtwork()?.led2?61.9:0)-angle)+
+   at(plus(body,[-.37*factor,bent?-side*.09:0]),path('M-.18 0H.18M0 -.18V.18','none','#0e0f0e',.075,'butt'),-angle);
  }
  const dir=-Math.sin(angle*Math.PI/180)*side<-.03?-1:1;
  const tilt=Math.abs(Math.sin(angle*Math.PI/180))>.7?dir*25:0;
- const dome=at(body,group('scale('+dir+' 1)',profile('led3',p.color)),tilt-angle);
+ const dome=at(body,lens(group('scale('+dir+' 1)',profile('led3',p.color))),tilt-angle);
  const inset=Math.min(.90,Math.max(0,Math.abs(body[1])-.57));
  // When the body extends past the cathode, the longer lead enters
  // from below the rim. Keep the + on that lead, clear of the other leg.
  const pull=clamp((body[0]-r*.7)/1.6,0,1);
  const mark=bent?[-Math.min(.79,Math.max(.44,r*.73))-.4*pull,-side*inset*(1-pull)]:[-1.08,-side*.30];
- return leads+dome+at(plus(body,mark),profile('plus3'),-angle);
+ return leads+dome+at(plus(body,scale(mark,factor)),lens(profile('plus3')),-angle);
 }
 const glassDiode=p=>/4148|914/i.test(p.value)||(p.type==='signal'&&!/400[1-7]/.test(p.value));
 // A package keeps its dimensions even when the holes are closer than its
@@ -242,7 +244,8 @@ function transistorCenter(old,right){
 }
 function bodyOffset(d,p){
  if(p.body)return p.body;
- if(isPower(p))return powerVector(p.rot,p.tilt||0,powerDefaults(d,p).length);
+ if(isBattery(p))return batteryOffset(d,p);
+ if(singleLead(p))return powerVector(p.rot,p.tilt||0,powerDefaults(d,p).length);
  if(p.type==='external'){
   const off=turn([-3.9,3.3],p.rot);
   if(d.boards)return off;
@@ -253,7 +256,7 @@ function bodyOffset(d,p){
   });
  }
  if(p.type==='transistor')return turn(transistorCenter(d.ed===2,p.side===1),p.rot);
- if(['encoder','hall','battery','microphone','buzzer'].includes(p.type))return extraBodyOffset(d,p);
+ if(['encoder','hall','microphone','buzzer'].includes(p.type))return extraBodyOffset(d,p);
  let off=[0,0];
  if(radialTypes.includes(p.type))off=mounting(d,p).body;
  if(axialTypes.includes(p.type)||roundCases.includes(p.type)){
@@ -270,7 +273,10 @@ function transistor(d,p){
  // side of Fig. 11-2. Their physical order never changes when the case moves.
  const sockets=old?(right?[[.97,.27],[.97,1],[.97,1.73]]:[[-.38,.216],[-.38,1],[-.38,1.784]]):
    right?[[.80,.068],[.784,.765],[.80,1.43]]:[[-.946,.099],[-.933,.796],[-.946,1.462]];
- const legs=sockets.map((pt,i)=>lead([0,i],plus(pt,shift))).join('');
+ // The base lead can bend by one pitch while E and C stay put.
+ shift[0]+=(p.baseOffset||0)/3;
+ const pins=localPins(p);
+ const legs=sockets.map((pt,i)=>lead(pins[i],plus(pt,shift))).join('');
  const shell=old?at([right?2:0,0],profile('transistor2')):profile(right?'transistorRight3':'transistorLeft3');
  return legs+at(shift,shell);
 }
@@ -279,7 +285,7 @@ function twoPin(d,p,hit){
  const t=p.type,r=dist(a,b)/2, left=[-r,0],right=[r,0],side=p.side||1;
  if(t==='wire')return cable(wirePoints(d,p),colorMap[p.color],hit);
  if(t==='external')return externalArt(d,p,hit);
- if(t==='battery')return batteryArt(d,p);
+ if(isBattery(p))return batteryArt(d,p,hit);
  let s=hit&&!p.body?line(left,right,'transparent',.68):'';
  if(radialTypes.includes(t)){
   const draw=t==='led'?led:t==='phototransistor'?phototransistor:capacitor;
@@ -343,7 +349,8 @@ function fixedPart(d,p){
   const fs=Math.min(old?1.13:1.017,(n-(deep?1.13:.83))/width);
   const textY=Math.max((n-1)/2+(old?.12:0),width*fs/2+(old?(deep?.34:.04):(deep?.12:-.24)));
   s+=at([w/2,textY],lettering(0,0,p.value,fs,old?'white':'#f9a50d','middle',old?400:700),90);
- }else if(extraRigid.includes(t)){
+ }else if(t==='relay4100')s+=relay4100Art(p,old);
+ else if(extraRigid.includes(t)){
   s+=extraFixed(d,p,old);
  }else if(t==='transistor')s+=transistor(d,p);
  else if(t==='regulator'&&!old){
@@ -363,7 +370,7 @@ function textShape(p,str,d){
 // Polarity marks and voltage stay upright, including on rotated boards.
 function powerGeometry(d,p){
  const a=project(d,p.a),delta=bodyOffset(d,p),tip=plus(a,delta);
- return {a,tip,delta,r:d.ed===2?.75:.53};
+ return {a,tip,delta,r:p.type==='touch'?.94:p.type==='probe'?1.23:d.ed===2?.75:.53};
 }
 function powerArt(d,p,hit){
  const geometry=powerGeometry(d,p),{a,tip,delta,r}=geometry,[x,y]=tip;
@@ -389,7 +396,7 @@ function powerLabel(d,p,geometry=powerGeometry(d,p)){
  return {pos,size,anchor:dx===1?'start':dx===-1?'end':'middle',left,right:left+width};
 }
 function partArt(d,p,hit=false,rect=null){
- if(isPower(p))return powerArt(d,p,hit);
+ if(singleLead(p))return isPower(p)?powerArt(d,p,hit):electrodeArt(d,p,hit);
  if(p.type==='text'){
   const b=rect||pageBox(d),[cx,cy]=project(d,p.a),odd=p.rot%2;
   const width=stringWidth(p.value,p.size)+.7, factor=Math.min(1,((odd?b.h:b.w)-.22)/width);
@@ -400,12 +407,12 @@ function partArt(d,p,hit=false,rect=null){
  return p.b?twoPin(d,p,hit):fixedPart(d,p);
 }
 function labelString(d,p){
- if(['wire','power','text','external'].includes(p.type))return '';
+ if(singleLead(p)||['wire','text','external'].includes(p.type))return '';
  let mode=p.lab||d.labels;
  if(mode==='auto')mode=d.view==='parts'||d.ed===3?'show':'hide';
  if(mode==='hide')return '';
  if(mode==='ref')return p.ref;
- if(['chip','led','display','slider','relay','dipswitch','toggle','pushbutton','latch','header','battery','encoder','microphone','lightbar','reed'].includes(p.type)&&!p.lab&&d.view!=='parts'&&d.labels==='auto')return '';
+ if(['chip','led','display','slider','relay','relay4100','aaHolder','dipswitch','toggle','pushbutton','latch','header','battery','encoder','microphone','lightbar','reed'].includes(p.type)&&!p.lab&&d.view!=='parts'&&d.labels==='auto')return '';
  if(p.type==='chip'&&mode==='show'&&p.value)return d.view==='parts'?p.ref:'';
  if(p.type==='encoder'&&!p.lab&&d.labels==='auto')return p.value.split('-')[0];
  if(p.type==='resistor'&&d.ed===2&&resistCode(p.value))return p.value.replace(/(\d)[kK]$/,'$1 k').replace(/(\d)M$/,'$1 M').replace(/(\d)$/,'$1 ')+(p.value.endsWith('Ω')?'':'Ω');
@@ -430,9 +437,9 @@ function labelInfo(d,p,rect=null){
   if(p.type==='thermistor')offset=[0,(p.side||-1)*-1.12];
   // A floating case carries its automatic caption with it. Hand-positioned
   // captions stay anchored to the pins for deliberate callout layouts.
-  if(floatingCases.includes(p.type)||['microphone','buzzer','battery'].includes(p.type)||p.body){
+  if(floatingCases.includes(p.type)||['microphone','buzzer','battery','aaHolder'].includes(p.type)||p.body){
    const [x,y]=bodyOffset(d,p),cy=c[1]+y;
-   const radius=({encoder:3.05,hall:1.03,microphone:1.42,buzzer:2.25,battery:2.86,transistor:d.ed===2?1:1.59,led:d.ed===2?.79:1.32,phototransistor:d.ed===2?.79:1.13,speaker:3.06,
+   const radius=isBattery(p)?batterySize(p)[1]/2:({encoder:3.05,hall:1.03,microphone:1.42,buzzer:2.25,transistor:d.ed===2?1:1.59,led:d.ed===2?.79:1.32,phototransistor:d.ed===2?.79:1.13,speaker:3.06,
     electrolytic:({S:1.04,M:1.63,L:2.12})[packageSize(p)],ceramic:1.06,thermistor:1.02,resistor:1.14})[p.type]||1.03;
    const dy=radius+.82;
    let dir=p.type==='transistor'||y>=0?1:-1;

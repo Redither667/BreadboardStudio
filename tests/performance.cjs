@@ -7,6 +7,15 @@ const src=['locale','model','boards','artwork','profiles','render','more','panel
  name=>fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8')).join('\n');
 const {workspace,sample,createBoard,makePart,readProject,socketsOf,center}=Function(src+
  '\nreturn {workspace,sample,createBoard,makePart,readProject,socketsOf,center}')();
+const testPart=d=>d.items.find(p=>d.boards?p.type==='resistor'&&p.a[0]>=20:p.type==='chip');
+// Older builds only accept the board-level supply options.
+function benchmarkDrawing(d,html){
+ if(html.includes('function newPower('))return d;
+ d.power=true;d.voltage=d.items.find(p=>p.type==='power'&&p.polarity==='+').value;
+ d.items=d.items.filter(p=>p.type!=='power');
+ if(d.boards)for(const m of d.boards)if(m.id===2||m.id===3)m.supply=true;
+ return d;
+}
 function large(legacy){
  const d=workspace(sample(1));
  // A pre-profile build can only read the original v2 housing dimensions.
@@ -73,8 +82,8 @@ async function run(browser,file,name,d,start,dy,part){
  await page.mouse.up();
  const result=await page.evaluate(()=>JSON.parse(localStorage.getItem('breadboard-studio.project.v1')));
  if(part){
-  const idx=d.boards?23:13;
-  assert.equal(result.items[idx].a[1],d.items[idx].a[1]+dy);
+  const original=testPart(d);
+  assert.equal(result.items.find(p=>p.ref===original.ref).a[1],original.a[1]+dy);
  }else assert.equal(result.boards[3].y,d.boards[3].y+dy);
  assert.deepEqual(errors,[]);
  const gaps=frames.slice(1).map((t,i)=>t-frames[i]).sort((a,b)=>a-b);
@@ -88,9 +97,10 @@ async function run(browser,file,name,d,start,dy,part){
  const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true});
  const file=process.argv[2]||path.join(__dirname,'../docs/index.html');
  try{
-  await run(browser,file,'555',sample(1),[5.5,8.5],6,true);
-  const project=large(!fs.readFileSync(file,'utf8').includes('const boardSpecs='));
-  const part=center(project,project.items[23]);
+  const html=fs.readFileSync(file,'utf8');
+  await run(browser,file,'555',benchmarkDrawing(sample(1),html),[5.5,8.5],6,true);
+  const project=benchmarkDrawing(large(!html.includes('const boardSpecs=')),html);
+  const part=center(project,testPart(project));
   await run(browser,file,'resistor',project,part,12,true);
   await run(browser,file,'assembly',project,[30.5,25],12,false);
   await run(browser,file,'xray',{...project,view:'xray'},part,12,true);

@@ -47,16 +47,6 @@ function unoArt(d,m,active){
  }
  return s;
 }
-function powerArt(d,x,y,positive,rot=0){
- const old=d.ed===2,cy=old?-1:-1.43,r=old?.75:.53,color=positive?colorMap.red:colorMap.blue;
- const [dx,dy]=turn([1,0],rot);
- // Keep polarity marks and the voltage readable when a rail runs sideways.
- const label=lettering(dx*(r+.18),dy*(r+.57),d.voltage,Math.min(.75,(dy?2.55:10)/Math.max(1,stringWidth(d.voltage,1))),ink,
-  dx===1?'start':dx===-1?'end':'middle',400,old?serif:sans);
- return lead([x,y],[x,cy])+line([x,y-.1],[x,cy],ink,.46,'butt')+line([x,y-.1],[x,cy],color,.35,'butt')+
-  at([x,cy],dot(0,0,r,color,old?'none':ink,.065)+line([-r*.63,0],[r*.63,0],'white',r*.24,'butt')+
-   (positive?line([0,-r*.63],[0,r*.63],'white',r*.24,'butt')+label:''),-rot*90);
-}
 // In the local frame, find the part of an edge actually covered by the
 // neighbor. This also handles staggered boards and opposite orientations.
 function overlapSpan(m,n,axis){
@@ -198,23 +188,13 @@ function liveContacts(d){
  const live=new Set();
  if(d.view!=='xray')return live;
  for(const p of d.items)for(const h of contacts(p))live.add(h.join());
- if(d.power)for(const m of d.boards)for(const [a,b] of supplyPins(m))live.add(boardPoint(m,[a,b]).join());
  return live;
-}
-function boardDetails(d,interactive=false){
- let s=seamArt(d);
- if(d.power&&d.view!=='parts')for(const m of d.boards)for(const [x,y,pos] of supplyPins(m)){
-  const area=worldRect(m,x-.4,-2.2,.8,2.2);
-  const blocked=d.boards.some(n=>n.id!==m.id&&over(bounds(n),area));
-  if(!blocked)s+=at(boardCorner(m),powerArt(d,x,y,pos,m.rot),(m.rot||0)*90,interactive?'data-board="'+m.id+'"':'');
- }
- return s;
 }
 function boardScene(d){
  const {x,y,w,h}=pageBox(d),live=liveContacts(d);
  let s=box(x,y,w,h,paperColor(d))+holeDefinition(d);
  for(const m of d.boards)s+=at(boardCorner(m),panelArt(d,m,live),(m.rot||0)*90);
- return s+boardDetails(d);
+ return s+seamArt(d);
 }
 // A two-lead off-board callout (Fig. 27-2). The words stay upright and the
 // two entry points follow the direction from each socket to the box.

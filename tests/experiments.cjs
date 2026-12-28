@@ -5,8 +5,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const source=['locale','model','boards','artwork','profiles','render','more','panels','experiments']
  .map(f=>fs.readFileSync(path.join(__dirname,'../src',f+'.js'),'utf8')).join('\n');
-const {bookExamples,workspace,socket,contacts,readProject,svgText,supplyPins,boardPoint,rotateBoard}=
- Function(source+'\nreturn {bookExamples,workspace,socket,contacts,readProject,svgText,supplyPins,boardPoint,rotateBoard}')();
+const {bookExamples,workspace,socket,contacts,readProject,svgText,rotateBoard}=
+ Function(source+'\nreturn {bookExamples,workspace,socket,contacts,readProject,svgText,rotateBoard}')();
 const schematics={
  delay:{
   voltage:'9VDC',values:{K1:'DPDT 9V',D1:'LED',R1:'470',S1:'SPDT',R2:'1K',VR1:'10K',Q1:'2N3904',C1:'1000μF'},
@@ -42,10 +42,10 @@ function connections(d){
   if(!strips.has(id))strips.set(id,new Set());
   return strips.get(id);
  };
- for(const m of d.boards)for(const [x,y,pos] of supplyPins(m))pin(boardPoint(m,[x,y])).add(pos?'+':'-');
  for(const p of d.items){
   const buses=contacts(p).map(pin);
-  if(p.type==='wire'){
+  if(p.type==='power')buses[0].add(p.polarity);
+  else if(p.type==='wire'){
    const [a,b]=buses;
    assert.notEqual(a,b,'Redundant jumper '+p.ref);
    for(const end of b)a.add(end);
@@ -57,13 +57,13 @@ function connections(d){
 assert.deepEqual(bookExamples.map(e=>e.id),Object.keys(schematics));
 for(const {id,create} of bookExamples){
  const d=create(),expected=schematics[id];
- assert.equal(d.voltage,expected.voltage);assert(d.power);
+ assert.deepEqual(d.items.filter(p=>p.type==='power').map(p=>[p.polarity,p.value]),[['+',expected.voltage],['-','']]);
  if(id==='amplifier'){
   assert.deepEqual(d.items.filter(p=>p.type==='electrolytic').map(p=>p.ref),['C5']);
   assert.deepEqual(d.items.filter(p=>p.type==='ceramic').map(p=>p.ref),['C1','C2','C3','C4']);
   assert.deepEqual(d.items.filter(p=>p.type==='chip').map(p=>p.count),[8,8]);
  }
- assert.deepEqual(Object.fromEntries(d.items.filter(p=>p.type!=='wire').map(p=>[p.ref,p.value])),expected.values);
+ assert.deepEqual(Object.fromEntries(d.items.filter(p=>!['wire','power'].includes(p.type)).map(p=>[p.ref,p.value])),expected.values);
  assert.deepEqual(readProject(JSON.parse(JSON.stringify(d))),d);
  const svg=fs.readFileSync(path.join(__dirname,'../docs/examples',id+'.svg'),'utf8');
  assert.equal(svg,svgText(d,true,'',24));

@@ -122,7 +122,6 @@ function boardInspector(){
  if(D.boards&&['core','single','rail'].includes(m.kind)&&!m.standard){
   s+=row(tr('孔位行数'),'<input type="number" data-field="moduleRows" value="'+m.rows+'" min="6" max="100">');
  }
- if(D.boards&&['single','rail'].includes(m.kind))s+=row(tr('电源接入点'),sw('supply',!!m.supply,tr('电源接入点')));
  s+='<div class="subtools"><button data-cmd="boards">'+icon('plus')+tr('添加板件')+'</button><button data-cmd="trash" class="danger" '+(d.boards.length===1?'disabled':'')+'>'+icon('trash')+tr('删除')+'</button></div></section>';
  return s;
 }
@@ -144,14 +143,6 @@ function moduleOption(key,v){
   return;
  }
  let modules;
- if(key==='supply'){
-  modules=d.boards.map(m=>{
-   if(m.id!==id)return m;
-   const q={...m};
-   if(v==='true')q.supply=true;else delete q.supply;
-   return q;
-  });
- }
  if(key==='moduleRows'){
   const rows=Number(v);
   if(!Number.isInteger(rows)||rows<6||rows>100){toast(tr('行数范围为 6 到 100'));inspect();return}
@@ -163,7 +154,6 @@ function moduleOption(key,v){
  }
  if(modules){
   const next={...d,boards:modules};
-  if(key==='supply'&&v==='true')next.power=true;
   if(!validLayout(next)||d.items.some(q=>!fitsModules(next,q))){
    toast(tr('行数会影响接缝或已连接的引脚'));inspect();return;
   }

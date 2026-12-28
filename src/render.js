@@ -17,7 +17,6 @@ function tracks(d){
  const active=new Set();
  const key=([x,y])=>isRail(x)?'rail'+x:(x<5?'A':'F')+y;
  d.items.forEach(p=>contacts(p).forEach(h=>active.add(key(h))));
- if(d.power)outer.forEach(x=>active.add('rail'+x));
  return h=>active.has(key(h));
 }
 function board(d){
@@ -54,17 +53,6 @@ function board(d){
   }
  }
  s+=path('M'+l+' '+d.rows+' V-1 H'+r+' V'+d.rows+(parts?'Z':''),'none',ink,old?.064:.079,'butt');
- if(d.power&&!parts){
-  const yy=old?-2:-2.43, R=old?.75:.53;
-  for(const cx of outer){
-   const x=pitchX(d,cx),pos=cx<0,color=pos?colorMap.red:colorMap.blue;
-   s+=lead([x,0],[x,yy])+line([x,-.1],[x,yy],ink,.46,'butt')+line([x,-.1],[x,yy],color,.35,'butt');
-   s+=dot(x,yy,R,color,old?'none':ink,.065);
-   s+=line([x-R*.63,yy],[x+R*.63,yy],'white',R*.24,'butt');
-   if(pos)s+=line([x,yy-R*.63],[x,yy+R*.63],'white',R*.24,'butt')+
-    lettering(x+R+.18,yy,d.voltage,Math.min(.75,10/Math.max(1,stringWidth(d.voltage,1))),ink,'start',400,old?serif:sans);
-  }
- }
  return s;
 }
 function lead(a,b){return line(a,b,ink,.32)+line(a,b,'white',.19)}
@@ -254,6 +242,7 @@ function transistorCenter(old,right){
 }
 function bodyOffset(d,p){
  if(p.body)return p.body;
+ if(isPower(p))return powerVector(p.rot,p.tilt||0,powerDefaults(d,p).length);
  if(p.type==='external'){
   const off=turn([-3.9,3.3],p.rot);
   if(d.boards)return off;
@@ -370,7 +359,37 @@ function textShape(p,str,d){
  const fs=p.size, bg=d.ed===2?'#fafa70':'#e0f4f6',w=stringWidth(str,fs)+.7;
  return (p.boxed?box(-w/2,-fs*.8,w,fs*1.6,bg,0,ink,.05):'')+lettering(0,0,str,fs,p.color==='black'?ink:colorMap[p.color]);
 }
+// The socket, round terminal and caption each have a separate drag target.
+// Polarity marks and voltage stay upright, including on rotated boards.
+function powerGeometry(d,p){
+ const a=project(d,p.a),delta=bodyOffset(d,p),tip=plus(a,delta);
+ return {a,tip,delta,r:d.ed===2?.75:.53};
+}
+function powerArt(d,p,hit){
+ const geometry=powerGeometry(d,p),{a,tip,delta,r}=geometry,[x,y]=tip;
+ const positive=p.polarity==='+',color=positive?colorMap.red:colorMap.blue;
+ const start=plus(a,scale(delta,Math.min(1,.1/(Math.hypot(...delta)||1))));
+ const mark=dot(x,y,r,color,d.ed===2?'none':ink,.065)+
+  line([x-r*.63,y],[x+r*.63,y],'white',r*.24,'butt')+
+  (positive?line([x,y-r*.63],[x,y+r*.63],'white',r*.24,'butt'):'');
+ const label=powerLabel(d,p,geometry);
+ const text=label?lettering(0,0,p.value,label.size,ink,label.anchor,400,d.ed===2?serif:sans):'';
+ return lead(a,tip)+line(start,tip,ink,.46,'butt')+line(start,tip,color,.35,'butt')+
+  (hit?line(a,tip,'transparent',.65)+'<g data-frame="true">'+mark+'</g>':mark)+
+  (label?at(label.pos,text,0,hit?'data-label="1"':''):'');
+}
+function powerLabel(d,p,geometry=powerGeometry(d,p)){
+ if(!p.value)return null;
+ const {tip,r}=geometry;
+ const [dx,dy]=turn([1,0],p.rot);
+ const pos=plus(tip,p.offset||[dx*(r+.18),dy*(r+.57)]);
+ const size=Math.min(.75,(dy?2.55:10)/Math.max(1,stringWidth(p.value,1)));
+ const width=stringWidth(p.value,size)*1.12;
+ const left=pos[0]-width*(1-dx)/2;
+ return {pos,size,anchor:dx===1?'start':dx===-1?'end':'middle',left,right:left+width};
+}
 function partArt(d,p,hit=false,rect=null){
+ if(isPower(p))return powerArt(d,p,hit);
  if(p.type==='text'){
   const b=rect||pageBox(d),[cx,cy]=project(d,p.a),odd=p.rot%2;
   const width=stringWidth(p.value,p.size)+.7, factor=Math.min(1,((odd?b.h:b.w)-.22)/width);
@@ -381,7 +400,7 @@ function partArt(d,p,hit=false,rect=null){
  return p.b?twoPin(d,p,hit):fixedPart(d,p);
 }
 function labelString(d,p){
- if(['wire','text','external'].includes(p.type))return '';
+ if(['wire','power','text','external'].includes(p.type))return '';
  let mode=p.lab||d.labels;
  if(mode==='auto')mode=d.view==='parts'||d.ed===3?'show':'hide';
  if(mode==='hide')return '';
@@ -446,7 +465,7 @@ function art(d){
  const rect=pageBox(d);
  let content=d.boards?boardScene(d):board(d), labels='';
  for(const p of d.items){
-  if(d.view==='parts'&&p.type==='wire')continue;
+  if(d.view==='parts'&&wireLike(p.type))continue;
   content+='<g>'+partArt(d,p,false,rect)+'</g>';
   const label=labelInfo(d,p,rect);
   if(label)labels+='<g>'+label.html+'</g>';

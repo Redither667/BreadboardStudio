@@ -16,7 +16,7 @@ function historyStep(back){
  const from=back?undoStack:redoStack,to=back?redoStack:undoStack;
  if(!from.length)return;
  to.push(snapshot());const prev=D,old=current();D=JSON.parse(from.pop());resetTool();
- if(old&&D.items.some(p=>p.id===old.id&&p.type===old.type)&&!(D.view==='parts'&&old.type==='wire'))selected=old.id;
+ if(old&&D.items.some(p=>p.id===old.id&&p.type===old.type)&&!(D.view==='parts'&&wireLike(old.type)))selected=old.id;
  persist();
  redraw(!!(D.boards||prev.boards)||D.rows!==prev.rows||D.rails!==prev.rails);
 }
@@ -67,7 +67,7 @@ function resetTool(next='select'){
 function chooseTool(next,model=''){
  resetTool(next);
  placingModel=model;
- if(next==='wire'&&D.view==='parts')change(()=>D.view='board');
+ if(wireLike(next)&&D.view==='parts')change(()=>D.view='board');
  feedback();inspect();refreshTools();
  $('inspector').scrollTop=0;closePanels();
 }
@@ -96,6 +96,7 @@ function feedback(extra=''){
    for(let i=1;i<pts.length-1;i++)s+=handle(pts[i],'via'+(i-1),2);
   }
   if(p.b)s+=handle(project(D,p.a),'a')+handle(project(D,p.b),'b');
+  else if(isPower(p))s+=handle(project(D,p.a),'a');
   else for(const h of contacts(p))s+=dot(...project(D,h),.21,'#e2fff388','#0d796b',.05);
  }
  s+=extra;
@@ -110,10 +111,27 @@ function boardFit(p){
  return fits(D,p)&&(D.boards||!p.via||p.via.every(h=>inside(project(D,h))));
 }
 function setOption(key,raw){
- if(['module','dock','supply','moduleRows','assemblyRails','boardRot','connectors'].includes(key)){moduleOption(key,raw);return}
+ if(['module','dock','moduleRows','assemblyRails','boardRot','connectors'].includes(key)){moduleOption(key,raw);return}
  if(key==='artwork'){changeArtwork(raw);return}
  const p=current();
- const v=['ed','rails','rows','size','count','positions','bits','bit'].includes(key)?Number(raw):['power','boxed','wide','socket'].includes(key)?raw==='true':raw;
+ const v=['ed','rails','rows','size','count','positions','bits','bit'].includes(key)?Number(raw):['boxed','wide','socket'].includes(key)?raw==='true':raw;
+ if(key==='powerMode'){powerTool.polarity=v;inspect();return}
+ if(key==='powerDirection'||key==='powerLength'){
+  const direction=key==='powerDirection';
+  const value=v==='auto'||v===''?null:Number(v);
+  if(!direction&&value!==null&&(!Number.isFinite(value)||value<.1||value>399)){
+   toast(tr('请输入 0.1 到 399 之间的孔距数'));inspect();return;
+  }
+  if(tool==='power'){
+   if(direction)powerTool.direction=value??'auto';
+   else powerTool.length=value;
+   inspect();return;
+  }
+  if(!p||!isPower(p))return;
+  const angle=direction?value??powerDefaults(D,p).angle:powerAngle(p);
+  const length=direction?(p.body&&Math.hypot(...p.body)||null):value;
+  change(()=>setPowerGeometry(p,angle,length));return;
+ }
  if(key==='wireColor'||key==='wireStyle'){
   if(key==='wireColor')wireColor=v;else wireStyle=v;
   inspect();return;
@@ -131,17 +149,29 @@ function setOption(key,raw){
   const out=D.items.find(q=>!fits(reduced,q)||q.via?.some(h=>h[1]>v-.1));
   if(out){toast(formatText(tr('{0} 会超出画板，请先移动该元件'),out.ref));inspect();return}
  }
- if(['ed','rails','view','marks','power','voltage','labels','rows','bg'].includes(key)){
+ if(['ed','rails','view','marks','labels','rows','bg'].includes(key)){
   const next={...D,[key]:v};
   const over=D.items.find(q=>q.body&&!fits(next,q));
   if(over){toast(formatText(tr('{0} 的主体会超出画板，请先调整位置'),over.ref));inspect();return}
   wireStart=null;waypoints=[];
-  if(key==='view'&&v==='parts'&&(tool==='wire'||p?.type==='wire'))resetTool();
+  if(key==='view'&&v==='parts'&&(wireLike(tool)||wireLike(p?.type)))resetTool();
   if(key==='rails'&&boardSelection)boardSelection=1;
-  change(()=>{D[key]=v},key==='rows'||key==='rails');
+  change(()=>{
+   // Loose ends use world coordinates, independent of the rail spacing.
+   if(key==='rails'&&!D.boards)for(const q of D.items)if(isPower(q)&&q.free)q.a=unproject(next,project(D,q.a)).map(round);
+   D[key]=v;
+  },key==='rows'||key==='rails');
   return;
  }
  if(!p)return;
+ if(key==='polarity'&&isPower(p)){
+  if(v!==p.polarity)change(()=>{
+   p.polarity=v;
+   if(v==='-'&&p.value===types.power[2])p.value='';
+   else if(v==='+'&&!p.value)p.value=types.power[2];
+  });
+  return;
+ }
  if(key==='scope'){bodyOnly=v==='body';inspect();cursor();return}
  if(key==='bit'){change(()=>p.bits^=1<<v);return}
  if(['count','positions','wide','preset'].includes(key)){
@@ -189,7 +219,8 @@ function route(a,b,style){
  if(style==='bend')return [unproject(D,[(x+X)/2,y]),unproject(D,[(x+X)/2,Y])];
  return [];
 }
-function placeCandidate(type,pos){
+function placeCandidate(type,pos,snap=true){
+ if(type==='power')return newPower(D,pos,powerTool,snap);
  const h=nearest(D,pos,!leadParts.includes(type));
  let p=makePart(D,type,h,null,{rot:placingRot,...preset(type,placingModel)});
  if(type==='text'){
@@ -249,8 +280,8 @@ function placeCandidate(type,pos){
  }
  p.a=best;return best?p:null;
 }
-function place(type,pos,repeat){
- const p=placeCandidate(type,pos);
+function place(type,pos,repeat,snap){
+ const p=placeCandidate(type,pos,snap);
  if(!p||!boardFit(p)){toast(tr('此处没有足够的孔位'));return}
  if(p.type==='text'){
   editName(tr('添加标注'),p.value,v=>{p.value=v;insert(p,repeat)},48);return;
@@ -261,17 +292,16 @@ function insert(p,repeat=false){
  if(!boardFit(p)){toast(tr('此处没有足够的孔位'));return}
  if(D.items.length>=1200){toast(tr('本图已达到 1200 项，请分图绘制'));return}
  const dup=occupied(p);
- change(()=>{D.items.push(p);if(!repeat){resetTool();selected=p.id}});
+ const before=snapshot();
+ D.items.push(p);
+ if(!repeat){resetTool();selected=p.id}
+ remember(before);
+ if(isPower(p))redrawAnchored();else redraw();
  $('inspector').scrollTop=0;
  if(dup)toast(pinName(dup,D)+' '+tr('已有引脚，当前为叠放绘制'));
 }
 function occupied(p){
  const used=new Set(D.items.filter(q=>p.id!==q.id).flatMap(q=>contacts(q).map(h=>h.join())));
- if(D.power&&D.view!=='parts'){
-  if(D.boards){
-   for(const m of D.boards)for(const [x,y] of supplyPins(m))used.add(boardPoint(m,[x,y]).join());
-  }else outer.forEach(x=>used.add([x,0].join()));
- }
  return contacts(p).find(h=>used.has(h.join()));
 }
 function translate(p,delta){
@@ -282,9 +312,10 @@ function translate(p,delta){
  if(p.via)q.via=p.via.map(move);
  return q;
 }
-function tryMove(p,delta){
+function tryMove(p,delta,snap){
  if(p.type==='text')return translate(p,delta.map(round));
  const target=plus(project(D,p.a),delta);
+ if(isPower(p))return positionPower(D,p,target,snap);
  // End pins remain on real holes while an entire object is moved.
  let best=null,score=Infinity;
  if(D.boards){
@@ -310,6 +341,10 @@ function tryMove(p,delta){
 function rotateCurrent(){
  if(boardSelection){turnSelection(1);return}
  const p=current();
+ if(!p&&tool==='power'){
+  powerTool.direction=((powerTool.direction==='auto'?0:powerTool.direction)+90)%360;
+  inspect();toast(formatText(tr('放置角度 {0}°'),powerTool.direction),950);return;
+ }
  if(!p){if(types[tool]){placingRot=(placingRot+1)%4;toast(formatText(tr('放置角度 {0}°'),placingRot*90),950)}return}
  const q=clone(p);
  q.rot=(p.rot+1)%4;
@@ -319,7 +354,7 @@ function rotateCurrent(){
  }
  if(p.offset)q.offset=turn(p.offset,1);
  if(p.body)q.body=turn(p.body,1);
- if(!p.b&&p.type!=='text'){
+ if(!p.b&&p.type!=='text'&&!isPower(p)){
   const oldCenter=center(D,p),newCenter=center(D,q);
   q.a=plus(q.a,minus(oldCenter,newCenter).map(Math.round)).map(round);
  }
@@ -343,7 +378,7 @@ function duplicate(){
  q.id=base.id;q.ref=base.ref;
  let result=null;
  for(let i=1;i<(D.boards?100:D.rows)&&!result;i++)for(const shift of [[0,i],[0,-i],[i,0],[-i,0]]){
-  const placed=translate(q,shift);if(boardFit(placed)&&!occupied(placed)&&(!D.boards||p.type==='text'||groupOf(D,socket(D,p.a).m.id).has(socket(D,placed.a).m.id))){result=placed;break}
+  const placed=translate(q,shift);if(boardFit(placed)&&!occupied(placed)&&(!D.boards||unpinned(p)||groupOf(D,socket(D,p.a).m.id).has(socket(D,placed.a).m.id))){result=placed;break}
  }
  if(result)insert(result);else toast(tr('没有足够的空孔位用于复制'));
 }
@@ -399,8 +434,13 @@ function grab(e,kind,extra={}){
  if(e.target instanceof Element&&e.target.isConnected)e.target.setPointerCapture?.(e.pointerId);
  e.preventDefault();
 }
+function canPlace(e,pos){
+ if(tool!=='power')return inside(pos);
+ const r=$stage.getBoundingClientRect();
+ return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+}
 function preview(e,pos,h=null){
- if(!inside(pos)){feedback();return}
+ if(!canPlace(e,pos)){feedback();return}
  if(tool==='wire'){
   h??=nearest(D,pos);
   if(D.boards&&dist(h,pos)>1.15&&!wireStart){feedback();return}
@@ -411,7 +451,7 @@ function preview(e,pos,h=null){
   feedback('<g opacity=".78">'+cablePart+'</g>'+ring(wireStart)+ring(h));return;
  }
  if(!types[tool])return;
- const p=placeCandidate(tool,pos);
+ const p=placeCandidate(tool,pos,!e.altKey);
  if(!p||!fits(D,p)){feedback();return}
  feedback('<g opacity=".77">'+partArt(D,p)+'</g>'+contacts(p).map(h=>ring(h)).join(''));
 }
@@ -440,7 +480,7 @@ $stage.addEventListener('pointerdown',e=>{
  closePanels();
  const pos=loc(e);
  if(space||tool==='hand'||e.button===1){grab(e,'pan',{origin:pan});cursor();return}
- if(!inside(pos)){if(tool==='select')pick(null);return}
+ if(!canPlace(e,pos)){if(tool==='select')pick(null);return}
  if(tool==='wire'){
   const h=nearest(D,pos);
   if(D.boards&&dist(h,pos)>1.15&&!(wireStart&&e.shiftKey)){toast(tr('请靠近孔位接线'));return}
@@ -452,7 +492,7 @@ $stage.addEventListener('pointerdown',e=>{
   }else{wireStart=h;waypoints=[];grab(e,'wire');feedback(ring(h));cursor()}
   return;
  }
- if(tool!=='select'){place(tool,pos,e.shiftKey);return}
+ if(tool!=='select'){place(tool,pos,e.shiftKey,!e.altKey);return}
  const obj=e.target.closest('[data-part]'),ctrl=e.target.closest('[data-handle]');
  if(!obj&&!ctrl){startBoardDrag(e,pos);return}
  const handleKey=ctrl?.dataset.handle;
@@ -464,10 +504,10 @@ $stage.addEventListener('pointerdown',e=>{
   }
   lastBend={id:p.id,key:handleKey,at:performance.now()};
  }else lastBend=null;
- const isLabel=obj?.hasAttribute('data-label');
- const adjustBody=movableBody(p)&&(bodyOnly||e.altKey||e.target.closest('[data-frame]'));
+ const isLabel=e.target.closest('[data-label]');
+ const adjustBody=movableBody(p)&&(bodyOnly||e.altKey&&!isPower(p)||e.target.closest('[data-frame]'));
  const kind=handleKey?'handle':isLabel?'label':adjustBody?'body':'move';
- const info=isLabel?labelInfo(D,p):null;
+ const info=isLabel?(isPower(p)?powerLabel(D,p):labelInfo(D,p)):null;
  grab(e,kind,{p,original:clone(p),before:snapshot(),handleKey,anchor:info?.pos});
 });
 function showPosition(value){
@@ -475,7 +515,7 @@ function showPosition(value){
  if(el.textContent!==value)el.textContent=value;
 }
 function hoverCanvas(e){
- const pos=loc(e),h=inside(pos)?nearest(D,pos):null;
+ const pos=loc(e),h=inside(pos)&&!(tool==='power'&&e.altKey)?nearest(D,pos):null;
  showPosition(h&&dist(project(D,h),pos)<.66?pinName(h,D):'');
  if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
 }
@@ -486,7 +526,7 @@ window.addEventListener('pointermove',e=>{
  const g=drag;
  if(!g){
   if(!$stage.contains(e.target))return;
-  hoverPoint={clientX:e.clientX,clientY:e.clientY};
+  hoverPoint={clientX:e.clientX,clientY:e.clientY,altKey:e.altKey};
   if(!viewFrame)hoverCanvas(e);
   return;
  }
@@ -506,10 +546,10 @@ function moveDrag(g,e){
  const delta=[e.clientX-g.x,e.clientY-g.y];
  if(g.kind==='board'){previewBoard(g,delta,e.altKey);return}
  if(g.kind==='pan'){pan=plus(g.origin,delta);setPosition();return}
- const pos=loc(e),onPaper=inside(pos);
+ const pos=loc(e);
  if(g.kind==='palette'||g.kind==='wire'){
   const f=$('floating');
-  if(g.kind==='palette'&&!onPaper){
+  if(g.kind==='palette'&&!canPlace(e,pos)){
    f.textContent=toolTitle();Object.assign(f.style,{display:'block',left:(e.clientX-$stage.getBoundingClientRect().left+13)+'px',top:(e.clientY-$stage.getBoundingClientRect().top-10)+'px'});
   }else f.style.display='none';
   preview(e,pos);return;
@@ -517,7 +557,12 @@ function moveDrag(g,e){
  const {p,original,handleKey}=g;
  let q={...original},extra='';
  if(g.kind==='handle'){
-  if(handleKey==='a'||handleKey==='b'){
+  if(isPower(original)){
+   q=positionPower(D,original,pos,!e.altKey);
+   q.body=minus(powerGeometry(D,original).tip,project(D,q.a)).map(round);
+   if(!q.free)extra=ring(q.a);
+   showPosition(q.free?tr('自由放置，未连接孔位'):pinName(q.a,D));
+  }else if(handleKey==='a'||handleKey==='b'){
    q[handleKey]=nearest(D,pos);extra=ring(q[handleKey]);
    if(original.body||original.type==='external')q.body=minus(plus(center(D,original),bodyOffset(D,original)),center(D,q)).map(round);
    if(D.boards){
@@ -536,19 +581,27 @@ function moveDrag(g,e){
   }
  }else if(g.kind==='body'){
   q.body=plus(bodyOffset(D,original),minus(pos,g.start)).map(round);
+  if(isPower(q)){
+   // Only swinging the symbol reorients its caption. Reconnecting the
+   // white endpoint keeps both the symbol and the label stationary.
+   const [x,y]=q.body;
+   q.rot=Math.abs(x)>Math.abs(y)?(x>0?1:3):(y>0?2:0);
+  }
  }else if(g.kind==='label'){
-  q.offset=minus(plus(g.anchor,minus(pos,g.start)),center(D,p)).map(round);
- }else q=tryMove(original,minus(pos,g.start));
+  const origin=isPower(p)?powerGeometry(D,p).tip:center(D,p);
+  q.offset=minus(plus(g.anchor,minus(pos,g.start)),origin).map(round);
+ }else q=tryMove(original,minus(pos,g.start),!e.altKey);
  if(D.boards&&g.kind==='move'&&!q){
   if(!g.invalid){g.invalid=true;Object.assign(p,original);canvas.edit(D,p);feedback()}
   return;
  }
  if(q&&boardFit(q)){
-  if(!g.invalid&&g.kind==='move'&&eq(p.a,q.a))return;
+  if(!g.invalid&&g.kind==='move'&&eq(p.a,q.a)&&p.free===q.free)return;
   g.invalid=false;
   Object.assign(p,q);
+  if(isPower(p)&&p.body)delete p.tilt;
   canvas.edit(D,p);feedback(extra);
-  if(g.kind==='move'&&p.type!=='text')showPosition(pinName(p.a,D));
+  if(g.kind==='move'&&p.type!=='text')showPosition(p.free?tr('自由放置，未连接孔位'):pinName(p.a,D));
  }
 }
 function finishDrag(e,canceled=false){
@@ -565,9 +618,9 @@ function finishDrag(e,canceled=false){
  }
  if(g.kind==='board'){finishBoard(g);cursor();return}
  if(g.kind==='palette'){
-  if(g.moved&&inside(pos)){
+  if(g.moved&&canPlace(e,pos)){
    if(g.type==='wire'){const h=nearest(D,pos);if(!D.boards||dist(pos,h)<1.15){wireStart=h;feedback(ring(wireStart))}}
-   else place(g.type,pos,e.shiftKey);
+   else place(g.type,pos,e.shiftKey,!e.altKey);
   }
  }else if(g.kind==='wire'){
   if(g.moved&&inside(pos)&&(!D.boards||dist(nearest(D,pos),pos)<1.15)&&!eq(nearest(D,pos),wireStart))endWire(nearest(D,pos),e.shiftKey);
@@ -709,7 +762,7 @@ document.addEventListener('keydown',e=>{
    return;
   }
   for(let m=1;m<=4;m++){
-   const q=translate(p,scale(dir,p.type==='text'?m*.1:m));
+   const q=translate(p,scale(dir,unpinned(p)?m*.1:m));
    if(boardFit(q)){change(()=>Object.assign(p,q));break}
   }
  }
@@ -904,6 +957,7 @@ function bomDialog(){
   if(p.type==='text')continue;
   const name=tr(types[p.type][0]);
   let value=(['wire','led','lightbar'].includes(p.type)?colorLabel(p.color)+' ':'')+p.value;
+  if(isPower(p))value=[tr(p.polarity==='+'?'正极':'负极'),p.value].filter(Boolean).join(' ');
   if(p.type==='chip')value+=' DIP-'+p.count+(p.wide?' · 15.24 mm':'');
   if(p.type==='dipswitch')value+=' × '+p.count;
   if(p.type==='header')value+=' · '+tr(p.socket?'排母':'排针')+' 1×'+p.count;
@@ -918,7 +972,7 @@ function bomDialog(){
  });
 }
 function helpDialog(){
- const lines=[[tr('添加板件'),tr('新板默认无接头。只要有一侧无接头，长短不同的板件也能错开拼接。可在板件属性中开启公母接头。')],[tr('拼接与拆卸'),tr('选中板件按 R 顺时针旋转 90°，也可直接选择朝向。双方都开启接头时，板件须等长，整边对齐且公榫对准母槽。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
+ const lines=[[tr('添加板件'),tr('新板默认无接头。只要有一侧无接头，长短不同的板件也能错开拼接。可在板件属性中开启公母接头。')],[tr('拼接与拆卸'),tr('选中板件按 R 顺时针旋转 90°，也可直接选择朝向。双方都开启接头时，板件须等长，整边对齐且公榫对准母槽。拼接不连通铜条。')],[tr('跨板连线'),tr('独立板件之间可连接跳线、扬声器、蜂鸣器、电池和外接元件。小型元件只能装在同一块板或已拼接的板上。')],[tr('外接元件'),tr('拖动方框可单独移动，双击编辑文字，竖线可换行。')],[tr('放置元件'),tr('从元件库拖到孔位，或先选元件再点击。按住 Shift 点击可连续放置。')],[tr('电源线'),tr('选择方向和长度，或拖动圆头。默认长度随版式和孔位调整。')+' '+tr('放到孔位会自动吸附，也可以放在空白处。按住 ⌥ / Alt 可关闭吸附。')+' '+tr('拖动圆头调整方向和长度，拖动白点改接，拖动线身整体移动。')],[tr('绘制跳线 W'),tr('点击起点、终点，途中按住 Shift 点击可设折点。选中线后拖动白点调整，双击实心折点删除。')],[tr('编辑 V'),tr('单击选择，拖动引脚或标签。双击元件编辑参数。方向键移动，R 旋转，Delete 删除。')],[tr('移动主体'),tr('按住 ⌥ / Alt 拖动，或将「拖动范围」改为「仅主体」，引脚插孔保持固定。方向键微调，点击「复位主体」恢复自动位置。')],[tr('芯片缺口'),tr('每颗芯片默认使用浅缺口，选中后可改为深缺口。')],[tr('电容尺寸'),tr('按容量分小、中、大。陶瓷电容的两处分界为 10 nF 和 100 nF，电解电容为 10 μF 和 100 μF。可在右侧手动选定尺寸。')],[tr('文字 T'),tr('点击画布添加文字，选中后可改字号、颜色和底框。')],[tr('查看 1 / 2 / 3'),tr('切换接线、透视和取值图。用右侧设置来切换画法和轨道数量。')],[tr('平移与缩放'),tr('在 Mac 触控板上双指滑动平移，捏合缩放。按住空格拖动也可平移。按住 ⌘ 或 Ctrl 滚动缩放，按 0 适合窗口。')],[tr('文件与撤销'),tr('⌘ / Ctrl + S 保存，O 打开，D 复制，Z 撤销，Shift + Z 重做。Esc 结束当前工具。')]];
  const scroll=row(tr('滚动操作'),choose('scrollMode',scrollMode,[['auto',tr('自动')],['pan',tr('触控板平移')],['zoom',tr('鼠标滚轮缩放')]]));
  dialog(tr('操作指南'),scroll+'<div class="guide">'+lines.map(r=>'<b>'+r[0]+'</b><span>'+r[1]+'</span>').join('')+'</div><p class="note">'+tr('透视图显示插入引脚的铜条，电源轨按纵向连续绘制。工坊用于绘制插图，不模拟电路。草稿保存在本浏览器，移动文件前请导出工程。')+'</p>');
  $dialog.querySelector('[data-field="scrollMode"]').onchange=e=>{

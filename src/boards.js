@@ -69,6 +69,7 @@ function extent(modules){
 function paperBounds(d){
  let {x,y,r,b}=extent(d.boards);
  for(const p of d.items){
+  if(isPower(p))continue;
   const free=p.via||[];
   const anchors=p.type==='text'?[p.a]:p.type==='external'||p.body?[plus(center(d,p),bodyOffset(d,p))]:[];
   for(const h of [...free,...anchors]){
@@ -262,10 +263,10 @@ function nearestSocket(d,pos,main=false,allowed=null){
 }
 function fitsModules(d,p){
  const free=h=>h.every(v=>Number.isFinite(v)&&Math.abs(v)<4096);
- if(p.type==='text')return free(p.a);
  if(p.b&&eq(p.a,p.b)||p.body&&!free(p.body)||p.via&&!p.via.every(free))return false;
+ if(unpinned(p))return free(p.a);
  const pins=contacts(p).map(h=>socket(d,h));
- if(!pins.length||pins.some(q=>!q||(!p.b&&!q.main)))return false;
+ if(!pins.length||pins.some(q=>!q||(!p.b&&!isPower(p)&&!q.main)))return false;
  if(bridgeTypes.includes(p.type))return true;
  const group=groupOf(d,pins[0].m.id);
  return pins.every(pin=>group.has(pin.m.id));
@@ -300,7 +301,7 @@ function readModules(d,obj,bad){
   }
   if(src.right){if(!isStrip(m))bad();m.right=true}
   if(src.shared){if(!isStrip(m)||m.profile)bad();m.shared=true}
-  if(src.supply){if(!['single','rail'].includes(kind))bad();m.supply=true}
+  if(src.supply&&!['single','rail'].includes(kind))bad();
   return m;
  });
  for(const j of obj.joints){
@@ -309,17 +310,16 @@ function readModules(d,obj,bad){
  }
  if(!validLayout(d))bad();
 }
-function addModule(d,kind,x,y,rows,standard=false,supply=false){
+function addModule(d,kind,x,y,rows,standard=false){
  const id=Math.max(0,...d.boards.map(m=>m.id))+1;
  const unit=(id,kind,x,y)=>({id,kind,x:round(x),y:round(y),rows,
   ...(standard?{standard:true,profile:'bb'}:kind==='rail'?{profile:'grid'}:{})});
- const powered=supply?{supply:true}:{};
  if(kind==='dual'){
   const {rail,core}=standard?boardSpecs[rows]:{rail:4,core:14};
-  d.boards=[...d.boards,unit(id,'core',x+rail,y),{...unit(id+1,'rail',x,y),...powered},
-   {...unit(id+2,'rail',x+rail+core,y),right:true,...powered}];
+  d.boards=[...d.boards,unit(id,'core',x+rail,y),unit(id+1,'rail',x,y),
+   {...unit(id+2,'rail',x+rail+core,y),right:true}];
   d.joints=[...d.joints,[id,id+1],[id,id+2]];
- }else d.boards=[...d.boards,{...unit(id,kind,x,y),...powered}];
+ }else d.boards=[...d.boards,unit(id,kind,x,y)];
  return id;
 }
 // Convert only on a structural edit. Rendering and saving an old project
@@ -334,17 +334,23 @@ function workspace(source){
   if(p.via)p.via=p.via.map(h=>project(source,h));
  }
  d.version=2;d.boards=[];d.joints=[];
- addModule(d,d.rails===2?'dual':'single',d.rails===2?-5.5:-3,-1,d.rows,false,true);
+ addModule(d,d.rails===2?'dual':'single',d.rails===2?-5.5:-3,-1,d.rows);
  return d;
 }
 function moduleAt(d,[x,y]){
  return d.boards.find(m=>physicalRegions(m).some(q=>x>=q.x&&x<=q.r&&y>=q.y&&y<=q.b));
 }
-function supplyPins(m){
- if(!m.supply)return [];
- if(m.kind==='single')return [[1,1,true],[16,1,false]];
- const [x,y]=railOrigin(m);
- return [[x+(m.right?1:0),y,!m.right]];
+function importSupplies(d,modules,value){
+ for(const source of modules){
+  if(!source.supply)continue;
+  const m=byId(d,source.id),rot=m.rot||0;
+  const [x,y]=railOrigin(m);
+  const pins=m.kind==='single'?[[1,1,true],[16,1,false]]:[[x+(m.right?1:0),y,!m.right]];
+  for(const [cx,cy,pos] of pins){
+   const part=makePart(d,'power',boardPoint(m,[cx,cy]),null,{rot,polarity:pos?'+':'-',value:pos?value:''});
+   d.items.push(part);
+  }
+ }
 }
 // A field arriving on the narrow edge of a mounted rail needs half a
 // pitch of additional clearance. The rail contacts stay on their original
@@ -403,7 +409,7 @@ function relocate(d,ids,delta,joint=null,preview=false){
  const next={...d,boards,joints:joint?[...d.joints,joint]:d.joints};
  if(!validLayout(next))return null;
  next.items=d.items.map(p=>{
-  if(p.type==='text')return ids.has(moduleAt(d,p.a)?.id)?{...p,a:move(p.a)}:p;
+  if(unpinned(p))return ids.has(moduleAt(d,p.a)?.id)?{...p,a:move(p.a)}:p;
   const shift=h=>{
    const v=moving(h)?delta:[0,0];
    return stripId&&socket(d,h).m.id===stripId?plus(v,boardVector(byId(d,stripId),[inset,0])):v;
@@ -441,7 +447,7 @@ function upgradeRailSpacing(d){
   return q;
  });
  if(!shifts.size)return d;
- const items=d.items.map(p=>p.type==='text'?p:repositionPart(d,p,h=>shifts.get(socket(d,h).m.id)||[0,0]));
+ const items=d.items.map(p=>unpinned(p)?p:repositionPart(d,p,h=>shifts.get(socket(d,h).m.id)||[0,0]));
  const next={...d,boards,items};
  return items.every(p=>fitsModules(next,p))?next:d;
 }
@@ -525,7 +531,7 @@ function rotateBoard(d,id,steps=1){
  if(!validLayout(next))return null;
  const moving=h=>ids.has(socket(d,h)?.m.id);
  next.items=d.items.map(p=>{
-  const a=p.type==='text'?ids.has(moduleAt(d,p.a)?.id):moving(p.a);
+  const a=unpinned(p)?ids.has(moduleAt(d,p.a)?.id):moving(p.a);
   const b=p.b?moving(p.b):a;
   if(!a&&!b)return p;
   if(a!==b)return repositionPart(d,p,h=>moving(h)?minus(rotate(h),h):[0,0]);
@@ -630,10 +636,10 @@ function createBoard(d,key,x,y,rows=d.rows,standardLength=false){
  const choice=moduleChoices.find(q=>q[0]===key);
  const dual=['half','full'].includes(key);
  const standard=dual||standardLength&&['core','rail'].includes(key)&&[30,63].includes(rows);
- return addModule(d,dual?'dual':key,x,y,choice[3]||rows,standard,!d.boards.length&&(dual||key==='single'));
+ return addModule(d,dual?'dual':key,x,y,choice[3]||rows,standard);
 }
 function freshBoard(key,rows=20){
- const d={...blank(),version:2,boards:[],joints:[],rows,power:false};
+ const d={...blank(),version:2,boards:[],joints:[],rows};
  createBoard(d,key,0,0);
  return d;
 }
@@ -693,15 +699,15 @@ function changeRails(d,unit,mode){
   }
   const conflict=d.items.find(p=>contacts(p).some(h=>shifts.get(h.join())===null));
   if(conflict)return {conflict};
-  next.boards.push(piece(id,'single',-1.5,left.supply||right.supply?{supply:true}:{}));
+  next.boards.push(piece(id,'single',-1.5));
  }else{
   for(const pin of socketsOf(core))if(!pin.main)shifts.set(pin.at.join(),boardVector(core,[pin.bus==='P0'?-2:2,0]));
-  const start=Math.max(...d.boards.map(q=>q.id))+1,feed=core.supply?{supply:true}:{};
-  next.boards.push(piece(id,'core',1.5),piece(start,'rail',-2.5,{profile:'grid',...feed}),
-   piece(start+1,'rail',15.5,{profile:'grid',right:true,...feed}));
+  const start=Math.max(...d.boards.map(q=>q.id))+1;
+  next.boards.push(piece(id,'core',1.5),piece(start,'rail',-2.5,{profile:'grid'}),
+   piece(start+1,'rail',15.5,{profile:'grid',right:true}));
   next.joints.push([id,start],[id,start+1]);
  }
- next.items=d.items.map(p=>p.type==='text'?p:repositionPart(d,p,h=>shifts.get(h.join())||[0,0]));
+ next.items=d.items.map(p=>unpinned(p)?p:repositionPart(d,p,h=>shifts.get(h.join())||[0,0]));
  if(next.boards.length===(mode===1?1:3))next.rails=mode;
  if(!validLayout(next)||next.items.some(p=>!fitsModules(next,p)))return {};
  return {next};

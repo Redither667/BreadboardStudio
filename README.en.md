@@ -38,6 +38,10 @@ Search for a model such as `LM741`, `74HC164` or `4067B`, or use **Presets** in 
 4. Press **R** to rotate, **T** to label, **1 / 2 / 3** to change views, **0** to fit and **Esc** to leave a tool. Hold Space to pan. The X-ray view treats rails as continuous. It highlights occupied strips without simulating the circuit.
 5. Click **Save** for a JSON project, **Export** for an editable SVG or a PNG, and **Parts list** for CSV. Drafts are local to your browser. Save a file before switching devices.
 
+Choose **Power lead** in the parts library and click a socket or empty space. Each click places one lead. Power rails and Arduino ground pins set the initial polarity. Hold Option / Alt to disable snapping. Drag the round symbol to adjust the length and direction, the white dot to reconnect, or the wire to move both ends. Select a lead to edit its polarity and label. Older projects and editable SVGs open with each supply symbol converted to a separate lead.
+
+Choose one of eight directions or click **Auto** in the center to use the socket position. Enter the length in hole pitches. Settings chosen before placement apply to new leads for this session. Editing a selected lead changes only that lead. **Default length** keeps its direction and adjusts the length for the style and socket.
+
 On a Mac trackpad, swipe with two fingers to pan and pinch to zoom around the pointer. You can also hold ⌘ or Ctrl and scroll to zoom. If a mouse wheel pans the canvas, choose **Help → Scrolling → Mouse wheel zoom**. This setting stays in your browser.
 
 Resistors, rectifier diodes, signal diodes and reed switches keep their full length. With adjacent holes, the body shifts to one side and the leads bend back to their holes. Choose **Leads → Always bent** to keep the bend at wider spacings. Use **Flip side** to clear nearby parts.
@@ -66,7 +70,7 @@ The two built-in styles are drawn in code and inspired by Charles Platt’s *Mak
 
 Import an optional local artwork JSON file via **Drawing style → Part artwork → Import**. Projects and artwork are processed in the browser. The JSON project does not include the artwork pack. Exported SVGs include the rendered shapes and project metadata.
 
-Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs`, `node tests/assemblies.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/browser.cjs`, `tests/boards.cjs`, `tests/gallery.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
+Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/model.cjs`, `node tests/assemblies.cjs`, `node tests/power.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/browser.cjs`, `tests/boards.cjs`, `tests/gallery.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
 
 Run `node tests/performance.cjs` to measure drag performance and verify that the editor reuses SVG elements. Pass a previous HTML build as the first argument for comparison.
 

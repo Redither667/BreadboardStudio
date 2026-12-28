@@ -43,7 +43,7 @@ function componentCatalog(){
 function leadComparison(){
  const width=936,height=216;
  const pictures=[2,3].map((ed,i)=>{
-  const d={...blank(),ed,rows:6,power:false,labels:'hide'};
+  const d={...blank(),ed,rows:6,labels:'hide'};
   for(const [type,x,side] of [['led',0,-1],['electrolytic',7,1],['ceramic',11,1]]){
    d.items.push(makePart(d,type,[x,1],[x,2],{side}));
   }
@@ -57,7 +57,7 @@ function leadComparison(){
 // Two pin counts in each view. Illustrated notches are independent of package size.
 function notchComparison(){
  const panels=['shallow','deep'].map((notch,i)=>{
-  const d={...blank(),rows:14,power:false,labels:'hide'};
+  const d={...blank(),rows:14,labels:'hide'};
   for(const [y,count,value] of [[0,8,'555'],[5,16,'4026B']]){
    d.items.push(makePart(d,'chip',[4,y],null,{count,value,notch}));
   }
@@ -70,7 +70,7 @@ function notchComparison(){
 }
 function bodyComparison(){
  const panels=['默认位置','主体向左下移动','主体移到右侧'].map((title,i)=>{
-  const d={...blank(),rows:6,power:false,labels:'hide'};
+  const d={...blank(),rows:6,labels:'hide'};
   const p=makePart(d,'transistor',[2,2]);
   if(i)p.body=i===1?[-2.42,.66]:[1.44,-.52];
   d.items.push(p);

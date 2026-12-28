@@ -16,7 +16,7 @@ const bookExamples=[
   hint:'沿绿色跳线，从音量电位器的滑动端追踪到 LM386 的 3 脚。'}
 ];
 function experiment(title,ed,rails,rows,voltage){
- const d={...blank(),title,ed,rails,rows,voltage};
+ const d=addPowerPair({...blank(),title,ed,rails,rows},voltage);
  const put=(type,a,b,props)=>d.items.push(makePart(d,type,a,b,props));
  const wire=(color,a,b,...via)=>put('wire',a,b,{color,via});
  const resistor=(value,a,b,offset)=>put('resistor',a,b,{value,offset});

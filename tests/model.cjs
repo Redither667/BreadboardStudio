@@ -45,7 +45,7 @@ for(const type of Object.keys(types)){
  }
 }
 for(const [r,code] of [['470Ω',[4,7,1]],['4.7K',[4,7,2]],['1 MΩ',[1,0,5]],['4k7',[4,7,2]],['0',[0]],['10',[1,0,0]],['3.3',[3,3,10]],['1.11K',null],['unknown',null]])assert.deepEqual(resistCode(r),code);
-for(const change of [{rows:1},{ed:4},{rails:-1},{items:[{type:'bogus'}]},{items:[{...sample(1).items[0],a:[-3,5]}]}])assert.throws(()=>readProject({...sample(0),...change}));
+for(const change of [{rows:1},{ed:4},{rails:-1},{items:[{type:'bogus'}]},{items:[{...sample(1).items.find(p=>p.type==='wire'),a:[-3,5]}]}])assert.throws(()=>readProject({...sample(0),...change}));
 console.log('OK',tests,'board combinations,',Object.keys(types).length,'tools, pin projection, resistor codes and import validation');
 const {microfarads,packageSize}=Function(source+'\nreturn {microfarads,packageSize}')();
 for(const [s,val] of [['0.01 μF',.01],['10 nF',.01],['100000pF',.1],['.47µF',.47],['10u',10],['4u7',4.7],['10微法',10],['0.1mF',100],['1e-4F',100],['100',100],['C2',null]])assert.equal(microfarads(s),val,s);
@@ -122,7 +122,7 @@ for(const type of Object.keys(types)){
    moved++;
   }
  }
- for(const body of [[1],[0,Infinity],[75,20]])assert.throws(()=>readProject({...d,items:[{...p,body}]}));
+ for(const body of [[1],[0,Infinity],type==='power'?[400,20]:[75,20]])assert.throws(()=>readProject({...d,items:[{...p,body}]}));
 }
 console.log('OK',moved,'independently positioned component bodies, saved contacts and orientation');
 const {parseArtwork,asLanguage}=Function(source+'\nreturn {parseArtwork,asLanguage}')();

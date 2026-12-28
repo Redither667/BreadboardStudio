@@ -135,6 +135,18 @@ kbd{display:inline-flex;align-items:center;justify-content:center;font:12px -app
 #total{color:#70817e;font-size:12px}
 .note{font-size:12px;color:var(--muted);line-height:1.65;margin:9px 0 0}
 .setup .note{margin-top:11px}
+.power-controls{display:grid;grid-template-columns:110px 1fr;gap:14px;margin-top:15px;font-size:12px;color:#485658}
+.power-controls small{font-size:11px;color:#647674;font-variant-numeric:tabular-nums}
+.power-directions{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;margin-top:7px;border-radius:8px;background:#eff3f2}
+.power-controls button{border-radius:5px;font-size:11px;padding:0;height:30px;color:#506662}
+.power-directions button{min-width:0}
+.power-directions svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;fill:none}
+.power-directions button:hover{background:white;color:var(--green)}
+.power-directions button[aria-pressed=true]{background:var(--green);color:white}
+.power-length{min-width:0}
+.power-length input{display:block;width:100%;margin-top:10px;font-variant-numeric:tabular-nums}
+.power-length button{margin-top:8px;width:100%;border:1px solid #dbe4e2;font-size:12px}
+.power-length button[aria-pressed=true]{background:#e9f5f1;border-color:#b8dcd2;color:var(--green)}
 .subtools{display:flex;gap:6px;margin-top:13px}
 .subtools button{border:1px solid #dfe6e4;padding:0;flex:1;height:30px;font-size:12px}
 .subtools svg{width:16px}

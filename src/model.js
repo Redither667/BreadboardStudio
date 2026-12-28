@@ -2,6 +2,7 @@
 // positions in pin pitches and map each contact to a unique module (boards.js).
 const types = {
  wire: ['跳线','W','',3,'导线 连接线 jumper wire'],
+ power: ['电源线','PS','9VDC',0,'供电 电源 正极 负极 地线 電源線 power supply lead voltage vcc gnd'],
  resistor: ['电阻','R','10K',4,'电阻器 resistor 色环'],
  led: ['发光二极管','D','LED',2,'led 灯'],
  diode: ['整流二极管','D','1N4001',4,'diode 整流'],
@@ -38,7 +39,10 @@ const types = {
 };
 const leadParts = Object.keys(types).filter(k=>types[k][3]);
 const floatingCases=['transistor','hall','encoder'];
-const movableBody=p=>floatingCases.includes(p.type)||(leadParts.includes(p.type)&&p.type!=='wire');
+const isPower=p=>p.type==='power';
+const unpinned=p=>p.type==='text'||isPower(p)&&p.free;
+const wireLike=type=>type==='wire'||type==='power';
+const movableBody=p=>isPower(p)||floatingCases.includes(p.type)||(leadParts.includes(p.type)&&p.type!=='wire');
 const dipWidth=p=>p.wide?6:3;
 const overGap=p=>['chip','relay','dipswitch','latch','pushbutton','opto'].includes(p.type);
 const colorMap={red:'#ed1e25',blue:'#4a71c1',green:'#4bbd3d',yellow:'#f8ec0c',orange:'#ff8c19',purple:'#ac60c4',black:'#41414a',white:'#ffffff',brown:'#8c3944'};
@@ -88,6 +92,7 @@ function nearest(d,pos,main=false){
 }
 function localPins(p){
  switch(p.type){
+  case 'power':return [[0,0]];
   case 'chip': return [...range(p.count/2).map(i=>[0,i]),...range(p.count/2).reverse().map(i=>[dipWidth(p),i])];
   case 'dipswitch':return range(p.count).flatMap(i=>[[0,i],[3,i]]);
   case 'header':return range(p.count).map(i=>[0,i]);
@@ -109,7 +114,7 @@ function localPins(p){
 }
 function contacts(p){
  if(p.b)return [p.a,p.b];
- if(p.type==='text')return [];
+ if(unpinned(p))return [];
  return localPins(p).map(pt=>plus(p.a,turn(pt,p.rot)).map(round));
 }
 function center(d,p){
@@ -119,21 +124,28 @@ function center(d,p){
 }
 function fits(d,p){
  if(d.boards)return fitsModules(d,p);
+ if(isPower(p)){
+  const valid=h=>h.every(v=>Number.isFinite(v)&&Math.abs(v)<400);
+  return (p.free?valid(p.a):isHole(d,p.a))&&(!p.body||valid(p.body));
+ }
  if(p.type==='text'){
   const [x,y]=p.a;return x>=-10&&x<=21&&y>=-4.5&&y<=d.rows+1.5;
  }
  if(p.b&&eq(p.a,p.b))return false;
  if(p.body){
-  const b=baseBox(d),[x,y]=plus(center(d,p),p.body);
+  const b=baseBox(d,true),[x,y]=plus(center(d,p),p.body);
   if(x<b.x||x>b.x+b.w||y<b.y||y>b.y+b.h)return false;
  }
  return contacts(p).every(h=>isHole(d,h)&&(p.b||!isRail(h[0])));
 }
-function baseBox(d){
+function baseBox(d,validateBody=false){
  if(d.boards)return paperBounds(d);
  const old=d.ed===2;
  const l=d.rails===2?-5:-3, r=11-l;
- const pad=old?2.35:1.94, top=d.power&&d.view!=='parts'?(old?-3.82:-4.26):-1.86;
+ // Removing, reordering or hiding a power lead must not invalidate another
+ // component previously positioned in the space above the board.
+ const headroom=validateBody||d.items.some(p=>isPower(p)?d.view!=='parts':p.body&&center(d,p)[1]+p.body[1]<-1.86);
+ const pad=old?2.35:1.94, top=headroom?(old?-3.82:-4.26):-1.86;
  const bottom=d.rows+(old?1.23:d.view==='parts'?.75:0);
  return {x:l-pad,y:top,w:r-l+2*pad,h:bottom-top,l,r};
 }
@@ -143,6 +155,16 @@ function pageBox(d){
  // and battery. Extend the paper without changing any socket coordinates.
  let x=b.x,y=b.y,r=x+b.w,end=y+b.h;
  for(const p of d.items){
+  if(isPower(p)&&d.view!=='parts'){
+   const geometry=powerGeometry(d,p),{a,tip,r:radius}=geometry,label=powerLabel(d,p,geometry);
+   x=Math.min(x,a[0]-.4,tip[0]-radius-.3);r=Math.max(r,a[0]+.4,tip[0]+radius+.3);
+   y=Math.min(y,a[1]-.4,tip[1]-radius-.3);end=Math.max(end,a[1]+.4,tip[1]+radius+.3);
+   if(label){
+    x=Math.min(x,label.left-.3);r=Math.max(r,label.right+.3);
+    y=Math.min(y,label.pos[1]-.75);end=Math.max(end,label.pos[1]+.75);
+   }
+   continue;
+  }
   const radius=caseClearance[p.type];
   if(!radius)continue;
   const [cx,cy]=plus(center(d,p),bodyOffset(d,p));
@@ -157,6 +179,7 @@ function makePart(d,type,a,b,props={}){
  const p={id:Math.max(0,...d.items.map(p=>p.id))+1,type,a,rot:0,ref:prefix+ix,value:types[type][2]};
  if(b)p.b=b;
  if(type==='wire')Object.assign(p,{color:'green',via:[]});
+ if(type==='power')Object.assign(p,{polarity:'+',free:false});
  if(type==='chip')Object.assign(p,{count:8,notch:'shallow'});
  if(type==='dipswitch'||type==='header')p.count=4;
  if(type==='dipswitch'||type==='toggle'||type==='pushbutton')p.bits=0;
@@ -167,12 +190,74 @@ function makePart(d,type,a,b,props={}){
  if(type==='text')Object.assign(p,{value:tr('标注'),color:'black',size:.85,boxed:true});
  return Object.assign(p,props);
 }
+// A loose power lead has a drawable end but no electrical contact.
+function positionPower(d,p,pos,snap=true){
+ const h=snap&&nearest(d,pos);
+ const free=!h||dist(project(d,h),pos)>.55;
+ return {...p,free,a:free?unproject(d,pos).map(round):h};
+}
+const powerPin=(d,p)=>d.boards&&!p.free?socket(d,p.a):null;
+const powerLength=(d,inset=1)=>round(inset+(d.ed===2?1:1.43));
+// First and last holes feed over the end of a rail. Elsewhere route
+// across its outer edge so the line doesn't obscure a column of sockets.
+function powerDefaults(d,p,pin=powerPin(d,p)){
+ let side=0,inset=1;
+ if(!p.free&&(!pin&&isRail(p.a[0])||pin?.bus.startsWith('P'))){
+  const m=pin?.m;
+  const [w,h]=m?localSize(m):[d.rails===2?21:17,d.rows+1];
+  const [x,y]=m?pin.local:[pitchX(d,p.a[0])+(w-11)/2,p.a[1]+1];
+  const right=m&&isStrip(m)?m.right:x>w/2;
+  const edge=m?.standard?railOrigin(m)[1]:1;
+  side=y<=edge?0:h-y<=edge+.001?2:right?1:3;
+  inset=[y,w-x,h-y,x][side];
+ }else if(pin?.m.kind==='uno'&&[1,20].includes(pin.local[0])){
+  side=pin.local[0]===1?3:1;
+ }
+ return {angle:((pin?.m.rot||0)+side)%4*90,length:powerLength(d,inset)};
+}
+// Clockwise from screen up. A fixed length is a regular draggable body
+// vector. In automatic mode only the angle within the quarter turn is
+// needed, so changing the edition can still adjust the lead length.
+function powerAngle(p){
+ if(p.body&&p.body.some(Boolean))return (Math.atan2(p.body[0],-p.body[1])*180/Math.PI+360)%360;
+ return (p.rot*90+(p.tilt||0)+360)%360;
+}
+function powerVector(rot,tilt,length){
+ const t=tilt*Math.PI/180;
+ return turn([length*Math.sin(t),-length*Math.cos(t)],rot).map(n=>Math.round(n*1e9)/1e9||0);
+}
+function setPowerGeometry(p,angle,length){
+ const quarter=Math.ceil((angle-45)/90),tilt=angle-quarter*90;
+ p.rot=(quarter+4)%4;
+ delete p.tilt;
+ delete p.body;
+ if(length!=null)p.body=powerVector(p.rot,tilt,length);
+ else if(Math.abs(tilt)>1e-8)p.tilt=tilt;
+}
+function newPower(d,pos,{polarity='auto',direction='auto',length=null}={},snap=true){
+ const p=positionPower(d,makePart(d,'power',pos,null),pos,snap);
+ const pin=powerPin(d,p);
+ const name=pin?.name||'';
+ const negative=pin?/^−|\bGND\b/.test(name):!p.free&&[-3,15].includes(p.a[0]);
+ p.polarity=polarity==='auto'?(negative?'-':'+'):polarity;
+ if(p.polarity==='-')p.value='';
+ else if(/\b5V$/.test(name))p.value='5V';
+ else if(name==='3V3')p.value='3.3V';
+ setPowerGeometry(p,direction==='auto'?powerDefaults(d,p,pin).angle:direction,length);
+ return p;
+}
+function addPowerPair(d,value=types.power[2]){
+ d.items.push(makePart(d,'power',[-4,0],null,{value}));
+ d.items.push(makePart(d,'power',[15,0],null,{polarity:'-',value:''}));
+ return d;
+}
 function blank(){
- return {format:'BreadboardStudio',version:1,title:'未命名电路',defaultTitle:true,ed:3,rails:2,rows:20,view:'board',bg:'blue',marks:'auto',power:true,voltage:'9VDC',labels:'auto',items:[]};
+ return {format:'BreadboardStudio',version:1,title:'未命名电路',defaultTitle:true,ed:3,rails:2,rows:20,view:'board',bg:'blue',marks:'auto',labels:'auto',items:[]};
 }
 function projectTitle(d){return d.defaultTitle?tr(d.title):d.title}
 function sample(n){
  const d=blank();
+ if(n)addPowerPair(d);
  const put=(kind,a,b,opts={})=>d.items.push(makePart(d,kind,a,b,opts));
  const w=(color,a,b,...via)=>put('wire',a,b,{color,via});
  const r=(value,a,b,offset)=>put('resistor',a,b,{value,offset});
@@ -218,7 +303,10 @@ function sample(n){
 }
 // A project file only supplies validated drawing data. SVG markup is never executed.
 function readProject(obj){
- if(obj?.format!=='BreadboardStudio'||![1,2].includes(obj.version)||!Array.isArray(obj.items)||obj.items.length>1200)throw Error(tr('请选择本工具保存的工程或 SVG 文件'));
+ // A full legacy file may gain up to two converted leads per module.
+ if(obj?.format!=='BreadboardStudio'||![1,2].includes(obj.version)||!Array.isArray(obj.items)||
+  obj.items.length>1200+2*maxModules||obj.items.length>1200&&obj.items.filter(p=>p?.type!=='power').length>1200)
+  throw Error(tr('请选择本工具保存的工程或 SVG 文件'));
  const bad=()=>{throw Error(tr('工程的孔位、元件或参数不合法，当前图纸未改变'))};
  const one=(v,allowed)=>allowed.includes(v)?v:bad();
  const str=(v,max=48)=>typeof v==='string'&&v.length<=max&&!/[\x00-\x1f]/.test(v)?v:bad();
@@ -226,7 +314,6 @@ function readProject(obj){
  const d=blank(); d.title=str(obj.title,64);d.defaultTitle=obj.defaultTitle===true; d.ed=one(obj.ed,[2,3]);d.rails=one(obj.rails,[1,2]);
  d.view=one(obj.view,['board','xray','parts']);d.bg=one(obj.bg,['blue','white','clear']);
  d.marks=one(obj.marks,['auto','on','off']);d.labels=one(obj.labels,['auto','show','hide','ref']);
- d.power=!!obj.power;d.voltage=str(obj.voltage,18);
  if(!Number.isInteger(obj.rows)||obj.rows<6||obj.rows>100)bad();d.rows=obj.rows;
  if(obj.version===2)readModules(d,obj,bad);
  for(const q of obj.items){
@@ -237,6 +324,14 @@ function readProject(obj){
    p.id=q.id;
   }
   p.rot=one(q.rot,[0,1,2,3]);p.ref=str(q.ref,16);p.value=str(q.value,48);
+  if(k==='power'){
+   p.polarity=one(q.polarity,['+','-']);
+   if(q.free!==undefined)p.free=one(q.free,[true,false]);
+   if(q.tilt!==undefined){
+    if(!Number.isFinite(q.tilt)||Math.abs(q.tilt)>45||q.body!==undefined)bad();
+    p.tilt=q.tilt;
+   }
+  }
   if(q.offset)p.offset=pt(q.offset);
   if(q.pack)p.pack=one(q.pack,['S','M','L']);
   if(q.mount)p.mount=one(q.mount,['bend']);
@@ -267,6 +362,17 @@ function readProject(obj){
   if(p.color)p.color=one(q.color,Object.keys(colorMap));
   if(k==='text'){p.boxed=!!q.boxed;p.size=one(q.size,[.65,.85,1,1.25,1.5])}
   if(!fits(d,p))bad();d.items.push(p);
+ }
+ // Older drawings generated the two symbols from board settings. Convert
+ // them once, before any rail migration moves their original sockets.
+ if(obj.power&&!d.items.some(isPower)){
+  const value=str(obj.voltage??types.power[2],18);
+  const count=d.items.length;
+  if(d.boards)importSupplies(d,obj.boards,value);
+  else addPowerPair(d,value);
+  // The old board artwork sat behind all of the user's components.
+  d.items.unshift(...d.items.splice(count));
+  if(!d.boards)d.items.forEach((p,i)=>p.id=i+1);
  }
  return d.boards?upgradeRailSpacing(d):d;
 }

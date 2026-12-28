@@ -52,7 +52,7 @@ const canvas=(()=>{
  function background(d,b,dragging=false){
   if(!d.boards){
    if(modules.size){sync(modules,boards,[]);put(details,'');put(stamp,'')}
-   const key=JSON.stringify([d.ed,d.rails,d.rows,d.view,d.bg,d.marks,d.power,d.voltage,b.x,b.y,b.w,b.h]);
+   const key=JSON.stringify([d.ed,d.rails,d.rows,d.view,d.bg,d.marks,b.x,b.y,b.w,b.h]);
    if(key!==singleKey||d.view==='xray')put(sheet,board(d));
    singleKey=key;
    return;
@@ -85,7 +85,7 @@ const canvas=(()=>{
    position(node,boardCorner(m),m.rot);
   }
   if(!dragging)sync(modules,boards,d.boards);
-  put(details,boardDetails(d,true));
+  put(details,seamArt(d));
  }
  function caption(d,p,b){
   const label=labelInfo(d,p,b);
@@ -104,7 +104,7 @@ const canvas=(()=>{
   const b=pageBox(d);
   put(paints,definitions());
   background(d,b);
-  const visible=d.view==='parts'?d.items.filter(p=>p.type!=='wire'):d.items;
+  const visible=d.view==='parts'?d.items.filter(p=>!wireLike(p.type)):d.items;
   for(const p of visible){
    renderPart(d,p,b);
    bodies.get(p.id).stretched=false;

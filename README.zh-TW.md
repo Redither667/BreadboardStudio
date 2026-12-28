@@ -38,6 +38,10 @@
 4. 按 **R** 旋轉、**T** 加文字、**1 / 2 / 3** 切換檢視模式。按住空白鍵平移，按 **0** 符合視窗，按 Esc 結束工具。透視圖會標示已插入接腳的銅條，電源軌沿縱向連通。工坊僅用於繪圖，沒有電路模擬功能。
 5. 按「儲存」下載 JSON 專案。「匯出」可產生能重新編輯的 SVG 或一般 PNG 圖片。「元件清單」可匯出 CSV。草稿只保存在此瀏覽器，換裝置前請儲存專案。
 
+從「常用元件」選擇**電源線**，點選任一插孔或空白處，每次放置一條。電源軌和 Arduino 的 GND 孔會自動辨識極性，按住 ⌥ / Alt 可關閉吸附。選取後可改極性和文字，拖曳圓頭調整方向和長度，拖曳白點改接，拖曳線身整體移動。舊專案和可編輯 SVG 裡的電源標記會自動轉換為獨立電源線。
+
+放置前可在右側選擇八個方向之一，或點選方向盤中央的「自動」，由孔位決定朝向。長度以孔距為單位，設定值會套用到本次開啟頁面期間後續放置的電源線。選取後只調整這一條。「預設長度」保留目前方向，依版式和孔位調整線長。
+
 使用 Mac 觸控式軌跡板時，以雙指滑動平移畫布，捏合時會以指標所在位置為中心縮放。按住 ⌘ 或 Ctrl 捲動也能縮放。若滑鼠滾輪被辨識為觸控式軌跡板，可在「操作指南」的「捲動操作」中選擇「滑鼠滾輪縮放」。偏好設定會保存在目前的瀏覽器。
 
 電阻、整流二極體、訊號二極體與磁簧開關的本體長度固定。接腳移到相鄰孔時，本體會移到一側，接腳彎回原孔。選「接腳配置 → 固定彎腳」可在拉開孔距後保留彎腳。按「翻到另一側」可避開其他元件。
@@ -66,7 +70,7 @@
 
 選擇「繪圖樣式 → 元件外觀 → 匯入外觀…」可載入本機外觀 JSON。專案與外觀都在瀏覽器內處理。JSON 專案不包含外觀包，匯出的 SVG 則包含已繪製的圖形及專案資料。
 
-執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs`、`node tests/assemblies.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
+執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/model.cjs`、`node tests/assemblies.cjs`、`node tests/power.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
 
 執行 `node tests/performance.cjs` 可量測拖曳效能並檢查 SVG 元素是否重複使用。也可在指令後加上舊版 HTML 的路徑來比較。
 

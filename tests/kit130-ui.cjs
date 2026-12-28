@@ -53,6 +53,9 @@ async function run(){
   await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.lastClip=t}}}));
   await page.goto(url.href);assert.equal(await $('#category').inputValue(),'130');
   await click('#addBoard');await shot('cards');
+  const stripes=root=>page.locator(root+' :is([stroke="#f673bf"],[stroke="#81d4f5"])').count();
+  for(const key of ['syb120','syb130'])assert.equal(await stripes('dialog [data-module="'+key+'"]'),0);
+  assert(await stripes('dialog [data-module="full"]')>0);
   assert.equal(await $('dialog [data-module="syb130"] .rail-spec').textContent(),'20 + 15 + 20');
   await page.selectOption('#newRails','split');
   assert.equal(await $('dialog [data-module="full"] .rail-spec').textContent(),'25 + 25');
@@ -71,6 +74,10 @@ async function run(){
   }
   await fresh('syb130');
   assert.deepEqual((await draft()).boards[0].cuts,[[4,7],[4,7]]);
+  assert.equal(await stripes('#drawing'),0);
+  await prop('marks','on');assert.equal(await stripes('#drawing'),6);
+  await prop('marks','auto');assert.equal(await stripes('#drawing'),0);
+  console.log('OK SYB preview and canvas stripes hidden by default, optional segmented stripes preserved');
   await shot('syb');await opt('railGap',5);
   assert.deepEqual((await draft()).boards[0].cuts,[[4,5,7],[4,5,7]]);
   await opt('railGap',5);

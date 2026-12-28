@@ -56,6 +56,8 @@
 
 [開啟書中元件清單](https://redither667.github.io/BreadboardStudio/?library=130&lang=zh-TW)。依王曉鵬編《麵包板電子製作130例》表 1-1-1、1-6-1 整理。可搜尋瓷片電容的 102–104 標記、MG45、9012 / 9013、4011 / 4013 / 4017 / 4069。另有 3 mm LED、六腳 4100 繼電器、四節 AA 電池盒、探針與觸摸電極。4100 的兩個 COM 接腳相通，實際腳位請核對手邊的元件。
 
+「電源軌色線」設為「跟隨版式」時，SYB-120 和 SYB-130 在兩種版式下都隱藏色線，保留 X、Y 標記和分段符號。選「顯示」可開啟色線。
+
 加入或選取板件，可切換電源軌分段與否。數字代表從軌道首孔起累計的孔數，每五孔可切換斷點。[SYB-130](https://szhenghongtong.en.made-in-china.com/product/MQkRanzUuYhX/China-Syb-130-760-Point-Solderless-Breadboard.html) 依圖 1-2-4 預設為 20 + 15 + 20 孔。[SYB-120](https://electropeak.com/bread-board-8-5-46-175mm) 與 [MB-102 類雙排板](https://www.handsontec.com/dataspecs/m102-830-bread-board.pdf) 預設不分段，分段時從 25 + 25 孔開始，可依實物調整。830 孔板沿用 BB830 尺寸。選取單側電源軌可獨立調整。原有專案的連續軌保留連通。
 
 電池以 2.54 mm 孔距為比例尺。[9V 電池](https://data.energizer.com/pdfs/522.pdf) 含接頭為 26.5 × 48.5 mm，[並排電池盒](https://www.adafruit.com/product/3859) 為 62.3 × 57 mm，[AA 電池](https://data.energizer.com/pdfs/E91NA0426.pdf) 直徑 14.5 mm、長 50.5 mm。新放置時主體排在板外，可拖曳外殼調整位置。

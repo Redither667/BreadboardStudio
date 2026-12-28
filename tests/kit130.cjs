@@ -31,9 +31,19 @@ for(const [key,n,split] of [['syb120',700,[25,25]],['syb130',760,[20,15,20]],['f
    for(const ed of [2,3])for(const marks of ['on','off','auto']){
     const art=panelArt({...d,ed,marks},m,new Set());
     assert.equal((art.match(/#62656a/g)||[]).length,4*(sizes.length-1));
+    const visible=marks==='on'||marks==='auto'&&ed===3&&!key.startsWith('syb');
+    for(const color of ed===3?['#f673bf','#81d4f5']:['#ed6977','#6da5e3']){
+     assert.equal(art.includes('stroke="'+color+'"'),visible,[key,mode,ed,marks,color].join(' '));
+    }
    }
   }
   const m=d.boards.find(hasRails),pins=socketsOf(m).filter(p=>p.bus.startsWith('P0'));
+  if(key.startsWith('syb'))for(const view of ['board','parts']){
+   const svg=marks=>svgText({...d,ed:3,view,marks});
+   assert.doesNotMatch(svg('auto'),/stroke="#(f673bf|81d4f5)"/);
+   assert.match(svg('on'),/stroke="#f673bf"/);
+   assert.match(svg('on'),/stroke="#81d4f5"/);
+  }
   d.items.push(makePart(d,'wire',pins[0].at,pins.at(-1).at));
   let next=d;
   for(let i=0;i<4;i++){

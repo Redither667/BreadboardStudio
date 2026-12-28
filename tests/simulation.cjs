@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('node:assert/strict');
-const src=['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels','experiments','simulation'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n');
+const src=['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels','experiments','sim-devices','simulation'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n');
 const {simReference,rotateBoard,withCuts,sample,simulationExample,makeSimulation,readProject,workspace,makePart}=Function(src+'\nreturn {simReference,rotateBoard,withCuts,sample,simulationExample,makeSimulation,readProject,workspace,makePart}')();
 const near=(a,b,epsilon=1e-9)=>assert(Math.abs(a-b)<epsilon,a+' != '+b);
 const part=(d,ref)=>d.items.find(p=>p.ref===ref);
@@ -138,7 +138,7 @@ for(const sim of [{watts:0},{volts:5},{watts:Infinity},{watts:-1},{heat:.5},{},{
  r.value='0';assert.throws(()=>makeSimulation(d),/短路/);
  r.type='wire';assert.throws(()=>makeSimulation(d),/短路/);
  part(d,'PS1').free=true;assert.throws(()=>makeSimulation(d),/PS1/);
- assert.throws(()=>makeSimulation(sample(2)),/Q1/);
+ const unknown=sample(2);part(unknown,'Q1').value='Unknown';assert.throws(()=>makeSimulation(unknown),/Q1/);
 }
 console.log('OK invalid ratings, missing contacts, shorts and unsupported models');
 // Check both the published test points and how the simulator interpolates them.

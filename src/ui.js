@@ -178,7 +178,7 @@ function cursor(){
 }
 const row=(label,html)=>'<div class="row"><span>'+label+'</span>'+html+'</div>';
 const field=(key,val,max=32,extra='')=>'<input data-field="'+key+'" value="'+esc(val)+'" maxlength="'+max+'" '+extra+'>';
-const choose=(key,value,opts)=>'<select aria-label="'+({preset:tr('型号预设'),wide:tr('两排间距'),positions:tr('开关位数'),socket:tr('接口形式'),scrollMode:tr('滚动操作'),artwork:tr('元件外观'),pack:tr('外壳尺寸'),mount:tr('引脚布局'),marks:tr('电源轨色线'),labels:tr('元件标签'),lab:tr('标签'),count:tr('引脚数'),notch:tr('缺口样式'),size:tr('字号')}[key]||key)+'" data-field="'+key+'">'+opts.map(([v,s])=>'<option value="'+v+'" '+(v===value?'selected':'')+'>'+s+'</option>').join('')+'</select>';
+const choose=(key,value,opts)=>'<select aria-label="'+({pinOrder:tr('引脚顺序'),preset:tr('型号预设'),wide:tr('两排间距'),positions:tr('开关位数'),socket:tr('接口形式'),scrollMode:tr('滚动操作'),artwork:tr('元件外观'),pack:tr('外壳尺寸'),mount:tr('引脚布局'),marks:tr('电源轨色线'),labels:tr('元件标签'),lab:tr('标签'),count:tr('引脚数'),notch:tr('缺口样式'),size:tr('字号')}[key]||key)+'" data-field="'+key+'">'+opts.map(([v,s])=>'<option value="'+v+'" '+(v===value?'selected':'')+'>'+s+'</option>').join('')+'</select>';
 const choices=(key,value,opts,extra='')=>'<div class="seg '+extra+'">'+opts.map(([v,s])=>'<button class="'+activate(v===value)+'" data-set="'+key+'" data-val="'+v+'" aria-pressed="'+(v===value)+'">'+s+'</button>').join('')+'</div>';
 const sw=(key,enabled,label)=>'<button class="toggle'+activate(enabled)+'" data-set="'+key+'" data-val="'+(!enabled)+'" aria-label="'+label+'" role="switch" aria-checked="'+!!enabled+'"></button>';
 const swatches=(key,val,opts=Object.keys(colorMap))=>'<div class="paints">'+opts.map(c=>'<button data-set="'+key+'" data-val="'+c+'" title="'+colorLabel(c)+'" class="paint'+activate(val===c)+'" aria-label="'+colorLabel(c)+'" style="background:'+colorMap[c]+'"></button>').join('')+'</div>';
@@ -251,12 +251,6 @@ function properties(p){
   const propName=({external:tr('框内文字'),text:tr('文字'),chip:tr('型号'),resistor:tr('阻值'),ceramic:tr('容量'),electrolytic:tr('容量'),trimmer:tr('阻值'),diode:tr('型号'),signal:tr('型号'),transistor:tr('型号'),phototransistor:tr('型号')})[t]||tr('参数');
   if(isBattery(p))s+='<p class="note">'+batteryMM[t].join(' × ')+' mm'+(t==='aaHolder'?' · AA Ø14.5 × 50.5 mm':'')+'</p>';
   if(t==='aaHolder')s+=row(tr('电池数量'),choices('cells',p.cells,[1,2,3,4].map(n=>[n,n])));
-  if(t==='transistor'){
-   const layout=transistorLayout(D,p);
-   if(layout)s+=row(tr('基极偏移'),choices('baseOffset',layout.offset,[[-2,'−2'],[-1,'−1'],[0,'0'],[1,'+1']]));
-   if(layout?.offset==null)s+='<p class="note">'+(layout?tr('自由布局。选择偏移值可将基极移回中线。'):tr('自由布局。发射极和集电极在同一行或列且相距两格时，可设置基极偏移。'))+'</p>';
-   if(/^S?901[23]$/i.test(p.value))s+='<p class="note">'+(p.value.endsWith('2')?'PNP':'NPN')+' · '+tr('平面朝前，按书中封装从左到右为 E、B、C。')+'</p>';
-  }
   if(t==='led')s+=row(tr('直径'),choices('mm',p.mm||5,[[3,'3 mm'],[5,'5 mm']]));
   if(kitValues[t]&&t!=='led'){
    const list=kitValues[t].map(([v])=>[v,kitTitle(t,v)]);
@@ -267,6 +261,19 @@ function properties(p){
    s+=row(tr('型号预设'),choose('preset',selected?.[0]||'',[['',tr('手动设置')],...bookModels[t].map(([v,n])=>[v,v+(n?' · '+n:'')])]));
   }
   s+=row(propName,field('value',p.value,48,'aria-label="'+propName+'"'));
+  if(t==='transistor'){
+   s+=row(tr('引脚顺序'),choose('pinOrder',p.pinOrder||'auto',[['auto',tr('自动')+' · '+bjtDefault(p)],...bjtOrders.map(code=>[code,code])]))+
+    '<div class="pinlist pin-order">'+contacts(p).map((h,i)=>'<div><span>'+bjtOrder(p)[i]+'</span><b>'+pinName(h,D)+'</b></div>').join('')+'</div>'+
+    '<p class="note">'+tr('请按厂商与封装核对脚序，改序不移动孔位。')+'</p>';
+   const ref=simReference(p);
+   if(ref.url)s+='<p class="note"><a href="'+esc(ref.url)+'" target="_blank" rel="noopener noreferrer">'+tr('参考')+' · '+esc(ref.name)+' · '+bjtDefault(p)+' ↗</a></p>';
+   else s+='<p class="note">'+tr('未识别型号，暂用 EBC 画图。请手动核对脚序，此型号暂不支持仿真。')+'</p>';
+   if(p.pinOrder)s+='<p class="note">'+tr('已手动指定脚序。改回自动即可跟随型号。')+'</p>';
+   const layout=baseLayout(D,p);
+   if(layout)s+=row(tr('基极偏移'),choices('baseOffset',layout.offset,[[-2,'−2'],[-1,'−1'],[0,'0'],[1,'+1']]));
+   if(layout?.offset==null)s+='<p class="note">'+(layout?tr('自由布局。选择偏移值可将基极移回中线。'):tr('自由布局。发射极和集电极在同一行或列且相距两格时，可设置基极偏移。'))+'</p>';
+   if(!p.pinOrder&&/^S?901[23]$/i.test(p.value))s+='<p class="note">'+(p.value.endsWith('2')?'PNP':'NPN')+' · '+tr('平面朝前，按书中封装从左到右为 E、B、C。')+'</p>';
+  }
   if(['ceramic','electrolytic'].includes(t)){
    const size=({S:tr('小'),M:tr('中'),L:tr('大')})[autoSize(p)];
    s+=row(tr('外壳尺寸'),choose('pack',p.pack||'auto',[['auto',tr('自动')+' · '+size],['S',tr('小')],['M',tr('中')],['L',tr('大')]]));
@@ -292,7 +299,7 @@ function properties(p){
     '<h3>'+tr('拨到 ON 的开关')+'</h3><div class="switchbank">'+range(p.count).map(i=>{
      const on=!!(p.bits&(1<<i));
      return '<button data-set="bit" data-val="'+i+'" aria-pressed="'+on+'" class="'+(on?'active':'')+'">'+(i+1)+'</button>';
-    }).join('')+'</div><p class="note">'+tr('点按编号切换拨杆位置，仅改变图示。')+'</p>';
+    }).join('')+'</div><p class="note">'+tr('点按编号切换拨杆位置，仿真时以此为初始状态。')+'</p>';
   }
   if(t==='toggle'||t==='pushbutton')s+=row(tr('开关状态'),choices('bits',p.bits,[[0,tr(t==='toggle'?'上拨':'松开')],[1,tr(t==='toggle'?'下拨':'按下')]]));
   if(t==='header')s+=row(tr('接口形式'),choose('socket',p.socket,[[false,tr('排针')],[true,tr('排母')]]))+row(tr('引脚数'),choose('count',p.count,range(40).map(i=>[i+1,i+1])));
@@ -319,7 +326,7 @@ function properties(p){
   s+='<div class="subtools"><button data-cmd="flip">'+icon('swap')+((polarized.includes(t)||['phototransistor','diode','signal'].includes(t))?tr('对调极性'):tr('对调引脚'))+'</button>'+
    (canTurn?'<button data-cmd="side">'+tr('翻到另一侧')+'</button>':'')+'</div>';
  }
- if(t!=='text'){
+ if(t!=='text'&&t!=='transistor'){
   const pins=contacts(p);
   const ends=t==='phototransistor'?['集电极','发射极']:polarized.includes(t)?['正极','负极']:['起点','终点'];
   const names=kitTerminals(p);

@@ -39,14 +39,22 @@ const logicPins={
  '4013':'Q1 /Q1 CP1 R1 D1 S1 VSS S2 D2 R2 CP2 /Q2 Q2 VDD',
  '4017':'Q5 Q1 Q0 Q2 Q6 Q7 Q3 VSS Q8 Q4 Q9 CO EN CP RST VDD',
  '4069':'A1 Y1 A2 Y2 A3 Y3 VSS Y4 A4 Y5 A5 Y6 A6 VDD',
+ '4026':'CP INH DEI DEO CO F G VSS D A E B C C_UNGATED RST VDD',
+ 'LM741':'OFFSET − + V− OFFSET OUT V+ NC',
+ 'LM386':'GAIN − + GND OUT VCC BYPASS GAIN',
+ 'LM339':'OUT2 OUT1 VCC −1 +1 −2 +2 −3 +3 −4 +4 GND OUT4 OUT3',
+ 'ULN2003':'IN1 IN2 IN3 IN4 IN5 IN6 IN7 GND COM OUT7 OUT6 OUT5 OUT4 OUT3 OUT2 OUT1',
  '555':'GND TRIG OUT RESET CTRL THR DIS VCC'
 };
-const transistorPins=['E','B','C'];
+
 function kitTerminals(p){
  if(p.type==='relay4100')return ['NC','NO','COIL 1','COIL 2','COM','COM'];
- if(p.type==='transistor')return transistorPins;
+ if(p.type==='transistor')return [...bjtOrder(p)];
+ if(p.type==='relay')return ['NO1','NO2','NC1','NC2','COM1','COM2','COIL 1','COIL 2'];
+ if(p.type==='regulator')return ['IN','GND','OUT'];
+ if(p.type==='display')return ['G','E','F','D','COM','COM','A','C','B','DP'];
  if(p.type==='chip'){
-  const id=p.value.toUpperCase().replace(/^CD(4011|4013|4017|4069)(?:U?B)?$/,'$1').replace(/^(?:NE555|KA555|MC1555)$/,'555');
+  const id=labChip(p);
   const names=Object.hasOwn(logicPins,id)&&logicPins[id].split(' ');
   if(names&&names.length===p.count)return names.map((n,i)=>(i+1)+' · '+n);
  }

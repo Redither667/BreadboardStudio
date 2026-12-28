@@ -77,7 +77,7 @@ async function check(){
   }
   console.log('OK 13 placements, style changes, lead orientation, DIP bits, header limits and switch states');
   await page.selectOption('#category','models');
-  assert.equal(await page.locator('#tiles .tile').count(),44);
+  assert.equal(await page.locator('#tiles .tile').count(),52);
   await page.selectOption('#category','all');
   await $('#query').fill('CD4067B');
   await place('[data-model="4067B"]',4,7);

@@ -208,10 +208,10 @@ function setOption(key,raw){
  if(key==='bit'){change(()=>p.bits^=1<<v);return}
  if(key==='cells'){change(()=>{p.cells=v;p.value=1.5*v+'V'});return}
  if(key==='baseOffset'){
-  const layout=transistorLayout(D,p);
+  const layout=baseLayout(D,p);
   if(!layout||!baseOffsets.includes(v))return;
-  const h=unproject(D,plus(project(D,p.a),turn([v,1],layout.rot))).map(round);
-  const next=moveTransistorPin(D,p,1,h);
+  const h=unproject(D,plus(project(D,layout.start),turn([v,1],layout.rot))).map(round);
+  const next=moveTransistorPin(D,p,layout.index,h);
   if(!boardFit(next)){toast(tr('此处没有足够的孔位'));return}
   change(()=>D.items[D.items.indexOf(p)]=next);return;
  }
@@ -243,7 +243,7 @@ function setOption(key,raw){
  change(()=>{
   if(key==='mount')delete p.body;
   if(key==='route')p.via=route(p.a,p.b,v);
-  else if(['lab','pack','mount'].includes(key)&&v==='auto')delete p[key];
+  else if(['lab','pack','mount','pinOrder'].includes(key)&&v==='auto')delete p[key];
   else p[key]=typeof v==='string'?v.trim():v;
   if(key==='color'&&p.type==='wire')wireColor=v;
  });
@@ -614,7 +614,7 @@ function showPosition(value){
 function hoverCanvas(e){
  const pos=loc(e),h=inside(pos)&&!(singleLead({type:tool})&&e.altKey)?nearest(D,pos):null;
  const key=e.target?.closest('[data-handle]')?.dataset.handle;
- const lead=key?.startsWith('pin')?transistorPins[Number(key.slice(3))]+' · ':'';
+ const lead=key?.startsWith('pin')&&current()?.type==='transistor'?bjtOrder(current())[Number(key.slice(3))]+' · ':'';
  showPosition(h&&dist(project(D,h),pos)<.66?lead+pinName(h,D):'');
  if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
 }
@@ -667,7 +667,7 @@ function moveDrag(g,e){
    g.p=D.items[D.items.indexOf(p)]=g.invalid?original:q;
    canvas.edit(D,g.p);
    feedback(g.invalid?dot(...point,.48,'#ab434331','#b83232',.1):ring(h));
-   showPosition(transistorPins[index]+' · '+(g.invalid?tr('无法连接'):pinName(h,D)));return;
+   showPosition(bjtOrder(original)[index]+' · '+(g.invalid?tr('无法连接'):pinName(h,D)));return;
   }
   if(singleLead(original)){
    q=positionPower(D,original,pos,!e.altKey);

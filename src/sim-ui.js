@@ -1,14 +1,39 @@
 // The live run owns a separate, read-only rendering of the drawing. The editor,
-// its camera and undo history are touched only by an explicit ratings save.
-const simExamples=['current','hold','overload','led','timer'];
+// its camera and undo history are touched only by explicit saves.
+const simExamples=['current','hold','overload','led','timer','transistors','delay','flyback','unprotected','alarm','counter','light-sound','amplifier','uno'];
+const simTips={
+ hold:'运行后断开 S1，观察 C1 的电压。',overload:'观察 R1 的功耗与额定功率。',led:'切换 S1，观察 LED 和电源电流。',
+ delay:'运行约 15 秒，观察 K1 吸合。将 S1 切到 2–3，观察释放过程。',
+ flyback:'用半理想模式闭合 S1，前进 0.1 秒再断开。比较有无续流二极管时 Q1 的耐压。',
+ alarm:'改变光照和温度，让 LM339 切换蜂鸣器。',
+ counter:'每次闭合 S1 计数一次。点击数码管可以查看点亮的段。',
+ 'light-sound':'运行后拖动光照滑块，观察扬声器频率。',
+ amplifier:'话筒输入为测试正弦波。运行约 2 秒后调节输入幅度或电位器。',
+ uno:'点击运行观察 D13。展开下方程序可修改闪烁间隔。'
+};
+function litSegments(d,p){
+ const {end,left,middle}=displayPaths;
+ const mark=s=>'<g data-segment="'+p.id+'" style="display:none">'+s+'</g>';
+ const lit=(d,x=1,y=1)=>mark(group('scale('+x+' '+y+')',path(d,'#fc361e','#ffe0b0',.06)));
+ const segments=lit(end)+lit(left,-1)+lit(left,-1,-1)+lit(end,1,-1)+lit(left,1,-1)+lit(left)+lit(middle);
+ return at(project(d,p.a),group('translate(2 3) skewX(-8)',segments)+mark(dot(3.85,5.4,.26,'#fc361e')),p.rot*90);
+}
 function simPicture(drawing){
  const d={...drawing,view:'board'},rect=pageBox(d);
  let s=d.boards?boardScene(d):board(d),labels='',marks='';
+ for(const m of d.boards||[])if(m.kind==='uno'){
+  s+='<g data-sim-item="0">'+at(boardCorner(m),box(0,0,...localSize(m),'transparent'),(m.rot||0)*90)+'</g>';
+ }
  for(const p of d.items){
   const pos=plus(center(d,p),movableBody(p)?bodyOffset(d,p):[0,0]);
   s+='<g data-sim-item="'+p.id+'">'+partArt(d,p,false,rect)+'</g>';
   const label=labelInfo(d,p,rect);
   if(label)labels+=label.html;
+  if(p.type==='display')marks+=litSegments(d,p);
+  if(isRelay(p)){
+   const arm=p.type==='relay'?'M0 4H1.26V1H.74L0 0M3 4H1.74V1H2.26L3 0':'M0 5H3V3.74L3 0';
+   marks+=at(project(d,p.a),path(arm,'none','#84ffbc',.16),p.rot*90,'data-contact="'+p.id+'" style="display:none"');
+  }
   if(simSwitch(p.type)||p.type==='led'||Object.keys(simDefaults(p)).length){
    marks+=at(pos,'<g data-fault="'+p.id+'" style="display:none">'+dot(0,0,.62,'#b43d24','white',.09)+
     path('M-.23 -.23L.23 .23M-.23 .23L.23 -.23','none','white',.14)+'</g>'+
@@ -30,7 +55,8 @@ function simUnits(v,unit){
  return simNumber(v*k)+' '+m+unit;
 }
 function simulationDialog(initial='current',preferred=null){
- const exampleNames=[tr('当前图纸')+' · '+projectTitle(D),tr('电容保压与漏电'),tr('电阻过载'),tr('按钮点亮 LED'),tr('555 双灯交替闪烁')];
+ const exampleNames=[tr('当前图纸')+' · '+projectTitle(D),tr('电容保压与漏电'),tr('电阻过载'),tr('按钮点亮 LED'),tr('555 双灯交替闪烁'),
+  tr('双管交替闪光'),tr('可调延时灯'),tr('继电器 · 有续流二极管'),tr('继电器 · 无续流二极管'),tr('光温报警器'),tr('按键计数器'),tr('光控变调器'),tr('双级音频放大器'),tr('Arduino 与小型面包板')];
  const modeKey='breadboard-studio.sim-mode';
  let mode='ideal';
  try{if(localStorage.getItem(modeKey)==='semi')mode='semi'}catch{}
@@ -39,31 +65,75 @@ function simulationDialog(initial='current',preferred=null){
  const shell='<div class="simulator">'+
   '<div class="sim-top"><select id="sim-source" aria-label="'+tr('选择电路')+'">'+sources+'</select>'+
    '<div class="sim-modes"><button data-sim-mode="ideal">'+tr('理想仿真')+'</button><button data-sim-mode="semi">'+tr('半理想仿真')+'</button></div></div>'+
-  '<div id="sim-intro"></div>'+
+  '<div class="sim-overview"><div id="sim-intro"></div><button id="sim-edit" hidden>'+tr('在画布中编辑')+'</button></div>'+
   '<div class="sim-body"><div class="sim-left"><div id="sim-stage"></div>'+
    '<div class="sim-transport"><button id="sim-run" class="primary"></button>'+
    '<button id="sim-tick">+0.1 s</button><button id="sim-reset">'+icon('restart')+tr('复位')+'</button>'+
    '<select id="sim-speed" aria-label="'+tr('仿真速度')+'">'+[.1,1,5,10].map(s=>'<option value="'+s+'" '+(s===1?'selected':'')+'>'+s+'×</option>').join('')+'</select>'+
-   '<output id="sim-clock">0.00 s</output></div><div id="sim-switches"></div><div id="sim-tip"></div></div>'+
+   '<button id="sim-listen" hidden aria-pressed="false">'+tr('试听')+'</button>'+
+   '<output id="sim-clock">0.00 s</output></div><div id="sim-switches"></div><div id="sim-tip"></div>'+
+   '<details id="sim-code" hidden><summary>'+tr('Uno 程序')+'</summary>'+
+   '<p>'+tr('支持 pinMode、digitalWrite、analogWrite、delay 和单句 if。用 digitalRead 或 analogRead 判断输入。loop 中至少有一个 delay。')+'</p>'+
+   '<textarea id="sim-sketch" aria-label="'+tr('Uno 程序')+'" maxlength="4096" rows="10" spellcheck="false"></textarea>'+
+   '<button id="sim-apply" class="primary">'+tr('应用并复位')+'</button><button id="sim-store">'+tr('保存程序到图纸')+'</button>'+
+   '<button id="sim-blink">'+tr('载入闪烁程序')+'</button></details></div>'+
    '<div class="sim-right"><div id="sim-error" role="alert" hidden></div>'+
    '<div id="sim-data"><div class="sim-supply"><span>'+tr('电源电流')+'</span><strong id="sim-amps"></strong></div>'+
     '<select id="sim-part" aria-label="'+tr('测量元件')+'"></select>'+
     '<div id="sim-values"></div><div id="sim-chart"></div><div id="sim-load"></div>'+
     '<div id="sim-params"></div><div id="sim-events" role="status"></div></div></div></div>'+
   '<details class="sim-info"><summary>'+tr('支持范围与模型假设')+'</summary>'+
-  '<p>'+tr('支持一对直流电源线或一组电池，以及电阻、电位器、按钮、单刀开关、干簧管、二极管、LED、电容和 8 脚 555。未建模的器件会停止计算。')+'</p>'+
+  '<p>'+tr('使用一对直流电源线、一组电池或一块 USB 供电的 Uno。支持阻容、开关、二极管、LED、555、三极管、继电器、光敏与热敏器件。未建模的器件会停止计算。')+'</p>'+
+  '<p>'+tr('数字模型包括 4011、4069、4013、4017、4026B 和共阴数码管。模拟模型包括 LM339、LM741、LM386、78xx 和 ULN2003。忽略门延迟及芯片内部损耗。')+'</p>'+
+  '<p>'+tr('扬声器按电阻负载计算。话筒与有源蜂鸣器使用合成信号。音频按 24 kHz 采样，试听速度取 1×。Uno 使用简化的指令解释器和 500 Hz PWM，不访问硬件。')+'</p>'+
+  '<p>'+tr('半理想模式估算三极管增益、漏电和线圈电感。断电尖峰超过三极管耐压时按开路处理，尖峰幅度和失效时间仅作示意。')+'</p>'+
   '<p>'+tr('两种模式都采用理想电源、近似恒压降二极管和简化的 555。半理想模式按手册限值估算电容漏电和二极管反向电流。用功率比、正向电流比和电压比的平方中最大的一项计算负荷。电解电容反向限值假定为 1 V。')+'</p>'+
   '<p>'+tr('点击参考型号可查看手册。漏电按测试点线性折算，不代表典型值。硅二极管正向压降近似取 0.7 V，未模拟反向击穿曲线。')+'</p>'+
   '<p>'+tr('应力按 4 秒时间常数积累和衰减，达到 100% 后按开路处理。参数和失效时间仅供教学，不能用于判断实物安全。复位会清除电荷、损坏和开关状态。')+'</p></details></div>';
  dialog(tr('电路仿真'),shell,'',clicked);
  const panel=$dialog.querySelector('.simulator'),source=$('sim-source'),stage=$('sim-stage'),part=$('sim-part');
  const q=s=>panel.querySelector(s);
- let drawing,sim,selected,playing=false,frame=0,last=0,budget=0,history=[],nextSample=0;
+ let drawing,sim,selected,playing=false,frame=0,last=0,budget=0,history=[],nextSample=0,program;
+ const listen=$('sim-listen'),sketch=$('sim-sketch'),speed=$('sim-speed');
+ let audio=null,nextSound=0,dc=0;
+ function stopSound(){
+  if(audio){audio.close();audio=null}
+  if(sim){sim.recordSound=false;for(const c of sim.audio)c.record.length=0}
+  listen.setAttribute('aria-pressed','false');listen.textContent=tr('试听');
+  speed.disabled=false;
+ }
+ function playSound(){
+  if(audio){stopSound();return}
+  audio=new AudioContext();
+  audio.resume();dc=nextSound=0;
+  sim.recordSound=true;
+  speed.value='1';speed.disabled=true;
+  listen.setAttribute('aria-pressed','true');listen.textContent=tr('静音');
+  if(!playing)playback(true);
+ }
+ function flushSound(){
+  if(!audio||!sim.audio[0].record.length)return;
+  const signals=sim.audio.map(c=>c.record);
+  const count=signals[0].length;
+  if(count<720)return;
+  const buffer=audio.createBuffer(1,count,24000),samples=buffer.getChannelData(0);
+  for(let i=0;i<count;i++){
+   const x=signals.reduce((sum,a)=>sum+(a[i]||0),0)/signals.length;
+   dc+=.005*(x-dc);
+   samples[i]=.16*Math.tanh((x-dc)*.75);
+  }
+  for(const a of signals)a.length=0;
+  const source=audio.createBufferSource();
+  source.buffer=buffer;source.connect(audio.destination);
+  nextSound=Math.max(nextSound,audio.currentTime+.035);
+  source.start(nextSound);nextSound+=buffer.duration;
+ }
  const changes=new Map();
  const currentPart=()=>sim.components.find(c=>c.p.id===selected);
  source.value=simExamples.includes(initial)?initial:'current';
  function playback(on){
   cancelAnimationFrame(frame);playing=on;
+  if(!on)stopSound();
   $('sim-run').innerHTML=icon(on?'pause':'run')+tr(on?'暂停':'运行');
   $('sim-run').setAttribute('aria-pressed',String(on));
   if(on){last=performance.now();budget=0;frame=requestAnimationFrame(tick)}
@@ -75,11 +145,17 @@ function simulationDialog(initial='current',preferred=null){
   $('sim-run').disabled=$('sim-tick').disabled=true;
   $('sim-data').hidden=true;
   $('sim-switches').replaceChildren();
-  for(const el of stage.querySelectorAll('[data-lamp]'))el.style.opacity=0;
+  for(const el of stage.querySelectorAll('[data-lamp],[data-segment]'))el.style.opacity=0;
+  listen.hidden=true;
   sim=null;
  }
  function openSource(){
   drawing=source.value==='current'?D:simulationExample(source.value);
+  $('sim-edit').hidden=source.value==='current';
+  $('sim-code').hidden=!drawing.boards?.some(m=>m.kind==='uno');
+  $('sim-code').open=false;
+  $('sim-store').hidden=source.value!=='current';
+  sketch.value=program=drawing.sketch??blinkSketch;
   selected=null;changes.clear();
   start();
  }
@@ -87,14 +163,16 @@ function simulationDialog(initial='current',preferred=null){
   playback(false);
   for(const b of panel.querySelectorAll('[data-sim-mode]'))b.setAttribute('aria-pressed',b.dataset.simMode===mode);
   $('sim-intro').textContent=tr(mode==='ideal'?'无漏电，不模拟损坏。切换模式会复位。':'计入漏电和过载损坏。切换模式会复位。');
-  $('sim-tip').textContent=tr(({hold:'运行后断开 S1，观察 C1 的电压。',overload:'观察 R1 的功耗与额定功率。',led:'切换 S1，观察 LED 和电源电流。'})[source.value]||'点击图中的元件查看读数。');
+  $('sim-tip').textContent=tr(simTips[source.value==='unprotected'?'flyback':source.value]||'点击图中的元件查看读数。');
   stage.innerHTML=simPicture(drawing);
   stage.style.background=paperColor({...drawing,bg:screenBackground(drawing)});
   $('sim-clock').textContent='0.00 s';
   $('sim-events').textContent='';
   $('sim-error').hidden=true;
   try{
-   sim=makeSimulation(drawing,mode,changes);
+   sim=makeSimulation(drawing,mode,changes,program);
+   listen.hidden=!sim.audio.length||typeof AudioContext==='undefined';
+   if(sim.seeded)$('sim-tip').textContent=formatText(tr('为使对称电路起振，复位时给 {0} 预充电至电源电压的 2%。'),sim.seeded);
    if(source.value==='hold'||source.value==='led'){
     sim.components.find(c=>c.type==='button').closed=true;
     sim.refresh();
@@ -103,14 +181,17 @@ function simulationDialog(initial='current',preferred=null){
   $('sim-data').hidden=false;
   $('sim-run').disabled=$('sim-tick').disabled=false;
   const list=sim.components;
-  part.innerHTML=list.map(({p})=>'<option value="'+p.id+'">'+esc(p.ref+' · '+tr(types[p.type][0])+(p.value?' '+p.value:''))+'</option>').join('');
-  const initial=list.find(c=>c.p.ref==='C2'&&simCap(c.type))||list.find(c=>simCap(c.type))||list.find(c=>c.type==='led')||list[0];
+  part.innerHTML=list.map(({p})=>'<option value="'+p.id+'">'+esc(p.type==='uno'?p.value:p.ref+' · '+tr(types[p.type][0])+(p.value?' '+p.value:''))+'</option>').join('');
+  const focus=({transistors:'BJT',delay:'relay',flyback:'BJT',unprotected:'BJT',counter:'4026',alarm:'buzzer',amplifier:'speaker','light-sound':'speaker',uno:'UNO'})[source.value];
+  const initial=(focus&&list.find(c=>c.kind===focus))||list.find(c=>c.p.ref==='C2'&&simCap(c.type))||list.find(c=>simCap(c.type))||list.find(c=>c.type==='led')||list[0];
   selectPart(currentPart()||initial);
   switches();
   for(const c of list){
    c.element=q('[data-sim-item="'+c.p.id+'"]');
    c.lamp=q('[data-lamp="'+c.p.id+'"]');
    c.fault=q('[data-fault="'+c.p.id+'"]');
+   if(isRelay(c))c.contact=q('[data-contact="'+c.p.id+'"]');
+   if(c.type==='display')c.lights=stage.querySelectorAll('[data-segment="'+c.p.id+'"]');
    c.element.classList.add('measurable');
   }
   render();
@@ -118,9 +199,16 @@ function simulationDialog(initial='current',preferred=null){
  function switches(){
   $('sim-switches').innerHTML=sim.components.map(c=>{
    const {type:t,p}=c;
-   if(simSwitch(t)){
+   if(simSwitch(t)||t==='pushbutton'){
     const state=c.pins.length===3?(c.closed?'2–3':'2–1'):tr(c.closed?'闭合':'断开');
     return '<button data-sim-toggle="'+p.id+'" aria-pressed="'+c.closed+'">'+esc(p.ref)+' · '+state+'</button>';
+   }
+   if(t==='dipswitch')return range(p.count).map(i=>'<button data-dip="'+p.id+'" data-bit="'+i+'" aria-pressed="'+!!(c.bits&(1<<i))+'">'+esc(p.ref)+' · '+(i+1)+'</button>').join('');
+   const control=({ldr:['illum','光照',0,500,1,' lx'],phototransistor:['level','光照',0,100,1,'%'],
+    thermistor:['temp','温度',-20,100,1,' °C'],microphone:['micMv','输入幅度',0,10,.1,' mV']})[t];
+   if(control){
+    const [key,name,min,max,step,unit]=control;
+    return '<label>'+esc(p.ref)+' · '+tr(name)+' <input type="range" min="'+min+'" max="'+max+'" step="'+step+'" data-id="'+p.id+'" data-input="'+key+'" data-unit="'+unit+'" value="'+c[key]+'"><output>'+c[key]+unit+'</output></label>';
    }
    if(t==='trimmer')return '<label>'+esc(p.ref)+' <input type="range" min="1" max="99" data-wiper="'+p.id+'" value="'+Math.round(c.wiper*100)+'"><output>'+Math.round(c.wiper*100)+'%</output></label>';
    return '';
@@ -142,13 +230,22 @@ function simulationDialog(initial='current',preferred=null){
   else if(t==='led')note=formatText(tr('典型压降 {0} V @ {1} mA。反向漏电上限 {2} µA @ 5 V。'),defaults.vf,testMa,defaults.irUa);
   else if(signal)note=tr('25 °C 漏电上限为 25 nA @ 20 V、5 µA @ 75 V。0.5 W 要求引线温度不超过 25 °C。');
   else if(t==='diode'||t==='signal')note=formatText(tr('25 °C 漏电上限为 5 µA @ {0} V。平均整流电流上限为 1 A。'),defaults.reverseV);
-  else note=formatText(tr('70 °C 额定功率 {0} W。'),defaults.watts);
-  return '<div class="sim-ref"><a href="'+url+'" target="_blank" rel="noopener noreferrer">'+tr('参考')+' · '+esc(name)+' ↗</a>'+
+  else if(t==='resistor'||t==='trimmer')note=formatText(tr('70 °C 额定功率 {0} W。'),defaults.watts);
+  else if(t==='transistor')note=tr('增益为工作估值。请按具体封装核对引脚顺序。');
+  else if(isRelay(c))note=tr('线圈电感为估值，吸合和释放按电流与延时判断。');
+  else if(t==='phototransistor')note=tr('光照百分比线性缩放参考光电流。');
+  else note=tr('按同类规格估算。');
+  const label=tr('参考')+' · '+esc(t==='speaker'?c.p.value:name);
+  return '<div class="sim-ref">'+(url?'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>':label)+
    '<small>'+esc(note)+(outside?' '+tr('按同类规格估算。'):'')+'</small></div>';
  }
  function parameters(c){
   const fields={watts:[tr('额定功率'),'W'],leakM:[tr('漏电电阻'),'MΩ'],volts:[tr('额定耐压'),'V'],
-   vf:[tr('正向压降'),'V'],maxMa:[tr('正向电流上限'),'mA'],reverseV:[tr('反向耐压'),'V'],irUa:[tr('反向漏电上限'),'µA']};
+   vf:[tr('正向压降'),'V'],maxMa:[tr(c.type==='transistor'||c.type==='phototransistor'?'集电极电流上限':'正向电流上限'),'mA'],reverseV:[tr('反向耐压'),'V'],irUa:[tr('反向漏电上限'),'µA'],
+   beta:[tr('直流增益'),'β'],offNa:[tr('截止漏电流'),'nA'],coilV:[tr('线圈额定电压'),'V'],coilOhm:[tr('线圈电阻'),'Ω'],
+   coilMh:[tr('线圈电感'),'mH'],pickMs:[tr('吸合时间'),'ms'],dropMs:[tr('释放时间'),'ms'],
+   r10:[tr('10 lx 阻值'),'kΩ'],gamma:[tr('光照指数'),'γ'],betaK:[tr('材料常数'),'K'],photoMa:[tr('参考光电流'),'mA'],
+   toneHz:[tr('信号频率'),'Hz'],drawMa:[tr('工作电流'),'mA']};
   let html='';
   if(sim.semi)for(const [key,value] of Object.entries(c.rating)){
    const [name,unit]=fields[key];
@@ -165,18 +262,19 @@ function simulationDialog(initial='current',preferred=null){
  }
  function record(){
   const c=currentPart();
-  history.push([sim.time,c.rating.watts?c.power:c.v]);
+  history.push([sim.time,c.rating.watts&&c.kind!=='BJT'?c.power:c.v]);
   if(history.length>201)history.shift();
   nextSample=sim.time+.04;
  }
  function plot(c){
-  const power=!!c.rating.watts,unit=power?'W':'V',scale=power?c.rating.watts:sim.source.v;
-  const values=history.map(pt=>pt[1]),hi=Math.max(scale,...values),lo=Math.min(0,...values);
+  const wave=sim.audio.includes(c),power=!!c.rating.watts&&c.kind!=='BJT'&&!wave,unit=power?'W':'V',scale=power?c.rating.watts:sim.source.v;
+  const values=wave?Array.from(c.trace,(_,i)=>c.trace[(i+c.sampleIndex)%c.trace.length]):history.map(pt=>pt[1]);
+  const hi=Math.max(wave?.001:scale,...values),lo=Math.min(0,...values);
   const X=t=>round(4+272*(t-Math.max(sim.time-8,0))/8),Y=v=>round(63-56*(v-lo)/(hi-lo));
-  const points=history.filter(([t])=>t>=sim.time-8).map(([t,v])=>[X(t),Y(v)]);
-  const lastPoint=[X(sim.time),Y(power?c.power:c.v)];
+  const points=wave?values.map((v,i)=>[round(4+272*i/(values.length-1)),Y(v)]):history.filter(([t])=>t>=sim.time-8).map(([t,v])=>[X(t),Y(v)]);
+  const lastPoint=wave?points.at(-1):[X(sim.time),Y(power?c.power:c.v)];
   const limit=power&&sim.semi?'<path d="M4 '+Y(scale)+'H276" stroke="#ce793f" stroke-dasharray="4 3" fill="none"/>':'';
-  $('sim-chart').innerHTML='<div><span>'+tr(power?'功耗':'电压')+' · '+tr('最近 8 秒')+'</span><span>'+simUnits(lo,unit)+' – '+simUnits(hi,unit)+'</span></div>'+
+  $('sim-chart').innerHTML='<div><span>'+tr(wave?'输出波形':power?'功耗':'电压')+' · '+(wave?'8 ms':tr('最近 8 秒'))+'</span><span>'+(c.type==='buzzer'?'±1':simUnits(lo,unit)+' – '+simUnits(hi,unit))+'</span></div>'+
    '<svg viewBox="0 0 280 70" aria-hidden="true">'+[0,1,2,3,4].map(i=>line([4+68*i,7],[4+68*i,63],'#e0eae6',1)).join('')+
    line([4,Y(0)],[276,Y(0)],'#d0e0da',1)+limit+path('M'+points.concat([lastPoint]).join('L'),'none','#137569',2)+dot(...lastPoint,3,'#137569')+'</svg>';
  }
@@ -191,24 +289,50 @@ function simulationDialog(initial='current',preferred=null){
     item.element.style.filter=light?'brightness('+(1+light*.42)+')':'brightness(.69) saturate(.4)';
    }
    if(item.fault)item.fault.style.display=item.failed?'':'none';
+   if(item.contact)item.contact.style.display=item.picked?'':'none';
+   if(item.p.bits!==undefined){
+    const bits=item.type==='dipswitch'?item.bits:Number(item.closed);
+    if(bits!==(item.shownBits??item.p.bits)){
+     const d={...drawing,view:'board'};
+     item.element.innerHTML=partArt(d,{...item.p,bits},false,pageBox(d));
+     item.shownBits=bits;
+    }
+   }
    item.element.classList.toggle('burnt',!!item.failed);
-   item.element.classList.toggle('switched',!!item.closed);
+   item.element.classList.toggle('switched',item.type==='dipswitch'?!!item.bits:!!(item.closed||item.picked));
+   item.lights?.forEach((el,i)=>el.style.display=item.segments&(1<<i)?'':'none');
   }
   const value=(key,v)=>'<div><span>'+tr(key)+'</span><b>'+v+'</b></div>';
-  let report=value(c.timer?'输出电压':'电压',simUnits(c.v,'V'));
-  if(c.rating.watts||c.rating.maxMa||simCap(c.type))report+=value(c.type==='trimmer'?'端子 2 的电流':'电流',simUnits(c.i,'A'));
+  const voltageLabel=c.kind==='UNO'?'D13':c.kind==='BJT'?'VCE':isRelay(c)?'线圈电压':
+   logicICs.includes(c.kind)?logicPins[c.kind].split(' ')[c.output]:c.kind==='LM339'?'OUT1':c.kind==='ULN2003'?'OUT1':
+   c.type==='chip'||c.kind==='78xx'?'输出电压':'电压';
+  let report=value(voltageLabel,simUnits(c.v,'V'));
+  if(c.kind==='BJT'){
+   const status=c.failed?'开路':Math.abs(c.ib)<1e-8?'截止':c.saturated?'饱和':'放大';
+   report+=value(c.reference.polarity+' · '+bjtOrder(c.p),tr(status))+value('VBE',simUnits(c.vbe,'V'))+
+    value('IB',simUnits(c.ib,'A'))+value('IC',simUnits(c.i,'A'));
+   if(sim.relays.length)report+=value('峰值 VCE',c.failed?.spike?'&gt; '+simUnits(c.rating.volts,'V'):simUnits(c.peak,'V'));
+  }else if(c.rating.watts||c.rating.maxMa||simCap(c.type)||isRelay(c)||['buzzer','ldr','thermistor','78xx','display'].includes(c.kind))report+=value(c.type==='trimmer'?'端子 2 的电流':'电流',simUnits(c.i,'A'));
+  if(isRelay(c))report+=value('触点',tr(c.picked?'已吸合':'已释放'));
+  if(c.kind==='ldr'||c.kind==='thermistor')report+=value('阻值',simUnits(c.ohm,'Ω'));
+  if(sim.audio.includes(c))report+=value('频率',simUnits(c.tone,'Hz'));
+  if(c.type==='speaker')report+=value('RMS',simUnits(Math.sqrt(c.rms2),'V'));
+  if(['4017','4026'].includes(c.kind))report+=value('计数',c.digit);
+  if(c.kind==='display')report+=value('点亮段',Array.from('abcdefg·').filter((_,i)=>c.segments&(1<<i)).join(' ')||'—');
+  if(c.kind==='UNO')report+=c.io.map((io,i)=>io.mode==='OUTPUT'?value(unoNames[i]+' · OUTPUT',io.pwm==null?io.level?'HIGH':'LOW':Math.round(100*io.pwm)+'% PWM'):'').join('');
+  if(logicICs.includes(c.kind))report+=value('高电平引脚',c.logic.flatMap((high,i)=>high?[i+1]:[]).join(', ')||'—');
   if(c.rating.watts||c.rating.maxMa)report+=value('功耗',simUnits(c.power,'W'));
   if(simCap(c.type)||sim.semi&&simDiode(c.type)&&c.v<0)report+=value('漏电流',simUnits(c.leak,'A'));
   $('sim-values').innerHTML=report;
   plot(c);
   const percent=Math.min(100,c.heat*100);
   const over=simStress(c).load>1;
-  $('sim-load').innerHTML=sim.semi&&Object.keys(c.rating).length?
+  $('sim-load').innerHTML=sim.semi&&(isRelay(c)||c.rating.watts||c.rating.volts||c.rating.maxMa)?
    '<div class="sim-heat '+(over||c.failed?'hot':'')+'"><div><span>'+tr(simCap(c.type)?'电压应力':c.rating.maxMa?'综合负荷':'热负荷')+'</span><b>'+
     (c.failed?tr('已烧毁 · 开路'):(over?tr('过载')+' · ':'')+Math.floor(percent)+'%')+'</b></div><progress max="100" value="'+percent+'"></progress></div>':'';
   if($('sim-events').childElementCount!==sim.events.length){
    $('sim-events').innerHTML=sim.events.map(e=>'<div>'+esc(e.ref)+' · '+e.time.toFixed(2)+' s · '+tr('已烧毁 · 开路')+
-    ' ('+(e.reverse?tr('反接')+' ':'')+simUnits(e.metric==='V'?e.v:e.metric==='A'?e.i:e.power,e.metric)+')</div>').join('');
+    ' ('+(e.spike?tr('断电过压'):(e.reverse?tr('反接')+' ':'')+simUnits(e.metric==='V'?e.v:e.metric==='A'?e.i:e.power,e.metric))+')</div>').join('');
   }
  }
  function advance(count){
@@ -220,7 +344,7 @@ function simulationDialog(initial='current',preferred=null){
     if(sim.time+1e-8>=nextSample)record();
     if(playing&&performance.now()>until)break;
    }
-   render();
+   flushSound();render();
   }catch(err){fail(err)}
   return done;
  }
@@ -237,7 +361,29 @@ function simulationDialog(initial='current',preferred=null){
    start();return;
   }
   if(b.id==='sim-reset'){start();return}
+  if(b.id==='sim-edit'&&source.value!=='current'){
+   const copy=clone(drawing);
+   if(!copy.title||source.value==='unprotected'||source.value==='flyback')copy.title=exampleNames[source.selectedIndex];
+   for(const p of copy.items)if(changes.has(p.id))p.sim={...changes.get(p.id)};
+   if(sim?.uno)copy.sketch=program;
+   playback(false);$dialog.close();loadDrawing(copy);return;
+  }
+  if(b.id==='sim-blink')sketch.value=blinkSketch;
+  if(['sim-apply','sim-store','sim-blink'].includes(b.id)){
+   program=sketch.value;start();
+   if(sim&&b.id==='sim-store'&&source.value==='current'){
+    change(()=>D.sketch=program);
+    drawing=D;
+   }
+   return;
+  }
   if(!sim)return;
+  if(b.id==='sim-listen')playSound();
+  if(b.dataset.dip){
+   const c=sim.components.find(c=>c.p.id===+b.dataset.dip);
+   c.bits^=1<<Number(b.dataset.bit);
+   try{sim.refresh();switches();render()}catch(err){fail(err)}
+  }
   if(b.id==='sim-auto'){
    if(source.value==='current'&&D.items.find(p=>p.id===selected).sim)changes.set(selected,{});
    else changes.delete(selected);
@@ -266,10 +412,18 @@ function simulationDialog(initial='current',preferred=null){
   if(!sim||!item)return;
   const c=sim.components.find(c=>c.p.id===+item.dataset.simItem);
   if(!c)return;
-  if(simSwitch(c.type))clicked(q('[data-sim-toggle="'+c.p.id+'"]'));
+  if(simSwitch(c.type)||c.type==='pushbutton')clicked(q('[data-sim-toggle="'+c.p.id+'"]'));
   else {selectPart(c);render()}
  };
  $('sim-switches').oninput=e=>{
+  const {id,input,unit}=e.target.dataset;
+  if(input){
+   const c=sim.components.find(c=>c.p.id===+id);
+   c[input]=Number(e.target.value);
+   e.target.nextElementSibling.textContent=e.target.value+unit;
+   try{sim.refresh();render()}catch(err){fail(err)}
+   return;
+  }
   if(!e.target.dataset.wiper)return;
   const c=sim.components.find(c=>c.p.id===+e.target.dataset.wiper);
   c.wiper=e.target.value/100;e.target.nextElementSibling.textContent=e.target.value+'%';
@@ -286,7 +440,7 @@ function simulationDialog(initial='current',preferred=null){
   start();
  };
  $dialog.addEventListener('close',()=>{
-  cancelAnimationFrame(frame);
+  cancelAnimationFrame(frame);stopSound();
   if(!$dialog.open){$dialog.replaceChildren();$dialog.onclick=null}
  },{once:true});
  openSource();

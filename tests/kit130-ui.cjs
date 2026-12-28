@@ -99,6 +99,21 @@ async function run(){
   await tile('transistor','9013');await tap(syb(28,4));await opt('baseOffset',-1);
   const transistor=await last();
   assert.equal(transistor.baseOffset,-1);
+  const holes=()=>page.locator('.pinlist b').allTextContents();
+  const names=async()=> (await page.locator('.pinlist span').allTextContents()).join('');
+  const beforePins=await holes();
+  for(const [model,order] of [['P2N2222A','CBE'],['PN2222A','EBC'],['2SC1815','ECB'],['BC557','CBE']]){
+   await prop('preset',model);assert.equal(await names(),order);
+   assert.deepEqual(await holes(),beforePins);
+  }
+  await prop('preset','9013');
+  for(const order of ['EBC','BEC','CEB','BCE','ECB','CBE']){
+   await prop('pinOrder',order);assert.equal(await names(),order);
+   assert.equal((await last()).pinOrder,order);assert.deepEqual(await holes(),beforePins);
+  }
+  await shot('pin-order');await prop('pinOrder','auto');
+  assert.equal(await names(),'EBC');assert.deepEqual(await last(),transistor);
+  console.log('OK package pin order, six overrides, automatic restore and stable holes');
   // The E and C holes share a row. B is one pitch below their midpoint.
   const shell=$('#drawing [data-part="'+transistor.id+'"]:not([data-label]) > g > g:last-child');
   for(const ed of [2,3]){

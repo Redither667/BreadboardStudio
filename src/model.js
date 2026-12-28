@@ -120,7 +120,7 @@ function localPins(p){
  }
 }
 function contacts(p){
- // A free transistor stores E in the usual anchor and B, C in legs.
+ // Lead slots 2 and 3 can be detached from the default footprint.
  if(p.legs)return [p.a,...p.legs];
  if(p.b)return [p.a,p.b];
  if(unpinned(p))return [];
@@ -132,11 +132,11 @@ function center(d,p){
  if(p.legs)return scale(pins.map(h=>project(d,h)).reduce(plus,[0,0]),1/3);
  return pins.length?scale(pins.reduce(plus,[0,0]),1/pins.length):project(d,p.a);
 }
-// The ordered E–C pair defines the local axis, including after a quarter turn.
+// The first and last physical slots define the compact footprint's axis.
 // Measure in physical pitches. Legacy single rails use different file coordinates.
 const baseOffsets=[-2,-1,0,1];
 function transistorLayout(d,p){
- // The original footprint always has E and C two pitches apart.
+ // This is geometry only. Changing pin order keeps the holes and case fixed.
  if(!p.legs)return {rot:p.rot,offset:p.baseOffset||0};
  const [e,b,c]=contacts(p).map(h=>project(d,h));
  const axis=minus(c,e).map(round);
@@ -144,6 +144,14 @@ function transistorLayout(d,p){
  if(rot<0)return null;
  const [x,y]=turn(minus(b,mid(e,c)),4-rot).map(round);
  return {rot,offset:y===0&&baseOffsets.includes(x)?(x||0):null};
+}
+function baseLayout(d,p){
+ // On some packages B is an outside leg. For offset editing take the two
+ // non-base holes in slot order as the axis, even after moving individual legs.
+ const pins=contacts(p),index=bjtOrder(p).indexOf('B');
+ const [start,end]=pins.filter((_,i)=>i!==index);
+ const layout=transistorLayout(d,{a:start,legs:[pins[index],end]});
+ return layout&&{...layout,index,start};
 }
 const distinctLegs=p=>!p.legs||new Set(contacts(p).map(h=>h.join())).size===3;
 const bodySide=p=>turn(p.body,4-p.rot)[0]>0?1:-1;
@@ -356,7 +364,7 @@ function sample(n){
    r('1K',pt(1,3),pt(1,8),[-1.35*s,0]);
    r('100K',pt(3,1),pt(3,6),[1.26*s,-.45]);
    w('yellow',pt(2,6),pt(2,12));
-   put('transistor',pt(0,11),null,{side:flip?1:-1,offset:[-1.35*s,3.03]});
+   put('transistor',pt(0,11),null,{pinOrder:'CBE',side:flip?1:-1,offset:[-1.35*s,3.03]});
    w('green',pt(0,8),pt(1,11),[pt(0,8)[0],10],[pt(1,11)[0],10]);
    cap('10μF',pt(3,8),pt(3,9),[.65*s,-1.82],-s);
   }
@@ -367,6 +375,36 @@ function sample(n){
  }
  return d;
 }
+// Lead slots follow the drawing as it turns. Assign their electrical roles
+// separately from the physical geometry, including manually moved pins.
+const bjtOrders=['EBC','CBE','ECB','BCE','CEB','BEC'];
+const bjtModels={
+ // Type, estimated gain, VCEO, IC mA, PD W, leakage nA, sheet, TO-92 pin order.
+ // Orders follow the numbered sockets in the inspector, independent of rotation.
+ '2N3904':['NPN',160,40,200,.625,50,'2n3904','EBC'],
+ '2N3906':['PNP',130,40,200,.625,50,'2n3906','EBC'],
+ 'BC547':['NPN',200,45,100,.5,15,'bc550','CBE'],
+ 'BC557':['PNP',200,45,100,.5,15,'bc556bta','CBE'],
+ '2SC1815':['NPN',160,50,150,.4,100,'https://www.mouser.com/datasheet/2/408/toshiba%20america%20electronic%20components%20inc_6455-334308.pdf','ECB'],
+ '2SA1015':['PNP',160,50,150,.4,100,'https://www.cieri.net/Documenti/Data%20Sheets/Transistors/2SA1015%20%28Toshiba%29.pdf','ECB'],
+ 'PN2222A':['NPN',140,40,1000,.625,10,'pn2222a','EBC'],
+ 'P2N2222A':['NPN',140,40,600,.625,10,'p2n2222a','CBE'],
+ '9012':['PNP',130,20,500,.625,100,'ss9012','EBC'],
+ '9013':['NPN',130,20,500,.625,100,'https://www.mouser.com/datasheet/2/149/fairchild%20semiconductor_ss9013-320657.pdf','EBC'],
+ '8050':['NPN',140,25,1500,1,100,'ss8050','EBC'],
+ '8550':['PNP',140,25,1500,1,100,'ss8550','EBC'],
+ '9011':['NPN',100,30,30,.4,2000,'https://aitendo3.sakura.ne.jp/aitendo_data/product_img/ic/transistor/S9011/JTY/S9011-JTY.pdf','EBC'],
+ '9014':['NPN',240,45,100,.45,100,'https://www.jingbei.com/hgupfile/S9014.pdf','EBC'],
+ '9015':['PNP',220,45,100,.45,50,'https://behnamrobotic.com/wp-content/uploads/product/datasheet/s9015%20transistor%20datasheet.pdf','EBC'],
+ '9016':['NPN',90,20,25,.3,100,'https://www.ims-refacciones-industriales.com/datasheet/S9016.pdf','EBC'],
+ '9018':['NPN',100,18,50,.4,100,'https://www.mikrocontroller.net/attachment/558321/S9018.pdf','EBC']
+};
+const bjtCode=p=>p.value.trim().toUpperCase().replace(/^(BC5[45]7)[ABC]$/,'$1')
+ .replace(/^(2SC1815|2SA1015)-(O|Y|GR|BL)$/,'$1').replace(/^(C1815|A1015)$/,'2S$1').replace(/^SS?(?=\d{4}$)/,'').replace(/^(2N2222A?|PN2222)$/,'PN2222A');
+const bjtDefault=p=>bjtModels[bjtCode(p)]?.[7]||'EBC';
+const bjtOrder=p=>p.pinOrder||bjtDefault(p);
+const labChip=p=>p.value.trim().toUpperCase().replace(/^CD(?=40)/,'').replace(/^(40\d\d)U?BE?$/,'$1')
+ .replace(/^(?:(?:NE|LM|TLC|ICM)?7?555P?|KA555|MC1555)$/,'555').replace(/^ULN2003A$/,'ULN2003').replace(/^74HC4017$/,'4017');
 // Only explicit overrides are serialized. Charge, heat and failures are transient.
 // Reference parts for the simulator. Never infer a manufacturer from the artwork.
 // Capacitance in µF, leakage resistance in MΩ, reverse test current in µA.
@@ -376,6 +414,34 @@ function simReference(p,custom={}){
  const cap=()=>microfarads(p.value);
  const ohms=x=>Math.max(1e-6,Math.min(1e6,x));
  switch(p.type){
+  case 'transistor':{
+   const code=bjtCode(p),model=bjtModels[code];
+   if(!model)return ref('','',{});
+   const [polarity,beta,volts,maxMa,watts,offNa,sheet]=model;
+   const url=!sheet?'':sheet.startsWith('https:')?sheet:'https://www.onsemi.com/download/data-sheet/pdf/'+sheet+'-d.pdf';
+   const label=/^ss/.test(sheet)?sheet.toUpperCase():code;
+   return ref(label+' · TO-92 · '+polarity,url,{beta,volts,maxMa,watts,offNa},{polarity,outside:!sheet||code!==p.value.toUpperCase()});
+  }
+  case 'relay':case 'relay4100':{
+   const small=p.type==='relay4100';
+   // A model number such as G5V-2 can itself contain a digit followed by V.
+   const coilV=Number(/(?:^|[\s-])(?:DC\s*)?(\d+(?:\.\d+)?)\s*V(?:DC)?\b/i.exec(p.value)?.[1])||(small?5:9);
+   if(!small&&coilV===9&&!/G5V/i.test(p.value))return ref('Panasonic TQ2-9V',
+    'https://industry.panasonic.com/global/en/products/control/relay/signal/number/atq207',
+    {coilV,coilOhm:579,coilMh:600,pickMs:3,dropMs:3},{pick:.75,drop:.10});
+   const table=small?{3:45,5:125,6:180,9:400,12:720,24:2880}:{3:18,5:50,6:72,9:162,12:288,24:1152,48:4000};
+   return ref(small?'HK4100F':'Omron G5V-2',small?
+    'https://m5stack.oss-cn-shenzhen.aliyuncs.com/resource/docs/products/unit/4relay/Datasheet-Realy-HK4100F-DC5V-SHG%281%29.pdf':
+    'https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5v_2.pdf#page=2',
+    {coilV,coilOhm:table[coilV]||coilV**2/(small?.2:.5),coilMh:small?80:220,pickMs:small?6:7,dropMs:small?4:3},
+    {pick:.75,drop:small?.10:.05,outside:!table[coilV]});
+  }
+  case 'ldr':return ref('LDR','',{r10:10,gamma:.7});
+  case 'thermistor':return ref('NTC','',{betaK:3950});
+  case 'phototransistor':return ref('Everlight PT334-6C','https://en.everlight.com/wp-content/plugins/ItemRelationship/product_files/pdf/PT334-6C.pdf',{photoMa:3.5,offNa:100,maxMa:20,volts:30});
+  case 'buzzer':return ref('DC','',{toneHz:2300,drawMa:20});
+  case 'microphone':return ref('ECM','',{toneHz:440});
+  case 'speaker':return ref('Ω','',{watts:Number(/(\d*\.?\d+)\s*W/i.exec(p.value)?.[1])||.5});
   case 'ceramic':{
    // KEMET C1050, p. 4, C32X. Minimum R = min(RC/C, ceiling).
    const c=cap()||.01,volts=c>4.7?25:50;
@@ -437,6 +503,10 @@ function readProject(obj){
  d.marks=one(obj.marks,['auto','on','off']);d.labels=one(obj.labels,['auto','show','hide','ref']);
  if(!Number.isInteger(obj.rows)||obj.rows<6||obj.rows>100)bad();d.rows=obj.rows;
  if(obj.version===2)readModules(d,obj,bad);
+ if(obj.sketch!==undefined){
+  if(typeof obj.sketch!=='string'||obj.sketch.length>4096||obj.sketch.includes('\0'))bad();
+  d.sketch=obj.sketch;
+ }
  for(const q of obj.items){
   const k=one(q.type,Object.keys(types));
   const p=makePart(d,k,pt(q.a),leadParts.includes(k)?pt(q.b):null);
@@ -446,7 +516,8 @@ function readProject(obj){
   }
   p.rot=one(q.rot,[0,1,2,3]);p.ref=str(q.ref,16);p.value=str(q.value,48);
   if(q.sim!==undefined){
-   const defaults=simDefaults(p);
+   // Keep manual ratings when a custom part number is temporarily unrecognized.
+   const defaults=simDefaults(k==='transistor'?{...p,value:'2N3904'}:p);
    if(!q.sim||typeof q.sim!=='object'||Array.isArray(q.sim)||!Object.keys(q.sim).length)bad();
    p.sim={};
    for(const [name,val] of Object.entries(q.sim)){
@@ -458,6 +529,7 @@ function readProject(obj){
   }
   if(k==='aaHolder')p.cells=one(q.cells,[1,2,3,4]);
   if(k==='led'&&q.mm!==undefined)p.mm=one(q.mm,[3,5]);
+  if(k==='transistor'&&q.pinOrder!==undefined)p.pinOrder=one(q.pinOrder,bjtOrders);
   if(k==='transistor'&&q.baseOffset!==undefined)p.baseOffset=one(q.baseOffset,baseOffsets);
   if(q.legs!==undefined){
    if(k!=='transistor'||q.baseOffset!==undefined||!Array.isArray(q.legs)||q.legs.length!==2)bad();

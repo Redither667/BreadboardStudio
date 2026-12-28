@@ -26,7 +26,16 @@
 - [Vishay 1N4148](https://www.vishay.com/docs/81857/1n4148.pdf) 在 25 °C 的反向漏電上限為 25 nA（20 V）及 5 μA（75 V）。[1N4001–1N4007](https://www.vishay.com/docs/88503/1n4001.pdf) 依各自的反向耐壓取 5 μA 上限，平均整流電流上限為 1 A。
 - LED 依 3 mm 及 5 mm 分別查表。例如紅色 [Kingbright WP7113ID](https://www.kingbrightusa.com/images/catalog/SPEC/WP7113ID.pdf#page=2) 在 10 mA 下典型壓降為 1.9 V，最大直流電流 30 mA，最大功耗 75 mW。
 
-**模型範圍**　支援一對直流電源線或一組電池、跳線、電阻、可變電阻、按鈕、單刀開關、磁簧開關、二極體、LED、電容及 8 腳 555。計算會區分各塊板、獨立電源軌及斷點。電源短路或遇到尚未建模的元件會停止計算。兩種模式皆採用理想電源、近似定壓降二極體及簡化的 555。每步 5 毫秒，不適合分析快速暫態及突波電流。
+**電晶體接腳順序**　選取電晶體後在「接腳順序」下方查看各腳的孔號。自動模式依參考封裝選取，例如 TO-92 的 [PN2222A](https://www.onsemi.com/download/data-sheet/pdf/pn2222a-d.pdf) 為 EBC，[P2N2222A](https://www.onsemi.com/download/data-sheet/pdf/p2n2222a-d.pdf) 與 [BC547](https://www.onsemi.com/download/data-sheet/pdf/bc550-d.pdf) 為 CBE，[2SA1015](https://www.cieri.net/Documenti/Data%20Sheets/Transistors/2SA1015%20%28Toshiba%29.pdf) 為 ECB。接腳順序對應圖紙的三個位置，旋轉後仍跟隨元件。同名元件可能因廠商與封裝而有不同接腳順序，舊圖中的 2N2222 預設參考 PN2222A。請核對實物的資料表。可手動指定六種排列，改序時保持孔位不變，繪圖與模擬共用設定。選回「自動」即可跟隨型號。
+
+**動手試驗**　從模擬選單選取實驗，按「在畫布上編輯」即可改線，可復原至原圖。
+
+- [雙管交替閃光](https://redither667.github.io/BreadboardStudio/?sim=transistors&simMode=semi&lang=zh-TW)讓兩顆 NPN 交替驅動 LED。重設時將一顆耦合電容預充到電源電壓的 2%，讓完全對稱的電路起振。可查看 VBE、VCE、IB、IC 及截止、放大、飽和狀態。舊版的雙管燈和延時燈若未記錄腳序，請核對原圖由上至下的 CBE 排列。
+- 比較繼電器[有續流二極體](https://redither667.github.io/BreadboardStudio/?sim=flyback&simMode=semi&lang=zh-TW)和[無續流二極體](https://redither667.github.io/BreadboardStudio/?sim=unprotected&simMode=semi&lang=zh-TW)的差異。閉合 S1，前進 0.1 秒後斷開。DPDT 和 4100 依線圈電流與延遲切換接點。線圈電阻及動作時間參考 [Omron G5V-2](https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5v_2.pdf#page=2) 等資料表，電感、寄生參數與電晶體增益採用估值。半理想模式對超過耐壓的[感性關斷突波](https://www.ti.com/lit/an/slvae30e/slvae30e.pdf)以開路失效示範，無法預測實際峰值及損壞時間。
+- [光溫警報器](https://redither667.github.io/BreadboardStudio/?sim=alarm&simMode=semi&lang=zh-TW)以光敏電阻、NTC 和 LM339 控制主動式蜂鳴器。[按鍵計數器](https://redither667.github.io/BreadboardStudio/?sim=counter&simMode=semi&lang=zh-TW)每次閉合 S1 時由 [4026B](https://www.ti.com/lit/ds/symlink/cd4026b.pdf) 計數，共陰七段顯示器逐段亮起。另支援 4011、4069、4013、4017、LM741、LM386、7805、7806、78M33 和 ULN2003 的簡化模型。
+- [Uno 閃燈](https://redither667.github.io/BreadboardStudio/?sim=uno&simMode=semi&lang=zh-TW)使用模擬 USB 電源。展開「Uno 程式」修改 setup 和 loop，支援 pinMode、digitalWrite、analogWrite、delay，以及以 digitalRead 或 analogRead 為條件的單句 if。loop 至少有一個 1–60000 ms 的 delay。D3、5、6、9、10、11 統一採用 500 Hz PWM。僅直譯這些指令，不編譯 C++，不存取實體[開發板](https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf)。選取目前圖紙時可儲存程式。
+
+**模型範圍**　每次使用一對直流電源線、一組電池或一塊 Uno。支援獨立板、分段電源軌、跳線、電阻、電容、可變電阻、開關、磁簧開關、二極體、LED 與 8 腳 555。電源短路或遇到尚未建模的元件時停止計算。時間步長上限為 5 ms，依電路和開關狀態縮短。麥克風使用合成測試訊號，喇叭用電阻近似，顯示最近 8 ms 的波形。按「試聽」以 1× 播放 24 kHz 取樣的訊號，暫停即靜音。
 
 **教學假設**　取功率比、正向電流比及電壓比的平方三者中的最大值估算負荷。矽二極體正向壓降近似取 0.7 V，未模擬反向崩潰曲線。電解電容反接時假定限值為 1 V。統一採用 4 秒時間常數，失效一律開路。參數及失效時間僅供示範，不能據此判斷實物安全。模型參考 [KEMET 電容等效電路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 電阻脈衝負載說明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)及 [TI NE555 說明](https://www.ti.com/product/NE555)。
 
@@ -38,11 +47,11 @@
 - [光控變調器](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=zh-TW) · [可編輯 SVG](docs/examples/light-sound.svg)。Charles Platt，*Make: More Electronics*，實驗 3，第 18 頁圖 3-2 及附錄 B 第 343–344 頁。用第二版單列畫法呈現 5 V 電路。綠色跳線連接 555 的第 2、6 腳。PT334-6C 光電晶體的短腳為集極 C，長腳接第 5 腳。採用原理圖的 100 Ω 串聯電阻及 50 Ω 揚聲器。圖 3-3 的照片改用 63 Ω 揚聲器並省略這顆電阻。
 - [雙級音訊放大器](https://redither667.github.io/BreadboardStudio/?example=amplifier&lang=zh-TW) · [可編輯 SVG](docs/examples/amplifier.svg)。Charles Platt，*Make: More Electronics*，實驗 12，第 88–89 頁圖 12-2、12-3。這塊 9 V 單列電源軌板由上往下排列麥克風、LM741 前置放大器、10 kΩ 音量可變電阻與 LM386 功率放大器。按 **2**，沿橘色跳線找出 100 kΩ 回授電阻，再沿綠色跳線從滑動端找到 LM386 的第 3 腳。照片只露出揚聲器引線，接線圖依圖 12-2 補全輸出支路，揚聲器選用附錄 B 第 345 頁建議的最低阻抗 50 Ω。
 
-這些接線圖以內建元件繪製，可修改接線及匯出元件清單和圖片。這三個實驗使用了電晶體、光電晶體或音訊晶片，暫不支援模擬。
+三張接線圖都能直接模擬，也能改線及匯出元件清單和圖片。試試[可調延時燈](https://redither667.github.io/BreadboardStudio/?sim=delay&simMode=semi&lang=zh-TW)、[光控變調器](https://redither667.github.io/BreadboardStudio/?sim=light-sound&simMode=semi&lang=zh-TW)和[雙級音訊放大器](https://redither667.github.io/BreadboardStudio/?sim=amplifier&simMode=semi&lang=zh-TW)。
 
 ## 《Make: More Electronics》元件
 
-[開啟 13 種新增元件](https://redither667.github.io/BreadboardStudio/?library=more&lang=zh-TW) · [瀏覽 44 個型號預設](https://redither667.github.io/BreadboardStudio/?library=models&lang=zh-TW) · [兩版外觀對照](docs/examples/more-components.svg)
+[開啟 13 種新增元件](https://redither667.github.io/BreadboardStudio/?library=more&lang=zh-TW) · [瀏覽 52 個型號預設](https://redither667.github.io/BreadboardStudio/?library=models&lang=zh-TW) · [兩版外觀對照](docs/examples/more-components.svg)
 
 元件庫上方可篩選清單，切換時會保留畫布。新增元件參考 Charles Platt 的 *Make: More Electronics* 第一版附錄 B 第 343–350 頁與各實驗插圖。
 
@@ -50,7 +59,7 @@
 - 開關與調節包括 4 或 8 位指撥開關、DPDT 雙刀按鈕、SPDT 撥桿開關、磁簧開關、DS1E 磁保持繼電器及 ECW1J 旋轉編碼器。點選編號可改變指撥開關的圖示位置。
 - 另有 LED 光條、1–40 針的排針與排母、帶引線的 9V 電池。外形依孔距簡化，替代型號的接腳順序可能不同。
 
-搜尋 `LM741`、`74HC164` 或 `4067B` 可直接放置，選取元件後也能更換型號預設。預設涵蓋 29 款晶片、12 款電晶體和 3 款穩壓器。24 腳預設採用寬體封裝，可手動更改接腳數和兩排間距，舊專案保留原有封裝。
+搜尋 `LM741`、`74HC164` 或 `4067B` 可直接放置，選取元件後也能更換型號預設。預設涵蓋 30 款晶片、19 款電晶體和 3 款穩壓器。24 腳預設採用寬體封裝，可手動更改接腳數和兩排間距，舊專案保留原有封裝。
 
 ## 《麵包板電子製作130例》與分段電源軌
 
@@ -107,7 +116,7 @@
 
 選擇「繪圖樣式 → 元件外觀 → 匯入外觀…」可載入本機外觀 JSON。專案與外觀都在瀏覽器內處理。JSON 專案不包含外觀包，匯出的 SVG 則包含已繪製的圖形及專案資料。
 
-執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/simulation.cjs`、`node tests/model.cjs`、`node tests/assemblies.cjs`、`node tests/power.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/simulation-ui.cjs`、`tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
+執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/lab.cjs`、`node tests/simulation.cjs`、`node tests/model.cjs`、`node tests/assemblies.cjs`、`node tests/power.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/simulation-ui.cjs`、`tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
 
 執行 `node tests/performance.cjs` 可量測拖曳效能並檢查 SVG 元素是否重複使用。也可在指令後加上舊版 HTML 的路徑來比較。
 

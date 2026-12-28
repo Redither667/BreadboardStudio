@@ -42,7 +42,7 @@ function relayDelay(){
  // The wiper is the single pin at the left of VR1. One end is unused.
  resistor('1K',[3,13],[7,13],[.82,-.79]);
  put('trimmer',[9,13],null,{value:'10K',offset:[2.19,-1.53]});
- put('transistor',[0,16],null,{offset:[-4.25,-.51]});
+ put('transistor',[0,16],null,{pinOrder:'CBE',offset:[-4.25,-.51]});
  put('electrolytic',[8,17],[9,19],{value:'1000μF',body:[2.08,-1.2],offset:[5.18,-1.42]});
  return d;
 }

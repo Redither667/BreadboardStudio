@@ -15,9 +15,10 @@ const bookModels={
   ['74HC4017',16,'ring counter 环形计数器'],['74HC164',14,'shift register 移位寄存器'],
   ['ULN2003',16,'Darlington 达林顿 driver 驱动器'],
   ['4011',14,'CD4011B CMOS NAND 与非门'],['4013',14,'CD4013B CMOS D flip flop D触发器'],
-  ['4017',16,'CD4017B CMOS counter 计数器'],['4069',14,'CD4069UB CMOS inverter 反相器 非门']
+  ['4026B',16,'CD4026B decimal counter 七段译码计数器'],['4017',16,'CD4017B CMOS counter 计数器'],['4069',14,'CD4069UB CMOS inverter 反相器 非门']
  ],
- transistor:[['2N3904'],['2N2222'],['PN2222'],
+ transistor:[['2N3904'],['2N2222'],['PN2222'],['PN2222A'],['P2N2222A'],
+  ['2N3906'],['BC547'],['BC557'],['2SC1815'],['2SA1015'],
   ['9012',0,'S9012 PNP'],['9013',0,'S9013 NPN'],['9011',0,'S9011 NPN'],
   ['9014',0,'S9014 NPN'],['9015',0,'S9015 PNP'],['9016',0,'S9016 NPN'],
   ['9018',0,'S9018 NPN'],['8050',0,'S8050 NPN'],['8550',0,'S8550 PNP']],

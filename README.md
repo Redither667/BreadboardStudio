@@ -28,7 +28,16 @@
 - [Vishay 1N4148](https://www.vishay.com/docs/81857/1n4148.pdf) 在 25 °C 的反向漏电上限为 25 nA（20 V）和 5 μA（75 V）。[1N4001–1N4007](https://www.vishay.com/docs/88503/1n4001.pdf) 按各自反向耐压取 5 μA 上限，平均整流电流上限为 1 A。
 - LED 按 3 mm 和 5 mm 分别查表。例如红色 [Kingbright WP7113ID](https://www.kingbrightusa.com/images/catalog/SPEC/WP7113ID.pdf#page=2) 在 10 mA 下典型压降为 1.9 V，最大直流电流 30 mA，最大功耗 75 mW。
 
-**模型范围**　支持一对直流电源线或一组电池、跳线、电阻、电位器、按钮、单刀开关、干簧管、二极管、LED、电容和 8 脚 555。计算会区分各块板、独立的电源轨和断点。电源短路或遇到未建模的元件会停止计算。两种模式都采用理想电源、近似恒压降二极管和简化的 555。计算步长为 5 毫秒，快速瞬态和浪涌电流不在适用范围内。
+**三极管脚序**　选中三极管，在「引脚顺序」下方查看三根管脚各自的孔号。自动模式按参考封装选择，例如 TO-92 的 [PN2222A](https://www.onsemi.com/download/data-sheet/pdf/pn2222a-d.pdf) 为 EBC，[P2N2222A](https://www.onsemi.com/download/data-sheet/pdf/p2n2222a-d.pdf) 和 [BC547](https://www.onsemi.com/download/data-sheet/pdf/bc550-d.pdf) 为 CBE，[2SA1015](https://www.cieri.net/Documenti/Data%20Sheets/Transistors/2SA1015%20%28Toshiba%29.pdf) 为 ECB。脚序指图纸中的三个引脚槽位，旋转后仍跟随元件。同名管可能因厂商和封装不同而改变脚序，旧图中的 2N2222 默认借用 PN2222A。请按手中实物的手册核对。可手动指定六种排列，改序保持插孔不动，绘图和仿真共用此映射。选回「自动」即可跟随型号。
+
+**动手试验**　从仿真下拉菜单选择实验，点「在画布中编辑」可以改线，原图可撤销恢复。
+
+- [双管交替闪光](https://redither667.github.io/BreadboardStudio/?sim=transistors&simMode=semi&lang=zh-CN)用两只 NPN 交替驱动 LED。为避免完全对称的初值，复位时将一只耦合电容预充至电源电压的 2%。在三极管读数中观察 VBE、VCE、IB、IC 和截止、放大、饱和状态。旧版保存的双管灯和延时灯若没有脚序，请核实原图从上到下的 CBE 排列。
+- 比较继电器[带续流二极管](https://redither667.github.io/BreadboardStudio/?sim=flyback&simMode=semi&lang=zh-CN)和[无续流二极管](https://redither667.github.io/BreadboardStudio/?sim=unprotected&simMode=semi&lang=zh-CN)的断电过程。闭合 S1，前进 0.1 秒，再断开。模型根据线圈电流和延时切换触点，支持 DPDT 和 4100。线圈电阻及动作时间参考 [Omron G5V-2](https://omronfs.omron.com/en_US/ecb/products/pdf/en-g5v_2.pdf#page=2) 等手册，电感、寄生参数和三极管增益采用估值。半理想模式对超过耐压的[感性关断尖峰](https://www.ti.com/lit/an/slvae30e/slvae30e.pdf)按开路失效演示，无法预测真实峰值和损坏时间。
+- [光温报警器](https://redither667.github.io/BreadboardStudio/?sim=alarm&simMode=semi&lang=zh-CN)用光敏电阻、NTC 和 LM339 控制有源蜂鸣器。[按键计数器](https://redither667.github.io/BreadboardStudio/?sim=counter&simMode=semi&lang=zh-CN)每次闭合 S1 时让 [4026B](https://www.ti.com/lit/ds/symlink/cd4026b.pdf) 前进一步，七段共阴数码管逐段响应。另支持 4011、4069、4013、4017、LM741、LM386、7805、7806、78M33 和 ULN2003 的简化模型。
+- [Uno 闪灯](https://redither667.github.io/BreadboardStudio/?sim=uno&simMode=semi&lang=zh-CN)使用模拟 USB 电源。展开「Uno 程序」修改 setup 和 loop，支持 pinMode、digitalWrite、analogWrite、delay、以 digitalRead 或 analogRead 为条件的单句 if。loop 至少有一个 1–60000 ms 的 delay。D3、5、6、9、10、11 使用统一的 500 Hz PWM。仅解释此子集，不编译 C++，不访问实际[开发板](https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf)。选择当前图纸时可主动保存程序。
+
+**模型范围**　每次使用一对直流电源线、一组电池或一块 Uno。支持独立板、分段电源轨、跳线、阻容、电位器、开关、干簧管、二极管、LED 和 8 脚 555。电源短路或遇到未建模的器件时会停止计算。求解步长上限为 5 ms，按电路和开关状态缩短。话筒使用合成测试信号，扬声器用电阻近似，波形显示最近 8 ms。点「试听」以 1× 播放 24 kHz 采样的信号，暂停即静音。
 
 **教学假设**　取功率比、正向电流比和电压比的平方中最大的一项估算负荷。硅二极管正向压降近似取 0.7 V，未模拟反向击穿曲线。电解电容反接时假定限值为 1 V。统一使用 4 秒时间常数，失效一律开路。参数与失效时间只用于演示，不能据此判断实物安全。建模参考 [KEMET 电容等效电路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 电阻脉冲负载说明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)和 [TI NE555 说明](https://www.ti.com/product/NE555)。
 
@@ -45,7 +54,7 @@
 - **光控变调器**把原理图排成第二版单列接线图。绿色跳线接通 555 的 2、6 脚。PT334-6C 光敏三极管的短脚标为 C，长脚接 5 脚的控制电压节点。采用图 3-2 的 100 Ω 串联电阻和清单中的 50 Ω 扬声器。图 3-3 照片采用 63 Ω 扬声器，省略了这颗电阻。
 - **双级音频放大器**按图 12-3 从上往下排列驻极体麦克风、LM741 前置放大器、10 kΩ 音量电位器和 LM386 功率放大器。按 **2**，沿两根橙色跳线找出 LM741 的 100 kΩ 反馈电阻，再沿绿色跳线从电位器滑动端找到 LM386 的 3 脚。照片只露出扬声器引线，接线图按图 12-2 补全输出支路，扬声器选用附录 B 第 345 页建议的最低阻抗 50 Ω。
 
-这些接线图用工坊内置元件绘制，支持改线、切换版式、导出元件清单和图片。这三个实验用到了三极管、光敏三极管或音频芯片，暂不支持仿真。
+三张接线图均可直接仿真，也可以改线、切换版式、导出元件清单和图片。试试[可调延时灯](https://redither667.github.io/BreadboardStudio/?sim=delay&simMode=semi&lang=zh-CN)、[光控变调器](https://redither667.github.io/BreadboardStudio/?sim=light-sound&simMode=semi&lang=zh-CN)和[双级音频放大器](https://redither667.github.io/BreadboardStudio/?sim=amplifier&simMode=semi&lang=zh-CN)。
 
 ## 《Make: More Electronics》元件
 
@@ -61,7 +70,7 @@
 
 - 在右侧按数字设置拨码位置。排针或排母可设 1–40 针，须有连续可用的孔位。开关位置只影响图示。霍尔传感器和编码器可按住 Option / Alt 单独挪动外壳。
 - 选中传感器后可核对端子与孔位。光耦的 A、K、C、E 参照图 31-4。磁保持继电器按图 7-4 的俯视方向标出线圈与触点。插图按孔距简化，替代型号的引脚顺序可能不同。
-- 44 个型号预设包括 29 款芯片、12 款三极管和 3 款稳压器。搜索 `LM741`、`74HC164` 或 `4067B` 可直接放置，也可选中后更换预设。24 脚预设使用宽体封装。引脚数和排距可单独修改，旧工程按保存的封装打开。
+- 52 个型号预设包括 30 款芯片、19 款三极管和 3 款稳压器。搜索 `LM741`、`74HC164` 或 `4067B` 可直接放置，也可选中后更换预设。24 脚预设使用宽体封装。引脚数和排距可单独修改，旧工程按保存的封装打开。
 
 部分外形尺寸对照了 [Everlight ITR9606-F](https://en.everlight.com/wp-content/plugins/ItemRelationship/product_files/pdf/DRX-0000176_ITR9606-F_Datasheet_V5.pdf)、[Bourns ECW](https://www.bourns.com/docs/product-datasheets/ecw.pdf) 和 [Lite-On LTL-2000 系列](https://media.digikey.com/pdf/Data%20Sheets/Lite-On%20PDFs/LTL-2000_Series.pdf) 的资料。元件图均由工坊的 SVG 绘图代码生成。
 
@@ -186,6 +195,8 @@ LED、陶瓷电容、电解电容、电阻、整流二极管、信号二极管�
 node build.mjs
 node tests/model.cjs
 node tests/simulation.cjs
+node tests/lab.cjs
+node tests/lab-ui.cjs
 node tests/simulation-ui.cjs
 node tests/assemblies.cjs
 node tests/power.cjs
@@ -206,4 +217,4 @@ node tests/performance.cjs
 
 GitHub Pages 从 main 分支的 docs 目录发布。构建时会更新 docs/index.html、对照图和本地的面包板工坊.html。若根目录有 artwork.local.json，只有本地 HTML 会内嵌该文件。请保持本地文件处于 Git 忽略列表内。
 
-[simulation.js](src/simulation.js) 负责电路求解与失效计算，[sim-ui.js](src/sim-ui.js) 负责仿真界面，[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[experiments.js](src/experiments.js) 定义基础示例和书中实验，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。
+[simulation.js](src/simulation.js) 负责电路求解与失效计算，[sim-devices.js](src/sim-devices.js) 定义器件模型和 Uno 指令，[sim-ui.js](src/sim-ui.js) 负责仿真界面，[locale.js](src/locale.js) 管理界面语言，[model.js](src/model.js) 定义孔位和工程，[boards.js](src/boards.js) 负责板件与连接，[experiments.js](src/experiments.js) 定义基础示例和书中实验，[panels.js](src/panels.js) 绘制板件和外接框，[board-ui.js](src/board-ui.js) 负责拼接操作，[profiles.js](src/profiles.js) 绘制元件，[render.js](src/render.js) 组合画板和图形，[canvas.js](src/canvas.js) 更新编辑画布，[ui.js](src/ui.js) 与 [editor.js](src/editor.js) 负责交互。

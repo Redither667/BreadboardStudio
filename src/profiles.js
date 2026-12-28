@@ -146,13 +146,18 @@ function relayCase(old){
  for(const y of [0,2,4,7])for(const x of [0,3])top+=pin(x,y);
  return body+top;
 }
+const displayPaths={
+ end:'M-1.64 -2.05V-2.32Q-1.64 -2.66 -1.3 -2.66H1.3Q1.64 -2.66 1.64 -2.32V-2.05Z',
+ left:'M-1.64 -2.05H-1.05V-.33L-1.38 0H-1.64Z',
+ middle:'M-1.38 0L-1.05 -.33H1.05L1.38 0L1.05 .33H-1.05Z'
+};
 function displayCase(old){
  // All seven segments lean together. The socket rows stay on the grid.
  const seg=d=>path(d,old?'#696b70':'#ffffff',old?'#48494c':'#b4b3b3',.055);
- const end=seg('M-1.64 -2.05V-2.32Q-1.64 -2.66 -1.3 -2.66H1.3Q1.64 -2.66 1.64 -2.32V-2.05Z');
- const left=seg('M-1.64 -2.05H-1.05V-.33L-1.38 0H-1.64Z');
+ const end=seg(displayPaths.end);
+ const left=seg(displayPaths.left);
  const upper=end+left+group('scale(-1 1)',left);
- const middle=seg('M-1.38 0L-1.05 -.33H1.05L1.38 0L1.05 .33H-1.05Z');
+ const middle=seg(displayPaths.middle);
  const numeral=group('translate(2 3) skewX(-8)',upper+middle+group('scale(1 -1)',upper));
  return box(-.5,-.5,5,7,old?'#ffffff':'#797a7b',0,ink,.056)+numeral+
   dot(3.85,5.4,.268,old?'#696b70':'white',old?'#48494c':'#aeabaa',.06);

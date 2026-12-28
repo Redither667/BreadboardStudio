@@ -5,6 +5,11 @@ const simCap=t=>t==='ceramic'||t==='electrolytic';
 const simDiode=t=>['diode','signal','led'].includes(t);
 const simSwitch=t=>['button','reed','toggle','slider'].includes(t);
 function simulationExample(key){
+ const builtIn=[...basicExamples,...bookExamples].find(e=>e.id===key);
+ if(builtIn)return builtIn.create();
+ if(key==='flyback'||key==='unprotected')return coilDemo(key==='flyback');
+ if(key==='alarm')return alarmDemo();
+ if(key==='counter')return counterDemo();
  if(key==='led')return sample(3);
  if(key==='timer')return sample(1);
  const d=addPowerPair({...blank(),rows:10,rails:1});
@@ -29,6 +34,8 @@ function simVoltage(s){
 function simPartValue(p){
  if(simCap(p.type))return microfarads(p.value)*1e-6;
  if(['resistor','trimmer'].includes(p.type))return resistance(p.value);
+ if(p.type==='thermistor')return resistance(p.value);
+ if(p.type==='speaker')return Number(/^\s*(\d*\.?\d+)/.exec(p.value)?.[1]);
  if(p.type==='led')return ({red:2,green:2.2,yellow:2.1,orange:2.1,blue:3.2,white:3.2})[p.color]||2;
  if(simDiode(p.type))return .7;
  return 0;
@@ -49,6 +56,16 @@ function simNodes(parts,source){
  for(const c of parts){
   const [a,b,z]=c.pins;
   if(c.type==='wire'||c.type==='resistor'&&c.value===0)join(a,b);
+  if(!c.failed&&c.type==='relay'){
+   const side=c.picked?0:2;
+   join(c.pins[4],c.pins[side]);join(c.pins[5],c.pins[side+1]);
+  }
+  if(!c.failed&&c.type==='relay4100'){
+   join(c.pins[4],c.pins[5]);join(c.pins[4],c.pins[c.picked?1:0]);
+  }
+  if(c.type==='display')join(c.pins[4],c.pins[5]);
+  if(c.type==='dipswitch')for(let j=0;j<c.p.count;j++)if(c.bits&(1<<j))join(c.pins[j*2],c.pins[j*2+1]);
+  if(c.type==='pushbutton')for(const j of [0,3])join(c.pins[j+1],c.pins[j+(c.closed?2:0)]);
   if(simSwitch(c.type)){
    if(z!==undefined)join(b,c.closed?z:a);
    else if(c.closed)join(a,b);
@@ -65,15 +82,21 @@ function simNodes(parts,source){
  if(ids.size>98)throw Error(tr('此电路超过 96 个待求节点。'));
  return ids.size-2;
 }
-function makeSimulation(drawing,mode='ideal',overrides=new Map()){
+function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing.sketch){
  const d=workspace(drawing),positive=[],negative=[],sources=[],parts=[],unsupported=[];
+ const uno=d.boards.filter(m=>m.kind==='uno');
+ if(uno.length>1)throw Error(tr('仿真仅支持一块 Uno。'));
+ if(uno.length)setupUno(uno[0],parts,sources,program);
  const error=(p,msg)=>{throw Error(p.ref+' · '+tr(msg))};
  for(const p of d.items){
   const type=p.type;
   if(['text','header','probe'].includes(type))continue;
   const pins=contacts(p).map(h=>{
-   const {m,bus}=socket(d,h);
-   if(m.kind==='uno'&&!unsupported.includes('Arduino Uno'))unsupported.push('Arduino Uno');
+   const {m,bus,name}=socket(d,h);
+   if(m.kind==='uno'){
+    if(!unoSupported(name))error(p,'此 Uno 接口尚未建模。');
+    return unoNet(m,name);
+   }
    return m.id+':'+bus;
   });
   if(type==='power'){
@@ -81,15 +104,20 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map()){
    (p.polarity==='+'?positive:negative).push({p,pins});continue;
   }
   if(isBattery(p)){sources.push({p,pins});continue}
-  const timer=type==='chip'&&p.count===8&&/^(NE|LM|TLC|ICM)?7?555P?$/i.test(p.value.trim());
-  if(!timer&&!simSwitch(type)&&!simCap(type)&&!simDiode(type)&&!['wire','resistor','trimmer'].includes(type)){
+  const timer=type==='chip'&&p.count===8&&labChip(p)==='555';
+  const kind=deviceKind(p);
+  if(type==='transistor'&&kind){
+   const raw=pins.slice(),order=bjtOrder(p);
+   ['E','B','C'].forEach((name,j)=>pins[j]=raw[order.indexOf(name)]);
+  }
+  if(!kind&&!timer&&!simSwitch(type)&&!simCap(type)&&!simDiode(type)&&!['wire','resistor','trimmer'].includes(type)){
    unsupported.push(p.ref+' '+(p.value||tr(types[type][0])));continue;
   }
   const value=simPartValue(p);
-  if(!Number.isFinite(value)||type==='trimmer'&&value<=0||simCap(type)&&!value)error(p,'无法读取元件参数。');
+  if(!Number.isFinite(value)||['trimmer','speaker','thermistor'].includes(type)&&value<=0||simCap(type)&&!value)error(p,'无法读取元件参数。');
   const custom=overrides.get(p.id)??p.sim??{};
   const reference=simReference(p,custom),rating={...reference.defaults,...custom};
-  parts.push({p,pins,type,value:mode==='semi'&&rating.vf?rating.vf:value,rating,reference,custom,timer});
+  parts.push({p,pins,type,kind,value:mode==='semi'&&rating.vf?rating.vf:value,rating,reference,custom,timer});
  }
  if(unsupported.length)throw Error(formatText(tr('暂未建模，已停止计算。涉及 {0}'),unsupported.join(separator())));
  if(positive.length||negative.length){
@@ -106,31 +134,85 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map()){
   throw Error(tr('请添加负载或选择其他实验。'));
  }
  const sim={parts,components,source,semi:mode==='semi',time:0,events:[],
-  dynamic:components.some(c=>simCap(c.type)||c.timer)};
+  dynamic:components.some(c=>simCap(c.type)||c.timer||c.kind)};
+ sim.devices=components.filter(c=>c.kind);
+ sim.uno=sim.devices.find(c=>c.kind==='UNO');
+ sim.hasBjt=sim.devices.some(c=>c.kind==='BJT');
+ sim.relays=components.filter(isRelay);
+ sim.audio=components.filter(c=>['speaker','buzzer'].includes(c.type));
+ sim.fast=sim.audio.length||components.some(c=>c.type==='microphone');
+ sim.maxStep=sim.fast?1/24000:sim.relays.length?.0005:sim.hasBjt?.001:.005;
  sim.reset=()=>{
   sim.time=0;sim.events=[];
   for(const c of components)Object.assign(c,{heat:0,failed:null,chargeV:0,closed:!!c.p.bits,
    wiper:.5,region:0,high:false,v:0,i:0,power:0,leak:0});
+  for(const c of sim.devices)resetDevice(c);
+  sim.size=simNodes(parts,source);
+  seedOscillator(sim);
+  // Bound the timer step by its actual timing network. DC and long
+  // experiments keep their larger step. Audio uses a 24 kHz sample clock.
+  if(!sim.fast)for(const timer of components.filter(c=>c.timer)){
+   const cap=components.find(c=>simCap(c.type)&&c.nodes.includes(timer.nodes[5]));
+   const resistor=components.find(c=>c.type==='resistor'&&c.nodes.includes(timer.nodes[5])&&c.value);
+   if(cap&&resistor)sim.maxStep=Math.min(sim.maxStep,Math.max(1/48000,cap.value*resistor.value/30));
+  }
+  sim.fastFor=0;
   sim.refresh();
  };
  sim.refresh=()=>{
   sim.size=simNodes(parts,source);
+  if(sim.relays.length)sim.fastFor=.0002;
   simSolve(sim,0);
+  // The interpreter requires a delay in every loop, so the number of
+  // same-time input reads is bounded by the sketch's instruction count.
+  while(sim.uno?.pendingRead){
+   runUno(sim.uno,sim.time);
+   simSolve(sim,0);
+  }
  };
  sim.step=dt=>{
-  if(sim.dynamic)simSolve(sim,dt);
-  sim.time+=dt;
-  if(sim.semi&&simHeat(sim,dt))simSolve(sim,0);
+  if(!(dt>0&&Number.isFinite(dt)))throw Error('dt');
+  let left=dt;
+  while(left>1e-12){
+   let h=Math.min(left,sim.fastFor>0?.000005:sim.maxStep);
+   if(sim.uno)h=Math.min(h,unoStep(sim.uno,sim.time));
+   if(sim.dynamic){
+    // Back up only discrete Newton regions. History, heat and clocks are
+    // committed after convergence, so failed attempts consume no time.
+    const retry=sim.hasBjt;
+    if(retry)for(const c of components){
+     c.lastSeg=c.baseSegment;c.lastSat=c.saturated;c.lastRegion=c.region;c.lastHigh=c.high;
+    }
+    for(;;){
+     try{simSolve(sim,h);break}
+     catch(err){
+      if(!retry||h<1e-10)throw err;
+      for(const c of components){
+       c.baseSegment=c.lastSeg;c.saturated=c.lastSat;c.region=c.lastRegion;c.high=c.lastHigh;
+      }
+      h/=4;
+     }
+    }
+   }
+   sim.time+=h;left-=h;sim.fastFor-=h;
+   let changed=false;
+   for(const c of sim.devices)if((!c.failed||c.type==='speaker')&&advanceDevice(c,sim,h))changed=true;
+   if(sim.semi&&simHeat(sim,h))changed=true;
+   if(changed)sim.refresh();
+  }
  };
  sim.reset();
  return sim;
 }
-// Symmetric nodal equations. An isolated island needs one arbitrary reference.
+// Controlled sources may produce nonsymmetric rows. Pivot by magnitude. An isolated island needs one arbitrary reference.
 // A zero pivot is the unreferenced common voltage, not a leakage path to ground.
 function simLinear(a,n){
  for(let k=0;k<n;k++){
+  let pick=k;
+  for(let j=k+1;j<n;j++)if(Math.abs(a[j][k])>Math.abs(a[pick][k]))pick=j;
+  if(pick!==k)[a[pick],a[k]]=[a[k],a[pick]];
   const row=a[k],pivot=row[k];
-  if(pivot<=1e-16){row[k]=1;row[n]=0;continue}
+  if(Math.abs(pivot)<=1e-16){row[k]=1;row[n]=0;continue}
   for(let i=k+1;i<n;i++){
    const other=a[i],factor=other[k]/pivot;
    if(factor===0)continue;
@@ -154,9 +236,20 @@ function simSolve(sim,dt){
  // Zero-time refreshes hold charge during a switch operation.
  const h=dt||1e-9;
  const branches=[];
- function branch(c,i,j,g,offset=0){
+ // A branch draws g * (sum(terms * V) - offset) from i to j.
+ // Omitted terms denote the ordinary two-terminal voltage difference.
+ function branch(c,i,j,g,offset=0,terms=null,tag=''){
   if(i===j||!g)return;
-  branches.push({c,i,j,g,offset});
+  branches.push({c,i,j,g,offset,terms,tag});
+  if(terms){
+   if(i>=0)matrix[i][n]+=g*offset;
+   if(j>=0)matrix[j][n]-=g*offset;
+   for(const [k,f] of terms){
+    if(i>=0){if(k>=0)matrix[i][k]+=g*f;else matrix[i][n]-=g*f*fixed(k)}
+    if(j>=0){if(k>=0)matrix[j][k]-=g*f;else matrix[j][n]+=g*f*fixed(k)}
+   }
+   return;
+  }
   if(i>=0){
    matrix[i][i]+=g;
    if(j>=0)matrix[i][j]-=g;
@@ -168,12 +261,13 @@ function simSolve(sim,dt){
    matrix[j][n]+=g*(fixed(i)-offset);
   }
  }
- for(let pass=0;pass<40;pass++){
+ for(let pass=0;pass<64;pass++){
   for(const row of matrix)row.fill(0);
   branches.length=0;
   for(const c of components){
    if(c.failed)continue;
    const {type:t,nodes:q,value:r}=c,[a,b,z]=q;
+   if(c.kind){stampDevice(c,sim,h,branch);continue}
    if(t==='resistor'&&r)branch(c,a,b,1/r);
    if(t==='trimmer'){
     branch(c,b,a,1/(r*c.wiper));
@@ -212,6 +306,7 @@ function simSolve(sim,dt){
   for(const c of components){
    if(c.failed)continue;
    const q=c.nodes;
+   if(c.kind){if(updateDevice(c,sim,v))changed=true;continue}
    if(simDiode(c.type)){
     const dv=v(q[0])-v(q[1]);
     // Retain the active branch at its zero-current boundary. Otherwise a
@@ -238,14 +333,22 @@ function simSolve(sim,dt){
     if(dt||a<0&&b<0||a===b)c.chargeV=c.v;
    }
   }
-  for(const {c,i,j,g,offset} of branches){
-   const dv=v(i)-v(j),current=g*(dv-offset);
+  for(const c of sim.devices){c.ib=0;c.ic=0;c.terminalI=0}
+  for(const {c,i,j,g,offset,terms,tag} of branches){
+   const dv=v(i)-v(j),current=g*((terms?terms.reduce((sum,[k,f])=>sum+f*v(k),0):dv)-offset);
    source.i+=i===-1?current:j===-1?-current:0;
+   if(c.kind){
+    if(tag==='ib')c.ib+=current;
+    else if(tag==='ic')c.ic+=current;
+    else if(tag==='terminal')c.terminalI+=current;
+    continue;
+   }
    if(!c.timer){
     if(c.type!=='trimmer'||i===c.nodes[1])c.i+=current;
     c.power+=dv*current;
    }
   }
+  for(const c of sim.devices)measureDevice(c,sim,v,dt);
   for(const c of components)if(c.region<0)c.leak=Math.max(0,-c.i);
   return;
  }
@@ -254,12 +357,13 @@ function simSolve(sim,dt){
 // Only the limits are from the reference sheets. The stress law and time
 // constant are teaching assumptions, including failure under reverse bias.
 function simStress(c){
+ if(isRelay(c))return {load:(c.i*c.rating.coilOhm/c.rating.coilV)**2,reverse:false,metric:'A'};
  const {watts,volts,maxMa,reverseV}=c.rating;
  const reverse=c.v<0&&(c.type==='electrolytic'||!!reverseV);
  const limit=reverse?(reverseV||1):volts;
  const voltage=limit?(c.v/limit)**2:0;
  const power=watts?Math.max(0,c.power)/watts:0;
- const current=maxMa?Math.max(0,c.i*1000)/maxMa:0;
+ const current=maxMa?(c.type==='transistor'?Math.abs(c.i*1000):Math.max(0,c.i*1000))/maxMa:0;
  const load=Math.max(power,current,voltage);
  return {load,reverse,metric:load===voltage?'V':load===current?'A':'W'};
 }
@@ -269,12 +373,15 @@ function simHeat(sim,dt){
  let failed=false;
  for(const c of sim.components){
   if(c.failed)continue;
-  if(!c.rating.watts&&!c.rating.volts&&!c.rating.maxMa)continue;
+  if(!isRelay(c)&&!c.rating.watts&&!c.rating.volts&&!c.rating.maxMa)continue;
   const {load,reverse,metric}=simStress(c);
   c.heat+=(load-c.heat)*(-Math.expm1(-dt/4));
-  if(c.heat>=1&&load>1){
+  const spike=c.kind==='BJT'&&Math.abs(c.v)>Math.max(c.rating.volts,sim.source.v)&&
+   sim.relays.some(k=>Math.abs(k.i)>.0001&&k.v*k.i<0);
+  if(c.heat>=1&&load>1||spike){
    c.heat=1;
-   c.failed={ref:c.p.ref,time:sim.time,power:c.power,v:c.v,i:c.i,metric,reverse,capacitor:simCap(c.type)};
+   if(isRelay(c))c.picked=false;
+   c.failed={ref:c.p.ref,time:sim.time,power:c.power,v:c.v,i:c.i,metric:spike?'V':metric,spike,reverse,capacitor:simCap(c.type)};
    sim.events.push(c.failed);
    failed=true;
   }

@@ -414,6 +414,10 @@ dialog:has(.simulator){width:min(978px,96vw);max-height:95dvh;padding:20px 22px}
 #sim-params:not(:empty){display:grid;gap:8px;margin-top:14px}
 #sim-params label{display:grid;grid-template-columns:1fr 85px 28px;align-items:center;gap:6px;color:#435c5a}
 #sim-params input{width:100%;height:30px}
+#sim-params em{font-style:normal;color:var(--accent)}
+.sim-ref{font-size:12px;line-height:1.48;overflow-wrap:anywhere}
+.sim-ref a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.sim-ref small{display:block;margin-top:4px}
 #sim-events>div,#sim-error{background:#fef1e9;color:#973514;border-radius:7px;padding:9px 11px;overflow-wrap:anywhere}
 #sim-events>div{margin-top:10px;font-size:12px}
 .sim-info{margin-top:15px;padding-top:11px;border-top:1px solid var(--border)}
@@ -526,7 +530,22 @@ const messages={
  "电源电流": ["電源電流","Supply current"],
  "支持范围与模型假设": ["支援範圍與模型假設","Supported parts and assumptions"],
  "支持一对直流电源线或一组电池，以及电阻、电位器、按钮、单刀开关、干簧管、二极管、LED、电容和 8 脚 555。未建模的器件会停止计算。": ["支援一對直流電源線或一組電池，以及電阻、可變電阻、按鈕、單刀開關、磁簧開關、二極體、LED、電容及 8 腳 555。遇到沒有模型的元件會停止計算。","Use one DC supply pair or one battery pack. Supported parts include resistors, trimmers, buttons, single-pole and reed switches, diodes, LEDs, capacitors and 8-pin 555 timers. Unsupported components stop the run."],
- "两种模式都采用理想电源、近似恒压降二极管和简化的 555。半理想模式给电容并联漏电电阻，按功耗与额定功率的比值估算发热，按电压比的平方估算电容应力。电解电容反向限值设为 1 V。": ["兩種模式皆採用理想電源、近似定壓降二極體及簡化的 555。半理想模式為電容並聯漏電電阻，以功耗與額定功率的比值估算發熱，以電壓比的平方估算電容應力。電解電容反向限值設為 1 V。","Both modes use ideal supplies, approximately constant diode drops and a simplified 555. Semi-ideal mode adds parallel capacitor leakage, estimates heating from power relative to the rating and uses the squared voltage ratio for capacitor stress. The assumed reverse limit for electrolytics is 1 V."],
+ "两种模式都采用理想电源、近似恒压降二极管和简化的 555。半理想模式按手册限值估算电容漏电和二极管反向电流。用功率比、正向电流比和电压比的平方中最大的一项计算负荷。电解电容反向限值假定为 1 V。": ["兩種模式皆採用理想電源、近似定壓降二極體和簡化的 555。半理想模式依手冊限值估算電容漏電及二極體反向電流。取功率比、正向電流比及電壓比的平方三者中的最大值計算負荷。電解電容反向限值假定為 1 V。","Both modes use ideal supplies, approximately constant diode drops and a simplified 555. Semi-ideal mode estimates capacitor and reverse diode leakage from datasheet limits. Load is the largest of the power ratio, forward current ratio and squared voltage ratio. The assumed reverse limit for electrolytics is 1 V."],
+ "点击参考型号可查看手册。漏电按测试点线性折算，不代表典型值。硅二极管正向压降近似取 0.7 V，未模拟反向击穿曲线。": ["按參考型號可查看手冊。漏電依測試點線性換算，不代表典型值。矽二極體正向壓降近似取 0.7 V，未模擬反向崩潰曲線。","Click the reference part for its datasheet. Leakage uses linear interpolation of test limits, and may exceed typical values. Silicon diodes use a 0.7 V forward drop. Reverse breakdown curves are omitted."],
+ "参考": ["參考","Reference"],
+ "恢复自动取值": ["恢復自動取值","Restore automatic ratings"],
+ "综合负荷": ["綜合負荷","Combined load"],
+ "正向压降": ["正向壓降","Forward voltage"],
+ "正向电流上限": ["正向電流上限","Forward current limit"],
+ "反向耐压": ["反向耐壓","Reverse voltage limit"],
+ "反向漏电上限": ["反向漏電上限","Reverse leakage limit"],
+ "20 °C，施加 {0} V 两分钟后漏电上限 {1}。": ["20 °C，施加 {0} V 兩分鐘後漏電上限 {1}。","Leakage limit of {1} after 2 min at {0} V and 20 °C."],
+ "25 °C，施加额定电压 120 秒后绝缘电阻下限 {0}。": ["25 °C，施加額定電壓 120 秒後絕緣電阻下限 {0}。","Minimum insulation resistance of {0} after 120 s at rated voltage and 25 °C."],
+ "典型压降 {0} V @ {1} mA。反向漏电上限 {2} µA @ 5 V。": ["典型壓降 {0} V @ {1} mA。反向漏電上限 {2} µA @ 5 V。","Typical drop of {0} V at {1} mA. Reverse leakage up to {2} µA at 5 V."],
+ "25 °C 漏电上限为 25 nA @ 20 V、5 µA @ 75 V。0.5 W 要求引线温度不超过 25 °C。": ["25 °C 漏電上限為 25 nA @ 20 V、5 µA @ 75 V。0.5 W 要求引線溫度不超過 25 °C。","At 25 °C, leakage limits are 25 nA at 20 V and 5 µA at 75 V. The 0.5 W rating requires leads at or below 25 °C."],
+ "25 °C 漏电上限为 5 µA @ {0} V。平均整流电流上限为 1 A。": ["25 °C 漏電上限為 5 µA @ {0} V。平均整流電流上限為 1 A。","At 25 °C, leakage is limited to 5 µA at {0} V. Maximum average rectified current is 1 A."],
+ "70 °C 额定功率 {0} W。": ["70 °C 額定功率 {0} W。","Rated for {0} W at 70 °C."],
+ "按同类规格估算。": ["依同類規格估算。","Estimated from a similar part."],
  "应力按 4 秒时间常数积累和衰减，达到 100% 后按开路处理。参数和失效时间仅供教学，不能用于判断实物安全。复位会清除电荷、损坏和开关状态。": ["應力以 4 秒時間常數累積和衰減，達到 100% 後視為開路。參數和失效時間僅供教學，不能用於判斷實物安全。重設會清除電荷、損壞及開關狀態。","Stress builds and decays with a 4 s time constant. Parts fail open at 100%. Settings and failure times illustrate behavior only. Do not use them to assess hardware safety. Reset clears charge and damage and restores switch positions."],
  "无漏电，不模拟损坏。切换模式会复位。": ["無漏電，不模擬損壞。切換模式會重設。","No leakage or damage. Changing modes resets the run."],
  "计入漏电和过载损坏。切换模式会复位。": ["計入漏電及過載損壞。切換模式會重設。","Includes leakage and overload damage. Changing modes resets the run."],
@@ -1410,21 +1429,62 @@ function sample(n){
  }
  return d;
 }
-// A project file only supplies validated drawing data. SVG markup is never executed.
-// Illustrative ratings, not inferred from package artwork or a part number.
 // Only explicit overrides are serialized. Charge, heat and failures are transient.
-function simDefaults(p){
+// Reference parts for the simulator. Never infer a manufacturer from the artwork.
+// Capacitance in µF, leakage resistance in MΩ, reverse test current in µA.
+// Keep product URLs constant, independent of any imported project text.
+function simReference(p,custom={}){
+ const ref=(name,url,defaults,extra={})=>({name,url,defaults,...extra});
+ const cap=()=>microfarads(p.value);
+ const ohms=x=>Math.max(1e-6,Math.min(1e6,x));
  switch(p.type){
-  case 'ceramic':return {leakM:1000,volts:50};
-  case 'electrolytic':return {leakM:1,volts:16};
-  case 'resistor':case 'trimmer':return {watts:.25};
-  case 'led':return {watts:.06};
-  case 'signal':return {watts:.25};
-  case 'diode':return {watts:1};
-  default:return {};
+  case 'ceramic':{
+   // KEMET C1050, p. 4, C32X. Minimum R = min(RC/C, ceiling).
+   const c=cap()||.01,volts=c>4.7?25:50;
+   const leakM=ohms(c<.18?Math.min(1000/c,100000):Math.min(100/c,10000));
+   return ref('KEMET Goldmax C32X X7R','https://content.kemet.com/datasheets/KEM_C1050_GOLDMAX_X7R.pdf#page=4',
+    {volts,leakM},{outside:c<.0001||c>10||(custom.volts||volts)!==volts});
+  }
+  case 'electrolytic':{
+   // Panasonic M-A, rated voltage applied for 2 minutes at 20 °C.
+   const c=cap()||10,volts=c<10?50:16,v=custom.volts||volts;
+   const ratedUa=v>=160?.06*c*v+10:Math.max(.01*c*v,3);
+   return ref('Panasonic M-A','https://industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/ABA0000C1218.pdf',
+    {volts,leakM:ohms(v/ratedUa)},{ratedUa,outside:c<.1||c>10000||v<6.3||(v>100&&v<160)||v>450});
+  }
+  case 'resistor':return ref('YAGEO CFR-25','https://www.yageogroup.com/component-documentation/download/specsheet/CFR-25JR-52-3K3#page=3',{watts:.25});
+  case 'trimmer':return ref('Bourns 3296','https://www.bourns.com/docs/Product-Datasheets/3296.pdf',{watts:.5});
+  case 'led':{
+   // Suffix, typical VF, VF test current, maximum PD, DC IF and IR at 5 V.
+   const lamps={
+    red:['ID',1.9,10,.075,30,10],green:['GD',2,10,.0625,25,10],
+    yellow:['YD',1.95,10,.075,30,10],orange:['SECK',2.1,20,.075,30,10],
+    blue:['QBC-D',3.3,20,.12,30,50],purple:['',3.4,20,.114,30,10]
+   };
+   const [suffix,vf,testMa,watts,maxMa,irUa]=lamps[p.color]||lamps.red;
+   const defaults={watts,vf,maxMa,reverseV:5,irUa};
+   if(!suffix)return p.mm===3?
+    ref('OptoSupply OSV5DL3211A','https://www.optosupply.com/uppic/2023111138970.pdf',defaults,{testMa}):
+    ref('Roithner RV5-405-15-5','https://www.roithner-laser.com/datasheets/led_div/rv5-405-15-5.pdf',defaults,{testMa});
+   const code=(p.mm===3?'WP710A10':'WP7113')+suffix;
+   return ref('Kingbright '+code.replace('QBC-D','QBC/D'),'https://www.kingbrightusa.com/images/catalog/SPEC/'+code+'.pdf#page=2',
+    defaults,{testMa,outside:!lamps[p.color]});
+  }
+  case 'signal':case 'diode':{
+   const code=p.value.trim().toUpperCase(),index=/^1N400([1-7])$/.exec(code)?.[1];
+   if(code==='1N4148'||p.type==='signal'&&!index)
+    return ref('Vishay 1N4148','https://www.vishay.com/docs/81857/1n4148.pdf',
+     {watts:.5,maxMa:300,reverseV:75,irUa:5},{signal:true,outside:code!=='1N4148'});
+   // The rectifier's main rating is IF(AV), not an assumed 1 W power limit.
+   return ref('Vishay 1N400'+(index||1),'https://www.vishay.com/docs/88503/1n4001.pdf',
+    {maxMa:1000,reverseV:[0,50,100,200,400,600,800,1000][index||1],irUa:5},{outside:!index});
+  }
+  default:return ref('','',{});
  }
 }
+const simDefaults=p=>simReference(p).defaults;
 const validRating=v=>Number.isFinite(v)&&v>=.000001&&v<=1000000;
+// A project file only supplies validated drawing data. SVG markup is never executed.
 function readProject(obj){
  // A full legacy file may gain up to two converted leads per module.
  if(obj?.format!=='BreadboardStudio'||![1,2].includes(obj.version)||!Array.isArray(obj.items)||
@@ -1452,7 +1512,9 @@ function readProject(obj){
    if(!q.sim||typeof q.sim!=='object'||Array.isArray(q.sim)||!Object.keys(q.sim).length)bad();
    p.sim={};
    for(const [name,val] of Object.entries(q.sim)){
-    if(!Object.hasOwn(defaults,name)||!validRating(val))bad();
+    // Older drawings may carry a manual power limit for a rectifier.
+    const legacyPower=(k==='diode'||k==='signal')&&name==='watts';
+    if(!(Object.hasOwn(defaults,name)||legacyPower)||!validRating(val))bad();
     p.sim[name]=val;
    }
   }
@@ -3848,7 +3910,8 @@ function audioAmplifier(){
  return d;
 }
 
-// Small, deterministic teaching simulator. All quantities are SI except leakM (MΩ).
+// Deterministic teaching simulator. Ratings use leakM (MΩ), maxMa (mA)
+// and irUa (µA). Voltages, currents, powers and time in the solver are SI.
 // Simulation never mutates the drawing. Connections come from copper, not SVG geometry.
 const simCap=t=>t==='ceramic'||t==='electrolytic';
 const simDiode=t=>['diode','signal','led'].includes(t);
@@ -3936,8 +3999,9 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map()){
   }
   const value=simPartValue(p);
   if(!Number.isFinite(value)||type==='trimmer'&&value<=0||simCap(type)&&!value)error(p,'无法读取元件参数。');
-  const rating={...simDefaults(p),...p.sim,...overrides.get(p.id)};
-  parts.push({p,pins,type,value,rating,timer});
+  const custom=overrides.get(p.id)??p.sim??{};
+  const reference=simReference(p,custom),rating={...reference.defaults,...custom};
+  parts.push({p,pins,type,value:mode==='semi'&&rating.vf?rating.vf:value,rating,reference,custom,timer});
  }
  if(unsupported.length)throw Error(formatText(tr('暂未建模，已停止计算。涉及 {0}'),unsupported.join(separator())));
  if(positive.length||negative.length){
@@ -3958,7 +4022,7 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map()){
  sim.reset=()=>{
   sim.time=0;sim.events=[];
   for(const c of components)Object.assign(c,{heat:0,failed:null,chargeV:0,closed:!!c.p.bits,
-   wiper:.5,on:false,high:false,v:0,i:0,power:0,leak:0});
+   wiper:.5,region:0,high:false,v:0,i:0,power:0,leak:0});
   sim.refresh();
  };
  sim.refresh=()=>{
@@ -4033,8 +4097,20 @@ function simSolve(sim,dt){
     if(a>=0||b>=0)branch(c,a,b,r/h,c.chargeV);
     if(semi)branch(c,a,b,1e-6/c.rating.leakM);
    }
-   // Piecewise-linear fixed drop with 10 mΩ numerical slope.
-   if(simDiode(t)&&c.on)branch(c,a,b,100,r);
+   // Forward conduction retains the fixed-drop approximation. Interpolate
+   // reverse limits from zero to the test point(s), never into forward bias.
+   if(simDiode(t)){
+    if(c.region===1)branch(c,a,b,100,r);
+    if(c.region<0){
+     const {irUa,reverseV}=c.rating;
+     if(c.reference.signal&&reverseV===75&&irUa===5){
+      // 1N4148 at 25 °C. 25 nA at 20 V and 5 µA at 75 V.
+      const g=(5e-6-25e-9)/55;
+      if(c.region===-2)branch(c,a,b,g,-20+25e-9/g);
+      else branch(c,a,b,25e-9/20);
+     }else branch(c,a,b,irUa*1e-6/reverseV);
+    }
+   }
    if(c.timer){
     branch(c,q[7],q[4],1/5000);
     branch(c,q[4],q[0],1/10000);
@@ -4049,8 +4125,13 @@ function simSolve(sim,dt){
    if(c.failed)continue;
    const q=c.nodes;
    if(simDiode(c.type)){
-    const over=v(q[0])-v(q[1])-c.value;
-    if(c.on?over< -1e-9:over>1e-9){c.on=!c.on;changed=true}
+    const dv=v(q[0])-v(q[1]);
+    // Retain the active branch at its zero-current boundary. Otherwise a
+    // floating anode alternates between the island reference and the cathode.
+    const forward=dv>c.value+1e-9||c.region===1&&dv>=c.value-1e-9;
+    const reverse=semi&&(dv< -1e-9||c.region<0&&dv<=1e-9);
+    const region=forward?1:reverse?(c.reference.signal&&dv< -20?-2:-1):0;
+    if(region!==c.region){c.region=region;changed=true}
    }
    if(c.timer){
     const pin=k=>v(q[k-1])-v(q[0]);
@@ -4077,9 +4158,22 @@ function simSolve(sim,dt){
     c.power+=dv*current;
    }
   }
+  for(const c of components)if(c.region<0)c.leak=Math.max(0,-c.i);
   return;
  }
  throw Error(tr('无法求解，请检查接线和参数。'));
+}
+// Only the limits are from the reference sheets. The stress law and time
+// constant are teaching assumptions, including failure under reverse bias.
+function simStress(c){
+ const {watts,volts,maxMa,reverseV}=c.rating;
+ const reverse=c.v<0&&(c.type==='electrolytic'||!!reverseV);
+ const limit=reverse?(reverseV||1):volts;
+ const voltage=limit?(c.v/limit)**2:0;
+ const power=watts?Math.max(0,c.power)/watts:0;
+ const current=maxMa?Math.max(0,c.i*1000)/maxMa:0;
+ const load=Math.max(power,current,voltage);
+ return {load,reverse,metric:load===voltage?'V':load===current?'A':'W'};
 }
 // Normalized first-order thermal model. A brief pulse can cool off. At the
 // limit, the component latches open until reset. The time is illustrative.
@@ -4087,14 +4181,12 @@ function simHeat(sim,dt){
  let failed=false;
  for(const c of sim.components){
   if(c.failed)continue;
-  const {watts,volts}=c.rating;
-  if(!watts&&!volts)continue;
-  const reverse=c.type==='electrolytic'&&c.v<0;
-  const load=watts?Math.max(0,c.power)/watts:(c.v/(reverse?1:volts))**2;
+  if(!c.rating.watts&&!c.rating.volts&&!c.rating.maxMa)continue;
+  const {load,reverse,metric}=simStress(c);
   c.heat+=(load-c.heat)*(-Math.expm1(-dt/4));
   if(c.heat>=1&&load>1){
    c.heat=1;
-   c.failed={ref:c.p.ref,time:sim.time,power:c.power,v:c.v,reverse,capacitor:simCap(c.type)};
+   c.failed={ref:c.p.ref,time:sim.time,power:c.power,v:c.v,i:c.i,metric,reverse,capacitor:simCap(c.type)};
    sim.events.push(c.failed);
    failed=true;
   }
@@ -5103,6 +5195,7 @@ const simNumber=v=>Number(Math.abs(v)<1e-12?0:v.toPrecision(4)).toString();
 function simUnits(v,unit){
  const a=Math.abs(v);
  if(a<1e-11)return '0 '+unit;
+ if(unit==='Ω'&&a>=1e6)return a>=1e9?simNumber(v/1e9)+' GΩ':simNumber(v/1e6)+' MΩ';
  const [k,m]=a>=1?[1,'']:a>=.001?[1000,'m']:a>=.000001?[1e6,'µ']:[1e9,'n'];
  return simNumber(v*k)+' '+m+unit;
 }
@@ -5129,7 +5222,8 @@ function simulationDialog(initial='current',preferred=null){
     '<div id="sim-params"></div><div id="sim-events" role="status"></div></div></div></div>'+
   '<details class="sim-info"><summary>'+tr('支持范围与模型假设')+'</summary>'+
   '<p>'+tr('支持一对直流电源线或一组电池，以及电阻、电位器、按钮、单刀开关、干簧管、二极管、LED、电容和 8 脚 555。未建模的器件会停止计算。')+'</p>'+
-  '<p>'+tr('两种模式都采用理想电源、近似恒压降二极管和简化的 555。半理想模式给电容并联漏电电阻，按功耗与额定功率的比值估算发热，按电压比的平方估算电容应力。电解电容反向限值设为 1 V。')+'</p>'+
+  '<p>'+tr('两种模式都采用理想电源、近似恒压降二极管和简化的 555。半理想模式按手册限值估算电容漏电和二极管反向电流。用功率比、正向电流比和电压比的平方中最大的一项计算负荷。电解电容反向限值假定为 1 V。')+'</p>'+
+  '<p>'+tr('点击参考型号可查看手册。漏电按测试点线性折算，不代表典型值。硅二极管正向压降近似取 0.7 V，未模拟反向击穿曲线。')+'</p>'+
   '<p>'+tr('应力按 4 秒时间常数积累和衰减，达到 100% 后按开路处理。参数和失效时间仅供教学，不能用于判断实物安全。复位会清除电荷、损坏和开关状态。')+'</p></details></div>';
  dialog(tr('电路仿真'),shell,'',clicked);
  const panel=$dialog.querySelector('.simulator'),source=$('sim-source'),stage=$('sim-stage'),part=$('sim-part');
@@ -5209,14 +5303,33 @@ function simulationDialog(initial='current',preferred=null){
   for(const [name,x] of Object.entries({x:b.x-.22,y:b.y-.22,width:b.width+.44,height:b.height+.44}))outline.setAttribute(name,x);
   parameters(c);
  }
+ function referenceInfo(c){
+  const {name,url,defaults,testMa,ratedUa,signal,outside}=c.reference;
+  const {type:t,rating:r}=c;
+  let note='';
+  if(t==='electrolytic')note=formatText(tr('20 °C，施加 {0} V 两分钟后漏电上限 {1}。'),r.volts,simUnits(ratedUa*1e-6,'A'));
+  else if(t==='ceramic')note=formatText(tr('25 °C，施加额定电压 120 秒后绝缘电阻下限 {0}。'),simUnits(defaults.leakM*1e6,'Ω'));
+  else if(t==='led')note=formatText(tr('典型压降 {0} V @ {1} mA。反向漏电上限 {2} µA @ 5 V。'),defaults.vf,testMa,defaults.irUa);
+  else if(signal)note=tr('25 °C 漏电上限为 25 nA @ 20 V、5 µA @ 75 V。0.5 W 要求引线温度不超过 25 °C。');
+  else if(t==='diode'||t==='signal')note=formatText(tr('25 °C 漏电上限为 5 µA @ {0} V。平均整流电流上限为 1 A。'),defaults.reverseV);
+  else note=formatText(tr('70 °C 额定功率 {0} W。'),defaults.watts);
+  return '<div class="sim-ref"><a href="'+url+'" target="_blank" rel="noopener noreferrer">'+tr('参考')+' · '+esc(name)+' ↗</a>'+
+   '<small>'+esc(note)+(outside?' '+tr('按同类规格估算。'):'')+'</small></div>';
+ }
  function parameters(c){
-  const fields={watts:[tr('额定功率'),'W'],leakM:[tr('漏电电阻'),'MΩ'],volts:[tr('额定耐压'),'V']};
+  const fields={watts:[tr('额定功率'),'W'],leakM:[tr('漏电电阻'),'MΩ'],volts:[tr('额定耐压'),'V'],
+   vf:[tr('正向压降'),'V'],maxMa:[tr('正向电流上限'),'mA'],reverseV:[tr('反向耐压'),'V'],irUa:[tr('反向漏电上限'),'µA']};
   let html='';
   if(sim.semi)for(const [key,value] of Object.entries(c.rating)){
    const [name,unit]=fields[key];
-   html+='<label><span>'+name+'</span><input data-rating="'+key+'" aria-label="'+name+'" type="number" min="0.000001" max="1000000" step="any" value="'+value+'"><span>'+unit+'</span></label>';
+   const manual=Object.hasOwn(c.custom,key);
+   html+='<label><span>'+name+(manual?' <em>•</em>':'')+'</span><input data-rating="'+key+'" aria-label="'+name+'" type="number" min="0.000001" max="1000000" step="any" value="'+(manual?value:Number(value.toPrecision(5)))+'"><span>'+unit+'</span></label>';
   }
-  if(html)html+='<small>'+tr('调整参数会复位。默认值仅供教学。')+'</small>';
+  if(html){
+   html=referenceInfo(c)+html;
+   if(Object.keys(c.custom).length)html+='<button class="outline" id="sim-auto">'+tr('恢复自动取值')+'</button>';
+   html+='<small>'+tr('调整参数会复位。默认值仅供教学。')+'</small>';
+  }
   if(source.value==='current'&&changes.size)html+='<button id="sim-save" class="outline">'+tr('将参数保存到图纸')+'</button>';
   $('sim-params').innerHTML=html;
  }
@@ -5253,19 +5366,19 @@ function simulationDialog(initial='current',preferred=null){
   }
   const value=(key,v)=>'<div><span>'+tr(key)+'</span><b>'+v+'</b></div>';
   let report=value(c.timer?'输出电压':'电压',simUnits(c.v,'V'));
-  if(c.rating.watts||simCap(c.type))report+=value(c.type==='trimmer'?'端子 2 的电流':'电流',simUnits(c.i,'A'));
-  if(c.rating.watts)report+=value('功耗',simUnits(c.power,'W'));
-  if(simCap(c.type))report+=value('漏电流',simUnits(c.leak,'A'));
+  if(c.rating.watts||c.rating.maxMa||simCap(c.type))report+=value(c.type==='trimmer'?'端子 2 的电流':'电流',simUnits(c.i,'A'));
+  if(c.rating.watts||c.rating.maxMa)report+=value('功耗',simUnits(c.power,'W'));
+  if(simCap(c.type)||sim.semi&&simDiode(c.type)&&c.v<0)report+=value('漏电流',simUnits(c.leak,'A'));
   $('sim-values').innerHTML=report;
   plot(c);
   const percent=Math.min(100,c.heat*100);
-  const over=c.rating.watts?c.power>c.rating.watts:Math.abs(c.v)>c.rating.volts||c.type==='electrolytic'&&c.v< -1;
+  const over=simStress(c).load>1;
   $('sim-load').innerHTML=sim.semi&&Object.keys(c.rating).length?
-   '<div class="sim-heat '+(over||c.failed?'hot':'')+'"><div><span>'+tr(c.rating.watts?'热负荷':'电压应力')+'</span><b>'+
+   '<div class="sim-heat '+(over||c.failed?'hot':'')+'"><div><span>'+tr(simCap(c.type)?'电压应力':c.rating.maxMa?'综合负荷':'热负荷')+'</span><b>'+
     (c.failed?tr('已烧毁 · 开路'):(over?tr('过载')+' · ':'')+Math.floor(percent)+'%')+'</b></div><progress max="100" value="'+percent+'"></progress></div>':'';
   if($('sim-events').childElementCount!==sim.events.length){
    $('sim-events').innerHTML=sim.events.map(e=>'<div>'+esc(e.ref)+' · '+e.time.toFixed(2)+' s · '+tr('已烧毁 · 开路')+
-    ' ('+(e.reverse?tr('反接')+' ':'')+(e.capacitor?simUnits(e.v,'V'):simUnits(e.power,'W'))+')</div>').join('');
+    ' ('+(e.reverse?tr('反接')+' ':'')+simUnits(e.metric==='V'?e.v:e.metric==='A'?e.i:e.power,e.metric)+')</div>').join('');
   }
  }
  function advance(count){
@@ -5295,6 +5408,11 @@ function simulationDialog(initial='current',preferred=null){
   }
   if(b.id==='sim-reset'){start();return}
   if(!sim)return;
+  if(b.id==='sim-auto'){
+   if(source.value==='current'&&D.items.find(p=>p.id===selected).sim)changes.set(selected,{});
+   else changes.delete(selected);
+   start();return;
+  }
   if(b.id==='sim-run')playback(!playing);
   if(b.id==='sim-tick'){playback(false);advance(20)}
   if(b.dataset.simToggle){
@@ -5303,7 +5421,11 @@ function simulationDialog(initial='current',preferred=null){
    try{sim.refresh();switches();render();q('[data-sim-toggle="'+c.p.id+'"]').focus({preventScroll:true})}catch(err){fail(err)}
   }
   if(b.id==='sim-save'){
-   change(()=>{for(const p of D.items)if(changes.has(p.id))p.sim={...changes.get(p.id)}});
+   change(()=>{for(const p of D.items)if(changes.has(p.id)){
+    const edits=changes.get(p.id);
+    if(Object.keys(edits).length)p.sim={...edits};
+    else delete p.sim;
+   }});
    changes.clear();parameters(currentPart());
   }
  }
@@ -5330,7 +5452,7 @@ function simulationDialog(initial='current',preferred=null){
   const name=e.target.dataset.rating;
   if(!name)return;
   if(!validRating(e.target.valueAsNumber)){e.target.value=currentPart().rating[name];return}
-  changes.set(selected,{...currentPart().rating,[name]:e.target.valueAsNumber});
+  changes.set(selected,{...currentPart().custom,[name]:e.target.valueAsNumber});
   start();
  };
  $dialog.addEventListener('close',()=>{

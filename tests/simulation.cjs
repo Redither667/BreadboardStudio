@@ -1,6 +1,6 @@
 const fs=require('fs'),assert=require('node:assert/strict');
 const src=['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels','experiments','simulation'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n');
-const {rotateBoard,withCuts,sample,simulationExample,makeSimulation,readProject,workspace,makePart}=Function(src+'\nreturn {rotateBoard,withCuts,sample,simulationExample,makeSimulation,readProject,workspace,makePart}')();
+const {simReference,rotateBoard,withCuts,sample,simulationExample,makeSimulation,readProject,workspace,makePart}=Function(src+'\nreturn {simReference,rotateBoard,withCuts,sample,simulationExample,makeSimulation,readProject,workspace,makePart}')();
 const near=(a,b,epsilon=1e-9)=>assert(Math.abs(a-b)<epsilon,a+' != '+b);
 const part=(d,ref)=>d.items.find(p=>p.ref===ref);
 const find=(s,ref)=>s.components.find(c=>c.p.ref===ref);
@@ -76,9 +76,9 @@ console.log('OK rotated boards, split rails and jumpers, parallel branches and b
  assert.deepEqual(s.events.map(e=>e.ref),['R1']);near(s.source.i,0);
 }
 console.log('OK ideal, thermal response, cooling, failure latch, reset, overrides and drawing isolation');
-for(const mode of ['ideal','semi'])for(const leakM of [1,2]){
+for(const mode of ['ideal','semi'])for(const leakM of [16/3,1,2]){
  const d=simulationExample('hold');
- if(leakM===2)part(d,'C1').sim={leakM,volts:16};
+ if(leakM<=2)part(d,'C1').sim={leakM,volts:16};
  const s=makeSimulation(readProject(d),mode),c=find(s,'C1');
  near(c.rating.leakM,leakM);
  toggle(s,true);advance(s,.3);
@@ -141,3 +141,88 @@ for(const sim of [{watts:0},{volts:5},{watts:Infinity},{watts:-1},{heat:.5},{},{
  assert.throws(()=>makeSimulation(sample(2)),/Q1/);
 }
 console.log('OK invalid ratings, missing contacts, shorts and unsupported models');
+// Check both the published test points and how the simulator interpolates them.
+for(const [type,value,volts,leakM] of [
+ ['electrolytic','4.7μF',50,50/3],['electrolytic','10uF',16,16/3],
+ ['electrolytic','100uF',16,1],['electrolytic','1mF',16,.1],
+ ['ceramic','10nF',50,100000],['ceramic','100nF',50,10000],
+ ['ceramic','180nF',50,100/.18],['ceramic','1µF',50,100],['ceramic','10µF',25,10]
+]){
+ const d=overload(),r=part(d,'R1');
+ d.items[d.items.indexOf(r)]=makePart(d,type,r.a,r.b,{value});
+ part(d,'PS1').value=volts+'V';
+ const s=makeSimulation(readProject(d),'semi'),c=find(s,'C1');
+ near(c.rating.leakM,leakM);
+ near(c.rating.volts,volts);
+ near(c.leak,volts*1e-6/leakM,1e-14);
+ near(s.source.i,c.leak,1e-14);
+ near(makeSimulation(d).source.i,0);
+}
+{
+ const d=simulationExample('hold'),p=part(d,'C1');
+ p.sim={volts:25};
+ const measure=()=>find(makeSimulation(readProject(d),'semi'),'C1').rating;
+ near(measure().leakM,25/3);
+ near(simReference(p,{volts:200}).ratedUa,130);
+ p.value='100µF';near(measure().leakM,1);
+ p.sim.leakM=2;p.value='1000µF';near(measure().leakM,2);
+ const restored=makeSimulation(d,'semi',new Map([[p.id,{}]]));
+ near(find(restored,'C1').rating.leakM,.1);
+ near(find(restored,'C1').rating.volts,16);
+ assert.deepEqual(p.sim,{volts:25,leakM:2});
+}
+console.log('OK Panasonic M-A leakage limits, KEMET insulation resistance, sparse overrides and old projects');
+const reverseTest=(type,value,v,props={})=>{
+ const d=overload(),r=part(d,'R1');
+ d.items[d.items.indexOf(r)]=makePart(d,type,r.b,r.a,{value,...props});
+ part(d,'PS1').value=v+'V';
+ near(makeSimulation(d).source.i,0);
+ return makeSimulation(readProject(d),'semi');
+};
+for(const [i,v] of [50,100,200,400,600,800,1000].entries()){
+ const s=reverseTest('diode','1N400'+(i+1),v);
+ near(s.components[0].rating.reverseV,v);
+ near(s.source.i,5e-6,1e-13);
+ near(s.components[0].rating.maxMa,1000);
+}
+for(const [v,ua] of [[10,.0125],[20,.025],[47.5,2.5125],[75,5]]){
+ const s=reverseTest('signal','1N4148',v);
+ near(s.source.i,ua*1e-6,1e-14);near(s.components[0].leak,s.source.i);
+}
+near(reverseTest('diode','1N4001',50,{sim:{watts:.9}}).components[0].rating.watts,.9);
+near(reverseTest('signal','1N4148',5,{sim:{irUa:2,reverseV:10}}).source.i,1e-6,1e-13);
+for(const supply of ['9V','50V']){
+ const d=overload(),r=part(d,'R1');
+ part(d,'PS1').value=supply;
+ d.items[d.items.indexOf(r)]=makePart(d,'signal',[9,2],r.a);
+ const s=makeSimulation(d,'semi');
+ s.refresh();advance(s,5);
+ near(s.source.i,0);near(s.components[0].v,0);
+ assert(!s.events.length);
+}
+for(const [color,vf,maxMa,watts,ua] of [
+ ['red',1.9,30,.075,10],['green',2,25,.0625,10],['blue',3.3,30,.12,50],
+ ['orange',2.1,30,.075,10],['yellow',1.95,30,.075,10],['purple',3.4,30,.114,10]
+])for(const mm of [3,5]){
+ const s=reverseTest('led','LED',5,{color,mm}),c=s.components[0];
+ near(s.source.i,ua*1e-6,1e-13);
+ near(c.value,vf);near(c.rating.watts,watts);near(c.rating.maxMa,maxMa);
+ if(color!=='purple')assert(c.reference.name.includes(mm===3?'WP710A10':'WP7113'));
+ else assert(c.reference.name.includes(mm===3?'OSV5DL3211A':'RV5-405-15-5'));
+ advance(s,5);assert(!c.failed);
+}
+{
+ const rev=reverseTest('led','LED',9);
+ advance(rev,2);assert.equal(rev.events[0].metric,'V');
+ near(rev.source.i,0);
+ const d=simulationExample('led');
+ part(d,'R1').value='200';
+ const s=makeSimulation(d,'semi');toggle(s,true);
+ near(find(s,'D1').v,1.9,.001);
+ assert(find(s,'D1').power<.075&&find(s,'D1').i>.03);
+ advance(s,10);assert.equal(s.events[0].metric,'A');
+ near(s.source.i,0);
+}
+near(simReference({type:'trimmer'}).defaults.watts,.5);
+near(simReference({type:'resistor'}).defaults.watts,.25);
+console.log('OK diode and LED test points, reverse bias, current limits, manual ratings and resistor families');

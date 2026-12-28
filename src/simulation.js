@@ -1,4 +1,5 @@
-// Small, deterministic teaching simulator. All quantities are SI except leakM (MΩ).
+// Deterministic teaching simulator. Ratings use leakM (MΩ), maxMa (mA)
+// and irUa (µA). Voltages, currents, powers and time in the solver are SI.
 // Simulation never mutates the drawing. Connections come from copper, not SVG geometry.
 const simCap=t=>t==='ceramic'||t==='electrolytic';
 const simDiode=t=>['diode','signal','led'].includes(t);
@@ -86,8 +87,9 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map()){
   }
   const value=simPartValue(p);
   if(!Number.isFinite(value)||type==='trimmer'&&value<=0||simCap(type)&&!value)error(p,'无法读取元件参数。');
-  const rating={...simDefaults(p),...p.sim,...overrides.get(p.id)};
-  parts.push({p,pins,type,value,rating,timer});
+  const custom=overrides.get(p.id)??p.sim??{};
+  const reference=simReference(p,custom),rating={...reference.defaults,...custom};
+  parts.push({p,pins,type,value:mode==='semi'&&rating.vf?rating.vf:value,rating,reference,custom,timer});
  }
  if(unsupported.length)throw Error(formatText(tr('暂未建模，已停止计算。涉及 {0}'),unsupported.join(separator())));
  if(positive.length||negative.length){
@@ -108,7 +110,7 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map()){
  sim.reset=()=>{
   sim.time=0;sim.events=[];
   for(const c of components)Object.assign(c,{heat:0,failed:null,chargeV:0,closed:!!c.p.bits,
-   wiper:.5,on:false,high:false,v:0,i:0,power:0,leak:0});
+   wiper:.5,region:0,high:false,v:0,i:0,power:0,leak:0});
   sim.refresh();
  };
  sim.refresh=()=>{
@@ -183,8 +185,20 @@ function simSolve(sim,dt){
     if(a>=0||b>=0)branch(c,a,b,r/h,c.chargeV);
     if(semi)branch(c,a,b,1e-6/c.rating.leakM);
    }
-   // Piecewise-linear fixed drop with 10 mΩ numerical slope.
-   if(simDiode(t)&&c.on)branch(c,a,b,100,r);
+   // Forward conduction retains the fixed-drop approximation. Interpolate
+   // reverse limits from zero to the test point(s), never into forward bias.
+   if(simDiode(t)){
+    if(c.region===1)branch(c,a,b,100,r);
+    if(c.region<0){
+     const {irUa,reverseV}=c.rating;
+     if(c.reference.signal&&reverseV===75&&irUa===5){
+      // 1N4148 at 25 °C. 25 nA at 20 V and 5 µA at 75 V.
+      const g=(5e-6-25e-9)/55;
+      if(c.region===-2)branch(c,a,b,g,-20+25e-9/g);
+      else branch(c,a,b,25e-9/20);
+     }else branch(c,a,b,irUa*1e-6/reverseV);
+    }
+   }
    if(c.timer){
     branch(c,q[7],q[4],1/5000);
     branch(c,q[4],q[0],1/10000);
@@ -199,8 +213,13 @@ function simSolve(sim,dt){
    if(c.failed)continue;
    const q=c.nodes;
    if(simDiode(c.type)){
-    const over=v(q[0])-v(q[1])-c.value;
-    if(c.on?over< -1e-9:over>1e-9){c.on=!c.on;changed=true}
+    const dv=v(q[0])-v(q[1]);
+    // Retain the active branch at its zero-current boundary. Otherwise a
+    // floating anode alternates between the island reference and the cathode.
+    const forward=dv>c.value+1e-9||c.region===1&&dv>=c.value-1e-9;
+    const reverse=semi&&(dv< -1e-9||c.region<0&&dv<=1e-9);
+    const region=forward?1:reverse?(c.reference.signal&&dv< -20?-2:-1):0;
+    if(region!==c.region){c.region=region;changed=true}
    }
    if(c.timer){
     const pin=k=>v(q[k-1])-v(q[0]);
@@ -227,9 +246,22 @@ function simSolve(sim,dt){
     c.power+=dv*current;
    }
   }
+  for(const c of components)if(c.region<0)c.leak=Math.max(0,-c.i);
   return;
  }
  throw Error(tr('无法求解，请检查接线和参数。'));
+}
+// Only the limits are from the reference sheets. The stress law and time
+// constant are teaching assumptions, including failure under reverse bias.
+function simStress(c){
+ const {watts,volts,maxMa,reverseV}=c.rating;
+ const reverse=c.v<0&&(c.type==='electrolytic'||!!reverseV);
+ const limit=reverse?(reverseV||1):volts;
+ const voltage=limit?(c.v/limit)**2:0;
+ const power=watts?Math.max(0,c.power)/watts:0;
+ const current=maxMa?Math.max(0,c.i*1000)/maxMa:0;
+ const load=Math.max(power,current,voltage);
+ return {load,reverse,metric:load===voltage?'V':load===current?'A':'W'};
 }
 // Normalized first-order thermal model. A brief pulse can cool off. At the
 // limit, the component latches open until reset. The time is illustrative.
@@ -237,14 +269,12 @@ function simHeat(sim,dt){
  let failed=false;
  for(const c of sim.components){
   if(c.failed)continue;
-  const {watts,volts}=c.rating;
-  if(!watts&&!volts)continue;
-  const reverse=c.type==='electrolytic'&&c.v<0;
-  const load=watts?Math.max(0,c.power)/watts:(c.v/(reverse?1:volts))**2;
+  if(!c.rating.watts&&!c.rating.volts&&!c.rating.maxMa)continue;
+  const {load,reverse,metric}=simStress(c);
   c.heat+=(load-c.heat)*(-Math.expm1(-dt/4));
   if(c.heat>=1&&load>1){
    c.heat=1;
-   c.failed={ref:c.p.ref,time:sim.time,power:c.power,v:c.v,reverse,capacitor:simCap(c.type)};
+   c.failed={ref:c.p.ref,time:sim.time,power:c.power,v:c.v,i:c.i,metric,reverse,capacitor:simCap(c.type)};
    sim.events.push(c.failed);
    failed=true;
   }

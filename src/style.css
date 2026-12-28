@@ -406,6 +406,10 @@ dialog:has(.simulator){width:min(978px,96vw);max-height:95dvh;padding:20px 22px}
 #sim-params:not(:empty){display:grid;gap:8px;margin-top:14px}
 #sim-params label{display:grid;grid-template-columns:1fr 85px 28px;align-items:center;gap:6px;color:#435c5a}
 #sim-params input{width:100%;height:30px}
+#sim-params em{font-style:normal;color:var(--accent)}
+.sim-ref{font-size:12px;line-height:1.48;overflow-wrap:anywhere}
+.sim-ref a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.sim-ref small{display:block;margin-top:4px}
 #sim-events>div,#sim-error{background:#fef1e9;color:#973514;border-radius:7px;padding:9px 11px;overflow-wrap:anywhere}
 #sim-events>div{margin-top:10px;font-size:12px}
 .sim-info{margin-top:15px;padding-top:11px;border-top:1px solid var(--border)}

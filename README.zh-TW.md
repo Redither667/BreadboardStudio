@@ -13,14 +13,22 @@
 按畫布下方的 **模擬**，可使用目前圖紙的接線執行，或選擇獨立實驗。按元件查看讀數及最近 8 秒的曲線，按開關改變通斷。可以暫停、調速或每次前進 0.1 秒。切換模式、修改參數或按「重設」會清除電荷及損壞，開關回到初始位置。
 
 - **理想模擬**忽略漏電及損壞。試試[電容保壓](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=zh-TW)，執行一秒後斷開 S1，C1 兩端仍維持約 9 V。
-- **半理想模擬**為電容並聯漏電電阻。開啟[同一電路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-TW)，10 μF 的電容透過 1 MΩ 放電，斷開 S1 約 10 秒後剩下約 3.3 V。也可以比較 [555 雙燈](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-TW)的閃爍週期。
+- **半理想模擬**為電容並聯漏電電阻。開啟[同一電路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-TW)，10 μF 的電容透過約 5.33 MΩ 放電，斷開 S1 約 10 秒後剩約 7.46 V。也可以比較 [555 雙燈](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-TW)的閃爍週期。
 - 執行[電阻過載](https://redither667.github.io/BreadboardStudio/?sim=overload&simMode=semi&lang=zh-TW)，150 Ω 電阻在 9 V 下消耗 0.54 W，超過預設的 0.25 W。持續過載時熱負荷逐漸上升，達到 100% 時視為燒毀開路。把額定功率改為 1 W 再試一次。提前降低功耗能讓尚未燒毀的元件冷卻。
 
-半理想模式可逐一修改額定功率、漏電電阻與耐壓。電解電容預設為 1 MΩ、16 V，陶瓷電容預設為 1000 MΩ、50 V。模擬狀態不會寫入專案。只有按下儲存參數的按鈕才會把設定寫入目前圖紙，支援復原。
+半理想模式依容量、型號、LED 顏色與直徑自動取值。按參考型號可開啟手冊。手動調整的欄位旁有圓點，其他欄位仍隨元件變化。儲存參數後會保留修改及舊圖紙的自訂值。若要重新跟隨規格，按「恢復自動取值」並儲存。電荷及損壞狀態不會寫入專案。
+
+**參考元件與取值**　漏電依手冊上限或絕緣電阻下限線性換算，實際樣品可能小得多。電容量 C 用 μF，額定電壓 V 用伏特，漏電上限用 μA。
+
+- [Panasonic M-A](https://industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/ABA0000C1218.pdf) 電解電容在 20 °C 施加額定電壓 2 分鐘後，6.3–100 V 系列取 max(0.01 CV, 3)，160–450 V 系列取 0.06 CV + 10。等效漏電電阻為額定電壓除以漏電上限。小於 10 μF 預設選 50 V，其餘選 16 V。
+- [KEMET Goldmax C32X X7R](https://content.kemet.com/datasheets/KEM_C1050_GOLDMAX_X7R.pdf#page=4) 陶瓷電容採用 25 °C、額定電壓 120 秒的絕緣電阻下限。小於 0.18 μF 取 min(1000/C, 100000) MΩ，其餘取 min(100/C, 10000) MΩ。4.7 μF 以下含 4.7 μF 預設選 50 V，更大選 25 V。
+- [YAGEO CFR-25](https://www.yageogroup.com/component-documentation/download/specsheet/CFR-25JR-52-3K3#page=3) 電阻與 [Bourns 3296](https://www.bourns.com/docs/Product-Datasheets/3296.pdf) 可變電阻分別採用 70 °C 下的 0.25 W 及 0.5 W。
+- [Vishay 1N4148](https://www.vishay.com/docs/81857/1n4148.pdf) 在 25 °C 的反向漏電上限為 25 nA（20 V）及 5 μA（75 V）。[1N4001–1N4007](https://www.vishay.com/docs/88503/1n4001.pdf) 依各自的反向耐壓取 5 μA 上限，平均整流電流上限為 1 A。
+- LED 依 3 mm 及 5 mm 分別查表。例如紅色 [Kingbright WP7113ID](https://www.kingbrightusa.com/images/catalog/SPEC/WP7113ID.pdf#page=2) 在 10 mA 下典型壓降為 1.9 V，最大直流電流 30 mA，最大功耗 75 mW。
 
 **模型範圍**　支援一對直流電源線或一組電池、跳線、電阻、可變電阻、按鈕、單刀開關、磁簧開關、二極體、LED、電容及 8 腳 555。計算會區分各塊板、獨立電源軌及斷點。電源短路或遇到尚未建模的元件會停止計算。兩種模式皆採用理想電源、近似定壓降二極體及簡化的 555。每步 5 毫秒，不適合分析快速暫態及突波電流。
 
-**教學假設**　電阻、可變電阻、二極體及 LED 的熱負荷隨功耗與額定功率之比變化，電容應力隨電壓與耐壓之比的平方變化。電解電容反接時假定限值為 1 V。統一採用 4 秒時間常數，失效一律開路。參數及失效時間僅供示範，不能據此判斷實物安全。模型參考 [KEMET 電容等效電路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 電阻脈衝負載說明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)及 [TI NE555 說明](https://www.ti.com/product/NE555)。
+**教學假設**　取功率比、正向電流比及電壓比的平方三者中的最大值估算負荷。矽二極體正向壓降近似取 0.7 V，未模擬反向崩潰曲線。電解電容反接時假定限值為 1 V。統一採用 4 秒時間常數，失效一律開路。參數及失效時間僅供示範，不能據此判斷實物安全。模型參考 [KEMET 電容等效電路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 電阻脈衝負載說明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)及 [TI NE555 說明](https://www.ti.com/product/NE555)。
 
 ## 書中實驗
 

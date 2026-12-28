@@ -367,21 +367,62 @@ function sample(n){
  }
  return d;
 }
-// A project file only supplies validated drawing data. SVG markup is never executed.
-// Illustrative ratings, not inferred from package artwork or a part number.
 // Only explicit overrides are serialized. Charge, heat and failures are transient.
-function simDefaults(p){
+// Reference parts for the simulator. Never infer a manufacturer from the artwork.
+// Capacitance in µF, leakage resistance in MΩ, reverse test current in µA.
+// Keep product URLs constant, independent of any imported project text.
+function simReference(p,custom={}){
+ const ref=(name,url,defaults,extra={})=>({name,url,defaults,...extra});
+ const cap=()=>microfarads(p.value);
+ const ohms=x=>Math.max(1e-6,Math.min(1e6,x));
  switch(p.type){
-  case 'ceramic':return {leakM:1000,volts:50};
-  case 'electrolytic':return {leakM:1,volts:16};
-  case 'resistor':case 'trimmer':return {watts:.25};
-  case 'led':return {watts:.06};
-  case 'signal':return {watts:.25};
-  case 'diode':return {watts:1};
-  default:return {};
+  case 'ceramic':{
+   // KEMET C1050, p. 4, C32X. Minimum R = min(RC/C, ceiling).
+   const c=cap()||.01,volts=c>4.7?25:50;
+   const leakM=ohms(c<.18?Math.min(1000/c,100000):Math.min(100/c,10000));
+   return ref('KEMET Goldmax C32X X7R','https://content.kemet.com/datasheets/KEM_C1050_GOLDMAX_X7R.pdf#page=4',
+    {volts,leakM},{outside:c<.0001||c>10||(custom.volts||volts)!==volts});
+  }
+  case 'electrolytic':{
+   // Panasonic M-A, rated voltage applied for 2 minutes at 20 °C.
+   const c=cap()||10,volts=c<10?50:16,v=custom.volts||volts;
+   const ratedUa=v>=160?.06*c*v+10:Math.max(.01*c*v,3);
+   return ref('Panasonic M-A','https://industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/ABA0000C1218.pdf',
+    {volts,leakM:ohms(v/ratedUa)},{ratedUa,outside:c<.1||c>10000||v<6.3||(v>100&&v<160)||v>450});
+  }
+  case 'resistor':return ref('YAGEO CFR-25','https://www.yageogroup.com/component-documentation/download/specsheet/CFR-25JR-52-3K3#page=3',{watts:.25});
+  case 'trimmer':return ref('Bourns 3296','https://www.bourns.com/docs/Product-Datasheets/3296.pdf',{watts:.5});
+  case 'led':{
+   // Suffix, typical VF, VF test current, maximum PD, DC IF and IR at 5 V.
+   const lamps={
+    red:['ID',1.9,10,.075,30,10],green:['GD',2,10,.0625,25,10],
+    yellow:['YD',1.95,10,.075,30,10],orange:['SECK',2.1,20,.075,30,10],
+    blue:['QBC-D',3.3,20,.12,30,50],purple:['',3.4,20,.114,30,10]
+   };
+   const [suffix,vf,testMa,watts,maxMa,irUa]=lamps[p.color]||lamps.red;
+   const defaults={watts,vf,maxMa,reverseV:5,irUa};
+   if(!suffix)return p.mm===3?
+    ref('OptoSupply OSV5DL3211A','https://www.optosupply.com/uppic/2023111138970.pdf',defaults,{testMa}):
+    ref('Roithner RV5-405-15-5','https://www.roithner-laser.com/datasheets/led_div/rv5-405-15-5.pdf',defaults,{testMa});
+   const code=(p.mm===3?'WP710A10':'WP7113')+suffix;
+   return ref('Kingbright '+code.replace('QBC-D','QBC/D'),'https://www.kingbrightusa.com/images/catalog/SPEC/'+code+'.pdf#page=2',
+    defaults,{testMa,outside:!lamps[p.color]});
+  }
+  case 'signal':case 'diode':{
+   const code=p.value.trim().toUpperCase(),index=/^1N400([1-7])$/.exec(code)?.[1];
+   if(code==='1N4148'||p.type==='signal'&&!index)
+    return ref('Vishay 1N4148','https://www.vishay.com/docs/81857/1n4148.pdf',
+     {watts:.5,maxMa:300,reverseV:75,irUa:5},{signal:true,outside:code!=='1N4148'});
+   // The rectifier's main rating is IF(AV), not an assumed 1 W power limit.
+   return ref('Vishay 1N400'+(index||1),'https://www.vishay.com/docs/88503/1n4001.pdf',
+    {maxMa:1000,reverseV:[0,50,100,200,400,600,800,1000][index||1],irUa:5},{outside:!index});
+  }
+  default:return ref('','',{});
  }
 }
+const simDefaults=p=>simReference(p).defaults;
 const validRating=v=>Number.isFinite(v)&&v>=.000001&&v<=1000000;
+// A project file only supplies validated drawing data. SVG markup is never executed.
 function readProject(obj){
  // A full legacy file may gain up to two converted leads per module.
  if(obj?.format!=='BreadboardStudio'||![1,2].includes(obj.version)||!Array.isArray(obj.items)||
@@ -409,7 +450,9 @@ function readProject(obj){
    if(!q.sim||typeof q.sim!=='object'||Array.isArray(q.sim)||!Object.keys(q.sim).length)bad();
    p.sim={};
    for(const [name,val] of Object.entries(q.sim)){
-    if(!Object.hasOwn(defaults,name)||!validRating(val))bad();
+    // Older drawings may carry a manual power limit for a rectifier.
+    const legacyPower=(k==='diode'||k==='signal')&&name==='watts';
+    if(!(Object.hasOwn(defaults,name)||legacyPower)||!validRating(val))bad();
     p.sim[name]=val;
    }
   }

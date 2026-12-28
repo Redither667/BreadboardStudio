@@ -15,14 +15,22 @@
 点击画布下方的 **仿真**，可用当前图纸的接线运行，也可以选择独立实验。点元件看读数和最近 8 秒的曲线，点开关改变通断。可以暂停、调速或每次前进 0.1 秒。切换模式、修改参数或点「复位」会清除电荷和损坏，开关回到初始位置。
 
 - **理想仿真**忽略漏电和损坏。试试[电容保压](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=zh-CN)，运行一秒后断开 S1，C1 两端仍保持约 9 V。
-- **半理想仿真**给电容并联漏电电阻。打开[同一电路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-CN)，10 μF 电容通过 1 MΩ 放电，断开 S1 约 10 秒后只剩约 3.3 V。还可以比较 [555 双灯](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-CN)的闪烁周期。
+- **半理想仿真**给电容并联漏电电阻。打开[同一电路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-CN)，10 μF 电容通过约 5.33 MΩ 放电，断开 S1 约 10 秒后剩约 7.46 V。还可以比较 [555 双灯](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-CN)的闪烁周期。
 - 运行[电阻过载](https://redither667.github.io/BreadboardStudio/?sim=overload&simMode=semi&lang=zh-CN)，150 Ω 电阻在 9 V 下消耗 0.54 W，超过默认的 0.25 W。持续过载时热负荷逐渐上升，达到 100% 时按烧毁开路处理。把额定功率改成 1 W，再运行一次对比。中途降低功耗可以让尚未烧毁的元件冷却。
 
-半理想模式可逐个修改额定功率、漏电电阻和耐压。电解电容默认 1 MΩ、16 V，瓷片电容默认 1000 MΩ、50 V。仿真状态不会写进工程。对当前图纸点击「将参数保存到图纸」才会保存这些参数，支持撤销。
+半理想模式根据容量、型号、LED 颜色和直径自动取值。点击参考型号可打开手册。手动改过的字段旁有圆点，其他字段仍会跟随元件变化。点击「将参数保存到图纸」保留改动，旧图纸上的自定义参数也会保留。要重新跟随规格，点「恢复自动取值」并保存。仿真电荷和损坏状态不会写入工程。
+
+**参考元件与取值**　漏电按手册上限或绝缘电阻下限线性折算，实际样品可能小得多。电容容量 C 用 μF，额定电压 V 用伏特，漏电上限用 μA。
+
+- [Panasonic M-A](https://industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/ABA0000C1218.pdf) 电解电容在 20 °C 施加额定电压 2 分钟后，6.3–100 V 系列取 max(0.01 CV, 3)，160–450 V 系列取 0.06 CV + 10。等效漏电电阻为额定电压除以漏电上限。小于 10 μF 默认选 50 V，其余选 16 V。
+- [KEMET Goldmax C32X X7R](https://content.kemet.com/datasheets/KEM_C1050_GOLDMAX_X7R.pdf#page=4) 陶瓷电容按 25 °C、额定电压 120 秒的绝缘电阻下限计算。小于 0.18 μF 取 min(1000/C, 100000) MΩ，其余取 min(100/C, 10000) MΩ。4.7 μF 及以下默认选 50 V，更大选 25 V。
+- [YAGEO CFR-25](https://www.yageogroup.com/component-documentation/download/specsheet/CFR-25JR-52-3K3#page=3) 电阻和 [Bourns 3296](https://www.bourns.com/docs/Product-Datasheets/3296.pdf) 电位器分别取 70 °C 下的 0.25 W 和 0.5 W。
+- [Vishay 1N4148](https://www.vishay.com/docs/81857/1n4148.pdf) 在 25 °C 的反向漏电上限为 25 nA（20 V）和 5 μA（75 V）。[1N4001–1N4007](https://www.vishay.com/docs/88503/1n4001.pdf) 按各自反向耐压取 5 μA 上限，平均整流电流上限为 1 A。
+- LED 按 3 mm 和 5 mm 分别查表。例如红色 [Kingbright WP7113ID](https://www.kingbrightusa.com/images/catalog/SPEC/WP7113ID.pdf#page=2) 在 10 mA 下典型压降为 1.9 V，最大直流电流 30 mA，最大功耗 75 mW。
 
 **模型范围**　支持一对直流电源线或一组电池、跳线、电阻、电位器、按钮、单刀开关、干簧管、二极管、LED、电容和 8 脚 555。计算会区分各块板、独立的电源轨和断点。电源短路或遇到未建模的元件会停止计算。两种模式都采用理想电源、近似恒压降二极管和简化的 555。计算步长为 5 毫秒，快速瞬态和浪涌电流不在适用范围内。
 
-**教学假设**　电阻、电位器、二极管及 LED 的热负荷按功耗与额定功率之比变化，电容的应力按电压与耐压之比的平方变化。电解电容反接时假定限值为 1 V。统一使用 4 秒时间常数，失效一律开路。参数与失效时间只用于演示，不能据此判断实物安全。建模参考 [KEMET 电容等效电路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 电阻脉冲负载说明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)和 [TI NE555 说明](https://www.ti.com/product/NE555)。
+**教学假设**　取功率比、正向电流比和电压比的平方中最大的一项估算负荷。硅二极管正向压降近似取 0.7 V，未模拟反向击穿曲线。电解电容反接时假定限值为 1 V。统一使用 4 秒时间常数，失效一律开路。参数与失效时间只用于演示，不能据此判断实物安全。建模参考 [KEMET 电容等效电路](https://content.kemet.com/datasheets/F3101_MIL-PRF-11015.pdf#page=2)、[Vishay 电阻脉冲负载说明](https://www.vishay.com/docs/28810/pulseloadhandling.pdf)和 [TI NE555 说明](https://www.ti.com/product/NE555)。
 
 ## 书中实验
 

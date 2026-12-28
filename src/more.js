@@ -78,7 +78,6 @@ function reedCase(old,closed=false){
   box(-1.86,-.313,3.72,.625,old?'#e5f6f7':'#c1dde1',.26)+
   path(closed?'M-2.09 .01H-1.37L-.61 -.05H.38M2.09 0H1.37L.6 .05H-.38':
    'M-2.09 .01H-1.37L-.61 -.115H.38M2.09 0H1.37L.6 .115H-.38','none','#334652',.125,'butt')+
-  (closed?box(-.3,-.13,.6,.26,old?'#526877':grad('gold'),.06,ink,.044):'')+
   [-1,1].map(i=>box(1.55*i-.137,-.386,.274,.77,old?'#656168':grad('barrel'),.105,ink,.044)).join('')+
   path('M-1.3 -.25H.56M.75 -.25H1.15','none','white',.073);
 }
@@ -104,6 +103,7 @@ function sensorArt(d,p,old){
  }
  return s+at(c,face,sign===1?180:0);
 }
+const dipLeverX=on=>on?1.67:1.008;
 function extraFixed(d,p,old,live=false){
  const t=p.type,pins=localPins(p);
  const block=(x,y,w,h,fill,side='#4b4b51',bottom='#303033')=>old?
@@ -116,7 +116,7 @@ function extraFixed(d,p,old,live=false){
   s+=block(.32,-.53,2.36,n+.06,old?'#ce5057':'#bf3239','#842833','#5d232c');
   for(let i=0;i<n;i++){
    const on=!!(p.bits&(1<<i));
-   const key=box(on?1.67:1.008,i-.31,.55,.62,old?'white':grad('band'),.05,ink,.042);
+   const key=box(dipLeverX(on),i-.31,.55,.62,old?'white':grad('band'),.05,ink,.042);
    const row=box(.92,i-.362,1.38,.724,'#70222b',.08)+box(1,i-.31,1.22,.62,'#422c30',.05)+
     (live?'<g data-lever>'+key+'</g>':key)+lettering(.622,i,String(i+1),.5,'white','middle',600);
    s+=live?'<g data-sim-bit="'+i+'">'+row+box(.3,i-.5,2.4,1,'transparent')+'</g>':row;
@@ -155,8 +155,13 @@ function extraFixed(d,p,old,live=false){
   return s+pins.map(([x,y])=>pinMark(x,y,old)).join('');
  }else if(t==='pushbutton'){
   s+=block(-.38,-.52,3.76,3.04,old?'#7c7d82':'#5d6166')+
-   box(.38,-.42,2.24,2.84,'#363942',.09,ink)+
-   box(.57,p.bits?-.07:-.31,1.86,2.36,old?'#d9dcdf':grad('aluminum'),.13,ink)+
+   box(.38,-.42,2.24,2.84,'#363942',.09,ink);
+  if(old){
+   // The second edition is a plan view. Depress the key about (1.5, 1).
+   const w=p.bits?1.72:1.86,h=p.bits?2.18:2.36;
+   s+=box(1.5-w/2,1-h/2,w,h,p.bits?'#b8bcc1':'#d9dcdf',.13,ink)+
+    box(.83,1-h/2+.14,1.34,.27,p.bits?'#d9dcdf':'#f3f5f8',.09);
+  }else s+=box(.57,p.bits?-.07:-.31,1.86,2.36,grad('aluminum'),.13,ink)+
    box(.83,p.bits?.16:-.18,1.34,.27,'#f3f5f8',.09);
  }else if(t==='latch'){
   s+=block(-.46,-.63,3.92,6.26,old?'#e3a038':'#edac39','#bb7730','#8a521e');

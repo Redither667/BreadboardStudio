@@ -26,8 +26,12 @@ async function run(){
   await page.goto(url.href);await check();await tick(6);
   assert.match(await get('#sim-values'),/NPN · CBE/);
   assert.match(await get('.sim-ref'),/2N3904/);await screen('transistors');
-  await open('delay');await tick(160);assert.match(await get('#sim-values'),/已吸合/);await screen('delay');
+  await open('delay');
+  const relay=page.locator('[data-sim-item="'+await page.inputValue('#sim-part')+'"]');
+  await tick(160);assert.match(await get('#sim-values'),/已吸合/);
+  assert.equal(await relay.locator('[data-closed]:visible').count(),2);await screen('delay');
   await toggle();await tick(30);assert.match(await get('#sim-values'),/已释放/);
+  assert.equal(await relay.locator('[data-open]:visible').count(),2);
   for(const id of ['unprotected','flyback']){
    await open(id);await toggle();await tick(1);await toggle();await tick(1);
    assert.equal((await get('#sim-events')).includes('断电过压'),id==='unprotected');

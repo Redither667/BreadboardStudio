@@ -57,8 +57,33 @@ function primitive([data,fill,stroke,sw,rounded],color='red'){
  const paint=fill.startsWith('@')?grad('v'+fill.slice(1)+(fill==='@10'?color:'')):ledTint(fill,color)||'none';
  return '<path d="'+data+'" fill="'+paint+'"'+(stroke?' stroke="'+stroke+'" stroke-width="'+sw+'"'+(rounded?' stroke-linecap="round"':''):'')+'/>';
 }
-function customProfile(name,color){
+// Version-one artwork stores flat paths. For known layer layouts, group
+// just the movable pieces, keeping the original paint order around pins.
+// Unknown layouts stay intact. No live markup goes in the editor cache.
+const movingLayers={
+ slider2:[15,[12,13]],slider3:[14,[11,14]],
+ button2:[7,[2,3]],button3:[10,[4,5],[9,10]],
+ trimmer2:[13,[8,12]],trimmer3:[15,[2,6]],
+ relay2:[25,[2,3],[5,6]],relay3:[23,[12,13],[13,14]]
+};
+function movingProfile(name,pieces,color,move){
+ const layers=pieces.map(layer=>primitive(layer,color));
+ for(const [from,to] of movingLayers[name].slice(1).reverse()){
+  const original=layers.slice(from,to).join('');
+  let picked;
+  if(name.startsWith('relay')){
+   // Mirror only the free end of the printed arm about the pivot.
+   const [d,...paint]=pieces[from];
+   const path=d.replace(/(L-?[\d.]+ )(-?[\d.]+)$/,(_,x,y)=>x+round(2-Number(y)));
+   picked=primitive([path,...paint],color);
+  }
+  layers.splice(from,to-from,move(original,picked));
+ }
+ return layers.join('');
+}
+function customProfile(name,color,move){
  const profiles=localArtwork();
+ if(move&&movingLayers[name]?.[0]===profiles[name].length)return movingProfile(name,profiles[name],color,move);
  const key=name+'-'+color;
  if(!profileCache.has(key)){
   const pieces=profiles[name];

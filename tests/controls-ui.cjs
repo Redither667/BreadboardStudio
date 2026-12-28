@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
 const url=new URL(process.argv[2]||pathToFileURL(path.resolve(__dirname,'../docs/index.html')));
 const files=['locale','model','boards','artwork','profiles','render','more','kit130','batteries','panels','experiments','sim-devices','simulation'];
 const src=files.map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n');
-const {simulationExample,makePart}=Function(src+'\nreturn {simulationExample,makePart}')();
+const {simulationExample,makePart,workspace,rotateBoard}=Function(src+'\nreturn {simulationExample,makePart,workspace,rotateBoard}')();
 
 function controlDemo(ed){
  const d=simulationExample('alarm');
@@ -15,6 +15,53 @@ function controlDemo(ed){
   ['dipswitch',[4,15]],['pushbutton',[8,15]],['reed',[0,8],[0,16]]
  ])d.items.push(makePart(d,type,a,b||null,{}));
  return d;
+}
+async function compareArtwork(page,ids){
+ // Both renderers share coordinates. Compare only the actual parts, with
+ // the same viewport and resolution, omitting editor tools and meter marks.
+ return page.evaluate(async ids=>{
+  const stage=document.querySelector('#sim-stage svg'),view=stage.getAttribute('viewBox');
+  async function pixels(root,selector){
+   const parts=ids.map(id=>{
+    const el=root.querySelector('['+selector+'="'+id+'"]:not([data-label])');
+    const copy=el.cloneNode(true);
+    copy.querySelectorAll(el.classList.contains('switched')?'[data-open]':'[data-closed]').forEach(n=>n.remove());
+    return copy.outerHTML;
+   });
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="960" viewBox="'+view+'">'+root.querySelector('defs').outerHTML+parts.join('')+'</svg>';
+   const image=new Image();
+   image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+   await image.decode();
+   const canvas=document.createElement('canvas');
+   canvas.width=image.width;canvas.height=image.height;
+   const ctx=canvas.getContext('2d');
+   ctx.drawImage(image,0,0);
+   return new Uint32Array(ctx.getImageData(0,0,canvas.width,canvas.height).data.buffer);
+  }
+  const editor=await pixels(document.querySelector('#drawing'),'data-part');
+  const sim=await pixels(stage,'data-sim-item');
+  let visible=0,different=0;
+  for(let i=0;i<editor.length;i++){
+   if(editor[i])visible++;
+   if(editor[i]!==sim[i])different++;
+  }
+  return {visible,different};
+ },ids);
+}
+async function checkControls(page,d){
+ const result=await compareArtwork(page,d.items.filter(p=>p.type!=='power').map(p=>p.id));
+ assert(result.visible>1000);
+ assert.equal(result.different,0,'Resting controls should match the editor');
+}
+async function checkButtonCenters(page){
+ for(const id of [5,8]){
+  const item=page.locator('[data-sim-item="'+id+'"]');
+  const face=item.locator('[data-open]:visible, [data-closed]:visible');
+  const cap=id===5?face:face.locator('rect').nth(2);
+  const a=await item.boundingBox(),b=await cap.boundingBox();
+  for(const [k,size] of [['x','width'],['y','height']])
+   assert(Math.abs(a[k]+a[size]/2-b[k]-b[size]/2)<.03,'button '+id+' off centre on '+k);
+ }
 }
 async function run(){
  const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true});
@@ -43,7 +90,9 @@ async function run(){
   };
   await page.goto(url.href);
   for(const ed of [2,3]){
-   await load(controlDemo(ed));
+   const d=controlDemo(ed);
+   await load(d);await checkControls(page,d);
+   if(ed===2)await checkButtonCenters(page);
    const vr=page.locator('[data-wiper]'),dial=page.locator('[data-dial]');
    const angle=()=>dial.getAttribute('transform');
    assert.equal(await angle(),'rotate(0)');
@@ -60,20 +109,33 @@ async function run(){
    assert.equal(await vr.inputValue(),'0');assert.match(await page.innerText('#sim-values'),/滑片电压/);
    for(const id of [4,5,6,8,9]){
     const item=page.locator('[data-sim-item="'+id+'"]'),button=page.locator('[data-sim-toggle="'+id+'"]');
-    assert(await item.locator('[data-open]').isVisible());
+    const rest=item.locator('[data-open]'),active=item.locator('[data-closed]');
+    assert(await rest.isVisible());
     await button.click();
-    assert(await item.locator('[data-closed]').isVisible());
-    assert(!await item.locator('[data-open]').isVisible());
-    await item.locator('[data-closed]').click();
+    assert(await active.isVisible());
+    assert(!await rest.isVisible());
+    if(ed===2&&(id===5||id===8))await checkButtonCenters(page);
+    await active.click();
     assert.equal(await button.getAttribute('aria-pressed'),'false');
    }
    const bit=page.locator('[data-sim-bit="1"]');
    await bit.click();
-   assert.match(await bit.locator('[data-lever]').getAttribute('transform'),/0\.662/);
+   assert.equal(await bit.locator('[data-lever] rect').getAttribute('x'),'1.67');
    assert.equal(await page.locator('[data-dip][aria-pressed=true]').count(),1);
    await page.click('#sim-reset');assert.equal(await vr.inputValue(),'50');
    assert.equal(await page.locator('[data-dip][aria-pressed=true]').count(),0);
+   for(const p of d.items)if(p.bits!==undefined)p.bits=p.type==='dipswitch'?5:1;
+   for(let turn=0;turn<4;turn++){
+    const rotated=turn?rotateBoard(workspace(d),1,turn):d;
+    await load(rotated);await checkControls(page,rotated);
+    if(ed===2){
+     await checkButtonCenters(page);
+     await page.click('[data-sim-toggle="5"]');await page.click('[data-sim-toggle="8"]');
+     await checkButtonCenters(page);
+    }
+   }
   }
+  console.log('OK editor-simulation pixel parity, four orientations, saved positions and button centres');
   const d=controlDemo(3);d.items.splice(3);
   for(const [a,b] of [[[-4,3],[0,3]],[[15,4],[0,4]]])d.items.push(makePart(d,'wire',a,b));
   await load(d);

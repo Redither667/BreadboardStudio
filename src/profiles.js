@@ -126,15 +126,18 @@ function raisedCase(x,y,w,h,depth,drop,front,side,bottom){
  return path(border,side,'none')+path('M'+x+' '+b+'H'+r+'l'+(-depth)+' '+drop+'H'+(x-depth)+'Z',bottom,'none')+
   box(x,y,w,h,front)+path(border,'none',ink,.058);
 }
-function relayCase(old){
+// The editor draws just the resting face. The simulator can wrap a moving
+// piece without replacing the case, contacts, or edition-specific shading.
+const restingFace=art=>art;
+function relayCase(old,move=restingFace){
  const pin=(x,y)=>old?pinMark(x,y,true):dot(x,y,.193,'#cb51ac','white',.092);
  const body=old?box(-.51,-.5,4.02,8,'#5c5d66',0,ink,.07):
   raisedCase(-.51,-.5,4.02,8,.34,.32,'#878686','#4b4a4c','#323233');
  let top='';
  for(const x of [0,3]){
   // From the open throw to the coil: NO, NC, common, winding.
-  const arm=path('M-.14 1.5L.74 1H1.26V4H0','none','white',.111,'butt');
-  top+=at([x,0],group('scale('+(x?-1:1)+' 1)',arm));
+  const arm=y=>path('M-.14 '+y+'L.74 1H1.26V4H0','none','white',.111,'butt');
+  top+=at([x,0],group('scale('+(x?-1:1)+' 1)',move(arm(1.5),arm(.5))));
  }
  let winding='M0 7V6.28C0 5.55 .88 5.52 1.00 6.14';
  for(let i=0;i<3;i++){
@@ -162,36 +165,36 @@ function displayCase(old){
  return box(-.5,-.5,5,7,old?'#ffffff':'#797a7b',0,ink,.056)+numeral+
   dot(3.85,5.4,.268,old?'#696b70':'white',old?'#48494c':'#aeabaa',.06);
 }
-function fixedCase(type,old){
+function fixedCase(type,old,move=restingFace){
  const pin=(x,y)=>pinMark(x,y,old);
  switch(type){
   case 'button':
-   if(old)return dot(0,1,1.26,'#5c5d67',ink,.069)+dot(0,1,.47,'#b0b0b4')+pin(0,0)+pin(0,2);
+   if(old)return dot(0,1,1.26,'#5c5d67',ink,.069)+move(dot(0,1,.47,'#b0b0b4'))+pin(0,0)+pin(0,2);
    return dot(-.065,1.08,1.21,grad('edge'),ink,.06)+dot(0,.90,1.17,'#39383a',ink,.043)+
-    pin(0,0)+pin(0,2)+dot(0,.86,.921,grad('button'))+oval(.055,.75,.608,.652,grad('plunger'))+dot(.115,.53,.568,'#8e8f8e');
+    pin(0,0)+pin(0,2)+dot(0,.86,.921,grad('button'))+move(oval(.055,.75,.608,.652,grad('plunger'))+dot(.115,.53,.568,'#8e8f8e'));
   case 'slider':
    if(old)return box(-.73,-.91,1.46,3.82,'#414145')+box(-.47,.045,.94,1.96,'#acacae')+
-    box(-.37,.14,.74,.72,'#111112')+box(-.47,-.91,.94,.16,ink)+box(-.47,2.75,.94,.16,ink)+
+    move(box(-.37,.14,.74,.72,'#111112'))+box(-.47,-.91,.94,.16,ink)+box(-.47,2.75,.94,.16,ink)+
     [0,1,2].map(y=>dot(0,y,.13,'none','white',.045)).join('');
    return raisedCase(-.6,-.61,1.22,3.38,.27,.33,'#9e9c9c','#393639','#656267')+
     box(-.2,.35,.41,1.43,'#242224')+[0,1,2].map(y=>pin(0,y)).join('')+
-    path('M-.06 .16L-.19 .31V.89H.25L.37 .74Z','#2a292a','none')+box(-.06,.16,.43,.58,'#ccc8c7');
+    move(path('M-.06 .16L-.19 .31V.89H.25L.37 .74Z','#2a292a','none')+box(-.06,.16,.43,.58,'#ccc8c7'));
   case 'trimmer':
    if(old)return box(-.74,-1.74,3.48,3.48,'#98b7df',.2,ink,.069)+dot(1,0,.732,'white',ink,.06)+
-    at([1,0],path('M-.67 0H.67','none','#b7b7b8',.34,'butt')+path('M-.67 .07H.67','none','#74777b',.26,'butt'),-29)+
+    move(at([1,0],path('M-.67 0H.67','none','#b7b7b8',.34,'butt')+path('M-.67 .07H.67','none','#74777b',.26,'butt'),-29))+
     pin(0,0)+pin(2,-1)+pin(2,1);
    return raisedCase(-.33,-1.31,2.65,2.63,.23,.34,'#65a0d9','#4480bd','#214e8f')+
-    dot(1,0,.748,'#eaeae8')+at([1,0],path('M-.70 0H.70M0 -.70V.70','none',ink,.29,'butt')+
-     path('M-.70 .06H.65M-.06 -.65V.7','none','#858585',.243,'butt'),-17)+
+    dot(1,0,.748,'#eaeae8')+move(at([1,0],path('M-.70 0H.70M0 -.70V.70','none',ink,.29,'butt')+
+     path('M-.70 .06H.65M-.06 -.65V.7','none','#858585',.243,'butt'),-17))+
     pin(0,0)+pin(2,-1)+pin(2,1);
-  case 'relay':return relayCase(old);
+  case 'relay':return relayCase(old,move);
   case 'regulator':
    return box(-.61,-.55,1.3,3.1,'#5b5d64',0,ink,.06)+box(.63,-.55,.31,3.1,'white',0,ink,.055)+[0,1,2].map(y=>pin(0,y)).join('');
  }
  throw Error('Unknown part '+type);
 }
-function profile(name,color='red'){
- if(localArtwork()?.[name])return customProfile(name,color);
+function profile(name,color='red',move){
+ if(localArtwork()?.[name])return customProfile(name,color,move);
  if(name==='led3')return lampCase(false,color);
  if(name==='led2')return lampCase(true,color);
  if(name==='plus3')return path('M-.33 0H.33M0 -.33V.33','none',ink,.33,'butt')+
@@ -210,5 +213,5 @@ function profile(name,color='red'){
   }
   return pins+path('M-.45 -2.09L-.68 -3.04C-.84 -4.04 .84 -4.04 .68 -3.04L.45 -2.09Z','#f5b621',ink,.075);
  }
- return fixedCase(name.slice(0,-1),name.endsWith('2'));
+ return fixedCase(name.slice(0,-1),name.endsWith('2'),move);
 }

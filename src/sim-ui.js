@@ -30,20 +30,16 @@ function simPicture(drawing){
   const label=labelInfo(d,p,rect);
   if(label)labels+=label.html;
   if(p.type==='display')marks+=litSegments(d,p);
-  if(isRelay(p)){
-   const arm=p.type==='relay'?'M0 4H1.26V1H.74L0 0M3 4H1.74V1H2.26L3 0':'M0 5H3V3.74L3 0';
-   marks+=at(project(d,p.a),path(arm,'none','#84ffbc',.16),p.rot*90,'data-contact="'+p.id+'" style="display:none"');
-  }
   if(simSwitch(p.type)||p.type==='led'||Object.keys(simDefaults(p)).length){
    marks+=at(pos,'<g data-fault="'+p.id+'" style="display:none">'+dot(0,0,.62,'#b43d24','white',.09)+
     path('M-.23 -.23L.23 .23M-.23 .23L.23 -.23','none','white',.14)+'</g>'+
-    (p.type==='led'?'<g data-lamp="'+p.id+'">'+dot(0,0,2.1,'url(#bb-lit)')+'</g>':''));
+    (p.type==='led'?'<g data-lamp="'+p.id+'" style="opacity:0">'+dot(0,0,1.4,'url(#bb-lit)')+'</g>':''));
   }
  }
  const glow='<radialGradient id="bb-lit"><stop stop-color="#fff8ad"/><stop offset=".46" stop-color="#ffe86e" stop-opacity=".52"/><stop offset="1" stop-color="#ffb129" stop-opacity="0"/></radialGradient>';
  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[rect.x-.5,rect.y-.5,rect.w+1,rect.h+1].join(' ')+'">'+
   namespaced(definitions(s)+'<defs>'+glow+'</defs>'+s+'<g pointer-events="none">'+
-   '<rect id="sim-outline" rx=".26" fill="#248a720b" stroke="#007863" stroke-width="1.5" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'+
+   '<rect id="sim-outline" rx=".26" fill="none" stroke="#007863" stroke-width="1.5" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'+
    labels+marks+'</g>','sim')+'</svg>';
 }
 const simNumber=v=>Number(Math.abs(v)<1e-12?0:v.toPrecision(4)).toString();
@@ -170,10 +166,9 @@ function simulationDialog(initial='current',preferred=null){
   for(const c of list){
    c.element=q('[data-sim-item="'+c.p.id+'"]');
    if(c.type==='trimmer')c.dial=c.element.querySelector('[data-dial]');
-   if(c.type==='dipswitch')c.levers=c.element.querySelectorAll('[data-lever]');
+   if(c.type==='dipswitch')c.levers=c.element.querySelectorAll('[data-lever] rect');
    c.lamp=q('[data-lamp="'+c.p.id+'"]');
    c.fault=q('[data-fault="'+c.p.id+'"]');
-   if(isRelay(c))c.contact=q('[data-contact="'+c.p.id+'"]');
    if(c.type==='display')c.lights=stage.querySelectorAll('[data-segment="'+c.p.id+'"]');
    c.element.classList.add('measurable');
   }
@@ -279,10 +274,9 @@ function simulationDialog(initial='current',preferred=null){
    if(item.lamp){
     const light=Math.min(1,Math.sqrt(Math.max(0,item.i)/.02));
     item.lamp.style.opacity=light;
-    item.element.style.filter=light?'brightness('+(1+light*.42)+')':'brightness(.69) saturate(.4)';
+    item.element.style.filter=light?'brightness('+(1+light*.42)+')':'';
    }
    if(item.fault)item.fault.style.display=item.failed?'':'none';
-   if(item.contact)item.contact.style.display=item.picked?'':'none';
    syncMechanism(item);
    item.element.classList.toggle('burnt',!!item.failed);
    item.lights?.forEach((el,i)=>el.style.display=item.segments&(1<<i)?'':'none');

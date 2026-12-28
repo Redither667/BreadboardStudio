@@ -392,7 +392,7 @@ dialog:has(.simulator){width:min(978px,96vw);max-height:95dvh;padding:20px 22px}
 #sim-stage{height:clamp(266px,47vh,455px);border-radius:10px;overflow:hidden;border:1px solid #273a4712}
 #sim-stage>svg{width:100%;height:100%;display:block}
 #sim-stage .measurable{cursor:pointer}
-#sim-stage .measurable:hover{opacity:.83}
+#sim-stage .measurable:hover{filter:brightness(1.06)}
 #sim-stage [data-knob]{cursor:ew-resize;touch-action:none}
 #sim-stage .switched [data-open],#sim-stage :not(.switched)[data-sim-item] [data-closed]{display:none}
 #sim-stage .burnt{filter:grayscale(1) brightness(.46)!important}

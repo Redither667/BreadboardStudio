@@ -62,14 +62,15 @@ function kitTerminals(p){
 }
 // Fig. 1-9-18. The two pins at the far end share the moving contact.
 // Rotate a 5-by-3 drawing into the same local axes as a DIP footprint.
-function relay4100Art(p,old){
+function relay4100Art(p,old,move=restingFace){
  let s='';
  for(const x of [0,1,5])s+=lead([x,0],[x,.64])+lead([x,3],[x,2.36]);
  const shell=old?'#fba858':'#f3973a',wire='#472811';
  s+=old?box(-.44,.34,5.88,2.32,shell,.09,ink):
   raisedCase(-.38,.29,5.88,2.28,.14,.13,shell,'#be5b20','#87380c')+
   path('M-.23 .48H5.33V2.41','none','#ffc87d',.06);
- s+=path('M0 .35V1.87H.16M0 2.61V2.3H.16M1 .35V.74M1 2.6V2.27M1 2.01V1.56M5 .35V2.6M5 1.82H3.74L.16 2.25','none',wire,.081)+
+ const trace=y=>path('M0 .35V1.87H.16M0 2.61V2.3H.16M1 .35V.74M1 2.6V2.27M1 2.01V1.56M5 .35V2.6M5 1.82H3.74L.16 '+y,'none',wire,.081);
+ s+=move(trace(2.25),trace(1.87))+
   box(.72,.74,.56,.82,'#fecb89',0,wire,.075)+line([.72,1.45],[1.28,.85],wire,.065);
  for(const [x,y] of [[.16,1.87],[.16,2.3],[3.74,1.82],[5,1.82]])s+=dot(x,y,.105,wire);
  const label=p.value||'4100';

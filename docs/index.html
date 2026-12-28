@@ -400,7 +400,7 @@ dialog:has(.simulator){width:min(978px,96vw);max-height:95dvh;padding:20px 22px}
 #sim-stage{height:clamp(266px,47vh,455px);border-radius:10px;overflow:hidden;border:1px solid #273a4712}
 #sim-stage>svg{width:100%;height:100%;display:block}
 #sim-stage .measurable{cursor:pointer}
-#sim-stage .measurable:hover{opacity:.83}
+#sim-stage .measurable:hover{filter:brightness(1.06)}
 #sim-stage [data-knob]{cursor:ew-resize;touch-action:none}
 #sim-stage .switched [data-open],#sim-stage :not(.switched)[data-sim-item] [data-closed]{display:none}
 #sim-stage .burnt{filter:grayscale(1) brightness(.46)!important}
@@ -2599,8 +2599,33 @@ function primitive([data,fill,stroke,sw,rounded],color='red'){
  const paint=fill.startsWith('@')?grad('v'+fill.slice(1)+(fill==='@10'?color:'')):ledTint(fill,color)||'none';
  return '<path d="'+data+'" fill="'+paint+'"'+(stroke?' stroke="'+stroke+'" stroke-width="'+sw+'"'+(rounded?' stroke-linecap="round"':''):'')+'/>';
 }
-function customProfile(name,color){
+// Version-one artwork stores flat paths. For known layer layouts, group
+// just the movable pieces, keeping the original paint order around pins.
+// Unknown layouts stay intact. No live markup goes in the editor cache.
+const movingLayers={
+ slider2:[15,[12,13]],slider3:[14,[11,14]],
+ button2:[7,[2,3]],button3:[10,[4,5],[9,10]],
+ trimmer2:[13,[8,12]],trimmer3:[15,[2,6]],
+ relay2:[25,[2,3],[5,6]],relay3:[23,[12,13],[13,14]]
+};
+function movingProfile(name,pieces,color,move){
+ const layers=pieces.map(layer=>primitive(layer,color));
+ for(const [from,to] of movingLayers[name].slice(1).reverse()){
+  const original=layers.slice(from,to).join('');
+  let picked;
+  if(name.startsWith('relay')){
+   // Mirror only the free end of the printed arm about the pivot.
+   const [d,...paint]=pieces[from];
+   const path=d.replace(/(L-?[\d.]+ )(-?[\d.]+)$/,(_,x,y)=>x+round(2-Number(y)));
+   picked=primitive([path,...paint],color);
+  }
+  layers.splice(from,to-from,move(original,picked));
+ }
+ return layers.join('');
+}
+function customProfile(name,color,move){
  const profiles=localArtwork();
+ if(move&&movingLayers[name]?.[0]===profiles[name].length)return movingProfile(name,profiles[name],color,move);
  const key=name+'-'+color;
  if(!profileCache.has(key)){
   const pieces=profiles[name];
@@ -2776,15 +2801,18 @@ function raisedCase(x,y,w,h,depth,drop,front,side,bottom){
  return path(border,side,'none')+path('M'+x+' '+b+'H'+r+'l'+(-depth)+' '+drop+'H'+(x-depth)+'Z',bottom,'none')+
   box(x,y,w,h,front)+path(border,'none',ink,.058);
 }
-function relayCase(old){
+// The editor draws just the resting face. The simulator can wrap a moving
+// piece without replacing the case, contacts, or edition-specific shading.
+const restingFace=art=>art;
+function relayCase(old,move=restingFace){
  const pin=(x,y)=>old?pinMark(x,y,true):dot(x,y,.193,'#cb51ac','white',.092);
  const body=old?box(-.51,-.5,4.02,8,'#5c5d66',0,ink,.07):
   raisedCase(-.51,-.5,4.02,8,.34,.32,'#878686','#4b4a4c','#323233');
  let top='';
  for(const x of [0,3]){
   // From the open throw to the coil: NO, NC, common, winding.
-  const arm=path('M-.14 1.5L.74 1H1.26V4H0','none','white',.111,'butt');
-  top+=at([x,0],group('scale('+(x?-1:1)+' 1)',arm));
+  const arm=y=>path('M-.14 '+y+'L.74 1H1.26V4H0','none','white',.111,'butt');
+  top+=at([x,0],group('scale('+(x?-1:1)+' 1)',move(arm(1.5),arm(.5))));
  }
  let winding='M0 7V6.28C0 5.55 .88 5.52 1.00 6.14';
  for(let i=0;i<3;i++){
@@ -2812,36 +2840,36 @@ function displayCase(old){
  return box(-.5,-.5,5,7,old?'#ffffff':'#797a7b',0,ink,.056)+numeral+
   dot(3.85,5.4,.268,old?'#696b70':'white',old?'#48494c':'#aeabaa',.06);
 }
-function fixedCase(type,old){
+function fixedCase(type,old,move=restingFace){
  const pin=(x,y)=>pinMark(x,y,old);
  switch(type){
   case 'button':
-   if(old)return dot(0,1,1.26,'#5c5d67',ink,.069)+dot(0,1,.47,'#b0b0b4')+pin(0,0)+pin(0,2);
+   if(old)return dot(0,1,1.26,'#5c5d67',ink,.069)+move(dot(0,1,.47,'#b0b0b4'))+pin(0,0)+pin(0,2);
    return dot(-.065,1.08,1.21,grad('edge'),ink,.06)+dot(0,.90,1.17,'#39383a',ink,.043)+
-    pin(0,0)+pin(0,2)+dot(0,.86,.921,grad('button'))+oval(.055,.75,.608,.652,grad('plunger'))+dot(.115,.53,.568,'#8e8f8e');
+    pin(0,0)+pin(0,2)+dot(0,.86,.921,grad('button'))+move(oval(.055,.75,.608,.652,grad('plunger'))+dot(.115,.53,.568,'#8e8f8e'));
   case 'slider':
    if(old)return box(-.73,-.91,1.46,3.82,'#414145')+box(-.47,.045,.94,1.96,'#acacae')+
-    box(-.37,.14,.74,.72,'#111112')+box(-.47,-.91,.94,.16,ink)+box(-.47,2.75,.94,.16,ink)+
+    move(box(-.37,.14,.74,.72,'#111112'))+box(-.47,-.91,.94,.16,ink)+box(-.47,2.75,.94,.16,ink)+
     [0,1,2].map(y=>dot(0,y,.13,'none','white',.045)).join('');
    return raisedCase(-.6,-.61,1.22,3.38,.27,.33,'#9e9c9c','#393639','#656267')+
     box(-.2,.35,.41,1.43,'#242224')+[0,1,2].map(y=>pin(0,y)).join('')+
-    path('M-.06 .16L-.19 .31V.89H.25L.37 .74Z','#2a292a','none')+box(-.06,.16,.43,.58,'#ccc8c7');
+    move(path('M-.06 .16L-.19 .31V.89H.25L.37 .74Z','#2a292a','none')+box(-.06,.16,.43,.58,'#ccc8c7'));
   case 'trimmer':
    if(old)return box(-.74,-1.74,3.48,3.48,'#98b7df',.2,ink,.069)+dot(1,0,.732,'white',ink,.06)+
-    at([1,0],path('M-.67 0H.67','none','#b7b7b8',.34,'butt')+path('M-.67 .07H.67','none','#74777b',.26,'butt'),-29)+
+    move(at([1,0],path('M-.67 0H.67','none','#b7b7b8',.34,'butt')+path('M-.67 .07H.67','none','#74777b',.26,'butt'),-29))+
     pin(0,0)+pin(2,-1)+pin(2,1);
    return raisedCase(-.33,-1.31,2.65,2.63,.23,.34,'#65a0d9','#4480bd','#214e8f')+
-    dot(1,0,.748,'#eaeae8')+at([1,0],path('M-.70 0H.70M0 -.70V.70','none',ink,.29,'butt')+
-     path('M-.70 .06H.65M-.06 -.65V.7','none','#858585',.243,'butt'),-17)+
+    dot(1,0,.748,'#eaeae8')+move(at([1,0],path('M-.70 0H.70M0 -.70V.70','none',ink,.29,'butt')+
+     path('M-.70 .06H.65M-.06 -.65V.7','none','#858585',.243,'butt'),-17))+
     pin(0,0)+pin(2,-1)+pin(2,1);
-  case 'relay':return relayCase(old);
+  case 'relay':return relayCase(old,move);
   case 'regulator':
    return box(-.61,-.55,1.3,3.1,'#5b5d64',0,ink,.06)+box(.63,-.55,.31,3.1,'white',0,ink,.055)+[0,1,2].map(y=>pin(0,y)).join('');
  }
  throw Error('Unknown part '+type);
 }
-function profile(name,color='red'){
- if(localArtwork()?.[name])return customProfile(name,color);
+function profile(name,color='red',move){
+ if(localArtwork()?.[name])return customProfile(name,color,move);
  if(name==='led3')return lampCase(false,color);
  if(name==='led2')return lampCase(true,color);
  if(name==='plus3')return path('M-.33 0H.33M0 -.33V.33','none',ink,.33,'butt')+
@@ -2860,7 +2888,7 @@ function profile(name,color='red'){
   }
   return pins+path('M-.45 -2.09L-.68 -3.04C-.84 -4.04 .84 -4.04 .68 -3.04L.45 -2.09Z','#f5b621',ink,.075);
  }
- return fixedCase(name.slice(0,-1),name.endsWith('2'));
+ return fixedCase(name.slice(0,-1),name.endsWith('2'),move);
 }
 
 // Shapes are built in pin-pitch units. SVG in the editor and SVG on disk share this code.
@@ -3456,7 +3484,6 @@ function reedCase(old,closed=false){
   box(-1.86,-.313,3.72,.625,old?'#e5f6f7':'#c1dde1',.26)+
   path(closed?'M-2.09 .01H-1.37L-.61 -.05H.38M2.09 0H1.37L.6 .05H-.38':
    'M-2.09 .01H-1.37L-.61 -.115H.38M2.09 0H1.37L.6 .115H-.38','none','#334652',.125,'butt')+
-  (closed?box(-.3,-.13,.6,.26,old?'#526877':grad('gold'),.06,ink,.044):'')+
   [-1,1].map(i=>box(1.55*i-.137,-.386,.274,.77,old?'#656168':grad('barrel'),.105,ink,.044)).join('')+
   path('M-1.3 -.25H.56M.75 -.25H1.15','none','white',.073);
 }
@@ -3482,6 +3509,7 @@ function sensorArt(d,p,old){
  }
  return s+at(c,face,sign===1?180:0);
 }
+const dipLeverX=on=>on?1.67:1.008;
 function extraFixed(d,p,old,live=false){
  const t=p.type,pins=localPins(p);
  const block=(x,y,w,h,fill,side='#4b4b51',bottom='#303033')=>old?
@@ -3494,7 +3522,7 @@ function extraFixed(d,p,old,live=false){
   s+=block(.32,-.53,2.36,n+.06,old?'#ce5057':'#bf3239','#842833','#5d232c');
   for(let i=0;i<n;i++){
    const on=!!(p.bits&(1<<i));
-   const key=box(on?1.67:1.008,i-.31,.55,.62,old?'white':grad('band'),.05,ink,.042);
+   const key=box(dipLeverX(on),i-.31,.55,.62,old?'white':grad('band'),.05,ink,.042);
    const row=box(.92,i-.362,1.38,.724,'#70222b',.08)+box(1,i-.31,1.22,.62,'#422c30',.05)+
     (live?'<g data-lever>'+key+'</g>':key)+lettering(.622,i,String(i+1),.5,'white','middle',600);
    s+=live?'<g data-sim-bit="'+i+'">'+row+box(.3,i-.5,2.4,1,'transparent')+'</g>':row;
@@ -3533,8 +3561,13 @@ function extraFixed(d,p,old,live=false){
   return s+pins.map(([x,y])=>pinMark(x,y,old)).join('');
  }else if(t==='pushbutton'){
   s+=block(-.38,-.52,3.76,3.04,old?'#7c7d82':'#5d6166')+
-   box(.38,-.42,2.24,2.84,'#363942',.09,ink)+
-   box(.57,p.bits?-.07:-.31,1.86,2.36,old?'#d9dcdf':grad('aluminum'),.13,ink)+
+   box(.38,-.42,2.24,2.84,'#363942',.09,ink);
+  if(old){
+   // The second edition is a plan view. Depress the key about (1.5, 1).
+   const w=p.bits?1.72:1.86,h=p.bits?2.18:2.36;
+   s+=box(1.5-w/2,1-h/2,w,h,p.bits?'#b8bcc1':'#d9dcdf',.13,ink)+
+    box(.83,1-h/2+.14,1.34,.27,p.bits?'#d9dcdf':'#f3f5f8',.09);
+  }else s+=box(.57,p.bits?-.07:-.31,1.86,2.36,grad('aluminum'),.13,ink)+
    box(.83,p.bits?.16:-.18,1.34,.27,'#f3f5f8',.09);
  }else if(t==='latch'){
   s+=block(-.46,-.63,3.92,6.26,old?'#e3a038':'#edac39','#bb7730','#8a521e');
@@ -3612,14 +3645,15 @@ function kitTerminals(p){
 }
 // Fig. 1-9-18. The two pins at the far end share the moving contact.
 // Rotate a 5-by-3 drawing into the same local axes as a DIP footprint.
-function relay4100Art(p,old){
+function relay4100Art(p,old,move=restingFace){
  let s='';
  for(const x of [0,1,5])s+=lead([x,0],[x,.64])+lead([x,3],[x,2.36]);
  const shell=old?'#fba858':'#f3973a',wire='#472811';
  s+=old?box(-.44,.34,5.88,2.32,shell,.09,ink):
   raisedCase(-.38,.29,5.88,2.28,.14,.13,shell,'#be5b20','#87380c')+
   path('M-.23 .48H5.33V2.41','none','#ffc87d',.06);
- s+=path('M0 .35V1.87H.16M0 2.61V2.3H.16M1 .35V.74M1 2.6V2.27M1 2.01V1.56M5 .35V2.6M5 1.82H3.74L.16 2.25','none',wire,.081)+
+ const trace=y=>path('M0 .35V1.87H.16M0 2.61V2.3H.16M1 .35V.74M1 2.6V2.27M1 2.01V1.56M5 .35V2.6M5 1.82H3.74L.16 '+y,'none',wire,.081);
+ s+=move(trace(2.25),trace(1.87))+
   box(.72,.74,.56,.82,'#fecb89',0,wire,.075)+line([.72,1.45],[1.28,.85],wire,.065);
  for(const [x,y] of [[.16,1.87],[.16,2.3],[3.74,1.82],[5,1.82]])s+=dot(x,y,.105,wire);
  const label=p.value||'4100';
@@ -6040,64 +6074,37 @@ document.addEventListener('paste',e=>{
  }catch{toast(tr('无法粘贴这段图纸数据'))}
 });
 
-// Simulation-only geometry. Both faces are created before the SVG gradients
-// are collected and namespaced. Switching never replaces a pointer target.
+// Use the editor's profiles for the casing, pins and all moving parts.
+// Only the moving layers have two positions. Neither a change of state
+// nor a drag replaces the SVG target under the pointer.
 const controlFaces=(up,down)=>'<g data-open>'+up+'</g><g data-closed>'+down+'</g>';
-function liveTrimmer(old){
- // Keep the housing, solder points and lighting fixed. The small radial
- // index identifies the setting even when the cross recess looks identical.
- const slot=old?path('M-.64 0H.64','none','#b8b9bc',.33,'butt')+
-  path('M-.64 .05H.64','none','#5b5f65',.225,'butt'):
-  path('M-.66 0H.66M0 -.66V.66','none','#303136',.28,'butt')+
-  path('M-.65 .047H.64M-.046 -.63V.64','none','#85878b',.195,'butt');
- const index=path('M-.19 -.78H.19L0 -.39Z',old?'#1e3247':'#e2861b','#fff',.04);
- const face=dot(1,0,.784,old?'#fff':grad('aluminum'),old?'#343e4c':'#545660',.069)+
-  (old?'':path('M.39 -.41Q.96 -1 1.59 -.42','none','#fff',.075));
- return '<g data-knob>'+profile('trimmer'+(old?2:3))+face+
-  at([1,0],'<g data-dial>'+slot+index+'</g>')+'</g>';
-}
-function liveSlide(old){
- const shell=old?box(-.73,-.91,1.46,3.82,'#414145')+box(-.47,.045,.94,1.96,'#b9babc')+
-  box(-.47,-.91,.94,.16,ink)+box(-.47,2.75,.94,.16,ink):
-  raisedCase(-.6,-.61,1.22,3.38,.27,.33,'#9e9c9c','#393639','#656267')+
-  box(-.29,.16,.6,1.71,'#262426',.065,ink,.045);
- const tab=old?box(-.37,.14,.74,.72,'#151519',.035)+
-  path('M-.23 .36H.23M-.23 .56H.23','none','#727378',.064):
-  raisedCase(-.21,.15,.6,.59,.16,.14,grad('band'),'#494748','#2b2929')+
-  path('M-.12 .34H.3M-.12 .52H.3','none','#666664',.069);
- const pins=[0,1,2].map(y=>old?dot(0,y,.13,'none','white',.045):pinMark(0,y,false)).join('');
- return shell+pins+controlFaces(tab,at([0,1],tab));
-}
-function liveButton(old){
- // A depressed plunger sits inside its collar. The third edition loses the
- // visible sidewall and the highlight moves from the cap to the upper rim.
- if(old)return dot(0,1,1.26,'#5c5d67',ink,.069)+pinMark(0,0,true)+pinMark(0,2,true)+
-  controlFaces(dot(0,1,.57,'#cbcbcf',ink,.064),
-   dot(0,1,.68,'#282830')+dot(0,1.06,.425,'#93959a','#ebecef',.066));
- const pressed=dot(-.065,1.08,1.21,grad('edge'),ink,.06)+dot(0,.90,1.17,'#39383a',ink,.043)+
-  pinMark(0,0,false)+pinMark(0,2,false)+dot(0,.86,.921,grad('button'))+
-  dot(0,.86,.756,'#2d2c30')+dot(.01,.93,.544,'#65656a','#18181a',.056)+
-  path('M-.6 .34Q-.04 -.19 .58 .31','none','#fafafb',.075);
- return controlFaces(profile('button3'),pressed);
-}
 function livePartArt(d,p,rect){
  const t=p.type,old=d.ed===2;
  const local=s=>at(project(d,p.a),s,p.rot*90);
- if(t==='trimmer')return local(liveTrimmer(old));
- if(t==='slider')return local(liveSlide(old));
- if(t==='button')return local(liveButton(old));
+ const mechanism=move=>local(profile(t+d.ed,'red',move));
+ if(t==='slider')return mechanism(tab=>controlFaces(tab,at([0,1],tab)));
+ if(t==='button'){
+  // In the flat view the cap stays concentric with the two-pin housing.
+  // In the oblique view the pressed cap leaves just a short sidewall.
+  if(old)return mechanism(cap=>controlFaces(cap,dot(0,1,.37,'#86878e')));
+  const seat=profile('button3','red',()=>'');
+  const pressed=dot(.01,.89,.57,grad('plunger'))+dot(.03,.81,.57,'#797a79');
+  return local(controlFaces(profile('button3'),seat+pressed));
+ }
+ if(t==='trimmer'){
+  // Retain the printed slot angle at 50%. A short tick distinguishes
+  // quarter-turns of a cross slot when the setting moves off centre.
+  const dial=slot=>at([1,0],'<g data-dial>'+at([-1,0],slot)+
+   '<g data-index style="display:none">'+line([0,-.76],[0,-.96],ink,.085)+'</g></g>');
+  return '<g data-knob>'+mechanism(dial)+'</g>';
+ }
+ if(t==='relay')return mechanism(controlFaces);
+ if(t==='relay4100')return local(relay4100Art(p,old,controlFaces));
  if(t==='reed')return controlFaces(twoPin(d,p,false),twoPin(d,p,false,true));
  if(t==='dipswitch')return local(extraFixed(d,{...p,bits:0},old,true));
  if(t==='toggle'||t==='pushbutton'){
-  const up=extraFixed(d,{...p,bits:0},old);
-  let down=extraFixed(d,{...p,bits:1},old);
-  if(t==='pushbutton'){
-   // Shorter top face with a recessed, shadowed upper edge.
-   down+=box(.41,-.38,2.18,.55,old?'#26272c':grad('bevel'),.052)+
-    box(.59,.18,1.82,1.97,old?'#abadb3':grad('steel'),.11,ink,.055)+
-    line([.84,1.93],[2.16,1.93],old?'#dedee1':'#f8fbff',.105);
-  }
-  return local(controlFaces(up,down));
+  const face=bits=>extraFixed(d,{...p,bits},old);
+  return local(controlFaces(face(0),face(1)));
  }
  return partArt(d,p,false,rect);
 }
@@ -6106,12 +6113,14 @@ function syncMechanism(c){
   const angle=round((c.wiper-.5)*270);
   if(angle!==c.dialAngle){
    c.dial.setAttribute('transform','rotate('+angle+')');
+   c.dial.querySelector('[data-index]').style.display=angle?'':'none';
    c.dialAngle=angle;
   }
  }else if(c.levers&&c.shownBits!==c.bits){
-  c.levers.forEach((el,i)=>el.setAttribute('transform','translate('+(c.bits&(1<<i)?.662:0)+' 0)'));
+  c.levers.forEach((el,i)=>el.setAttribute('x',dipLeverX(c.bits&(1<<i))));
   c.shownBits=c.bits;
- }else if(simSwitch(c.type)||c.type==='pushbutton')c.element.classList.toggle('switched',c.closed);
+ }else if(isRelay(c))c.element.classList.toggle('switched',c.picked);
+ else if(simSwitch(c.type)||c.type==='pushbutton')c.element.classList.toggle('switched',c.closed);
 }
 function syncRange(el){
  const v=el.valueAsNumber,min=Number(el.min),max=Number(el.max);
@@ -6234,20 +6243,16 @@ function simPicture(drawing){
   const label=labelInfo(d,p,rect);
   if(label)labels+=label.html;
   if(p.type==='display')marks+=litSegments(d,p);
-  if(isRelay(p)){
-   const arm=p.type==='relay'?'M0 4H1.26V1H.74L0 0M3 4H1.74V1H2.26L3 0':'M0 5H3V3.74L3 0';
-   marks+=at(project(d,p.a),path(arm,'none','#84ffbc',.16),p.rot*90,'data-contact="'+p.id+'" style="display:none"');
-  }
   if(simSwitch(p.type)||p.type==='led'||Object.keys(simDefaults(p)).length){
    marks+=at(pos,'<g data-fault="'+p.id+'" style="display:none">'+dot(0,0,.62,'#b43d24','white',.09)+
     path('M-.23 -.23L.23 .23M-.23 .23L.23 -.23','none','white',.14)+'</g>'+
-    (p.type==='led'?'<g data-lamp="'+p.id+'">'+dot(0,0,2.1,'url(#bb-lit)')+'</g>':''));
+    (p.type==='led'?'<g data-lamp="'+p.id+'" style="opacity:0">'+dot(0,0,1.4,'url(#bb-lit)')+'</g>':''));
   }
  }
  const glow='<radialGradient id="bb-lit"><stop stop-color="#fff8ad"/><stop offset=".46" stop-color="#ffe86e" stop-opacity=".52"/><stop offset="1" stop-color="#ffb129" stop-opacity="0"/></radialGradient>';
  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[rect.x-.5,rect.y-.5,rect.w+1,rect.h+1].join(' ')+'">'+
   namespaced(definitions(s)+'<defs>'+glow+'</defs>'+s+'<g pointer-events="none">'+
-   '<rect id="sim-outline" rx=".26" fill="#248a720b" stroke="#007863" stroke-width="1.5" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'+
+   '<rect id="sim-outline" rx=".26" fill="none" stroke="#007863" stroke-width="1.5" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'+
    labels+marks+'</g>','sim')+'</svg>';
 }
 const simNumber=v=>Number(Math.abs(v)<1e-12?0:v.toPrecision(4)).toString();
@@ -6374,10 +6379,9 @@ function simulationDialog(initial='current',preferred=null){
   for(const c of list){
    c.element=q('[data-sim-item="'+c.p.id+'"]');
    if(c.type==='trimmer')c.dial=c.element.querySelector('[data-dial]');
-   if(c.type==='dipswitch')c.levers=c.element.querySelectorAll('[data-lever]');
+   if(c.type==='dipswitch')c.levers=c.element.querySelectorAll('[data-lever] rect');
    c.lamp=q('[data-lamp="'+c.p.id+'"]');
    c.fault=q('[data-fault="'+c.p.id+'"]');
-   if(isRelay(c))c.contact=q('[data-contact="'+c.p.id+'"]');
    if(c.type==='display')c.lights=stage.querySelectorAll('[data-segment="'+c.p.id+'"]');
    c.element.classList.add('measurable');
   }
@@ -6483,10 +6487,9 @@ function simulationDialog(initial='current',preferred=null){
    if(item.lamp){
     const light=Math.min(1,Math.sqrt(Math.max(0,item.i)/.02));
     item.lamp.style.opacity=light;
-    item.element.style.filter=light?'brightness('+(1+light*.42)+')':'brightness(.69) saturate(.4)';
+    item.element.style.filter=light?'brightness('+(1+light*.42)+')':'';
    }
    if(item.fault)item.fault.style.display=item.failed?'':'none';
-   if(item.contact)item.contact.style.display=item.picked?'':'none';
    syncMechanism(item);
    item.element.classList.toggle('burnt',!!item.failed);
    item.lights?.forEach((el,i)=>el.style.display=item.segments&(1<<i)?'':'none');

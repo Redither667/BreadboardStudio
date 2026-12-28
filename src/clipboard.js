@@ -89,6 +89,7 @@ function pasteParts(source){
   for(const p of parts){
    const q={...p,a:shift(p.a)};
    if(p.b)q.b=shift(p.b);
+   if(p.legs)q.legs=p.legs.map(shift);
    if(p.via)q.via=p.via.map(shift);
    if(!boardFit(q)||contacts(q).some(h=>occupiedPins.has(h.join()))||unpinned(q)&&originals.has(q.a.join()))break;
    copies.push(q);

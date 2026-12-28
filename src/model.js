@@ -120,6 +120,8 @@ function localPins(p){
  }
 }
 function contacts(p){
+ // A free transistor stores E in the usual anchor and B, C in legs.
+ if(p.legs)return [p.a,...p.legs];
  if(p.b)return [p.a,p.b];
  if(unpinned(p))return [];
  return localPins(p).map(pt=>plus(p.a,turn(pt,p.rot)).map(round));
@@ -127,7 +129,54 @@ function contacts(p){
 function center(d,p){
  if(p.b)return mid(project(d,p.a),project(d,p.b));
  const pins=contacts(p);
+ if(p.legs)return scale(pins.map(h=>project(d,h)).reduce(plus,[0,0]),1/3);
  return pins.length?scale(pins.reduce(plus,[0,0]),1/pins.length):project(d,p.a);
+}
+// The ordered E–C pair defines the local axis, including after a quarter turn.
+// Measure in physical pitches. Legacy single rails use different file coordinates.
+const baseOffsets=[-2,-1,0,1];
+function transistorLayout(d,p){
+ // The original footprint always has E and C two pitches apart.
+ if(!p.legs)return {rot:p.rot,offset:p.baseOffset||0};
+ const [e,b,c]=contacts(p).map(h=>project(d,h));
+ const axis=minus(c,e).map(round);
+ const rot=[[0,2],[-2,0],[0,-2],[2,0]].findIndex(v=>eq(axis,v));
+ if(rot<0)return null;
+ const [x,y]=turn(minus(b,mid(e,c)),4-rot).map(round);
+ return {rot,offset:y===0&&baseOffsets.includes(x)?(x||0):null};
+}
+const distinctLegs=p=>!p.legs||new Set(contacts(p).map(h=>h.join())).size===3;
+const bodySide=p=>turn(p.body,4-p.rot)[0]>0?1:-1;
+function keepTransistorPosition(d,p,q,next=d){
+ if(!p.body&&!p.offset)return q;
+ // A manually placed case or caption stays fixed as the pin centroid moves.
+ const delta=minus(center(d,p),center(next,q));
+ if(p.offset)q.offset=plus(p.offset,delta);
+ if(p.body){
+  q.body=plus(p.body,delta);
+  const face=p.face??bodySide(p);
+  if(face===bodySide(q))delete q.face;
+  else q.face=face;
+ }
+ return q;
+}
+function moveTransistorPin(d,p,index,h){
+ const pins=contacts(p);
+ if(eq(h,pins[index]))return p;
+ pins[index]=h;
+ const q={...p,a:pins[0],legs:pins.slice(1)};
+ delete q.baseOffset;
+ const layout=transistorLayout(d,q);
+ if(layout?.offset!=null){
+  if(!p.body)q.rot=layout.rot;
+  // Keep the compact representation only where it describes these exact holes.
+  const main=pins.every(h=>d.boards?socket(d,h)?.main:!isRail(h[0]));
+  if(main&&q.rot===layout.rot){
+   delete q.legs;
+   q.baseOffset=layout.offset;
+  }
+ }
+ return keepTransistorPosition(d,p,q);
 }
 function fits(d,p){
  if(d.boards)return fitsModules(d,p);
@@ -138,13 +187,13 @@ function fits(d,p){
  if(p.type==='text'){
   const [x,y]=p.a;return x>=-10&&x<=21&&y>=-4.5&&y<=d.rows+1.5;
  }
- if(p.b&&eq(p.a,p.b))return false;
+ if(p.b&&eq(p.a,p.b)||!distinctLegs(p))return false;
  if(p.body&&isBattery(p)&&p.body.some(v=>!Number.isFinite(v)||Math.abs(v)>=400))return false;
  if(p.body&&!isBattery(p)){
   const b=baseBox(d,true),[x,y]=plus(center(d,p),p.body);
   if(x<b.x||x>b.x+b.w||y<b.y||y>b.y+b.h)return false;
  }
- return contacts(p).every(h=>isHole(d,h)&&(p.b||!isRail(h[0])));
+ return contacts(p).every(h=>isHole(d,h)&&(p.b||p.legs||!isRail(h[0])));
 }
 function baseBox(d,validateBody=false){
  if(d.boards)return paperBounds(d);
@@ -180,7 +229,7 @@ function pageBox(d){
    y=Math.min(y,cy-h/2-1.75);end=Math.max(end,cy+h/2+1.75);
    continue;
   }
-  const radius=caseClearance[p.type];
+  const radius=p.type==='transistor'?(d.ed===2?1.13:1.82):caseClearance[p.type];
   if(!radius)continue;
   const [cx,cy]=plus(center(d,p),bodyOffset(d,p));
   x=Math.min(x,cx-radius);y=Math.min(y,cy-radius);
@@ -343,7 +392,15 @@ function readProject(obj){
   p.rot=one(q.rot,[0,1,2,3]);p.ref=str(q.ref,16);p.value=str(q.value,48);
   if(k==='aaHolder')p.cells=one(q.cells,[1,2,3,4]);
   if(k==='led'&&q.mm!==undefined)p.mm=one(q.mm,[3,5]);
-  if(k==='transistor'&&q.baseOffset!==undefined)p.baseOffset=one(q.baseOffset,[-1,0,1]);
+  if(k==='transistor'&&q.baseOffset!==undefined)p.baseOffset=one(q.baseOffset,baseOffsets);
+  if(q.legs!==undefined){
+   if(k!=='transistor'||q.baseOffset!==undefined||!Array.isArray(q.legs)||q.legs.length!==2)bad();
+   p.legs=q.legs.map(pt);
+  }
+  if(q.face!==undefined){
+   if(k!=='transistor'||!q.body)bad();
+   p.face=one(q.face,[-1,1]);
+  }
   if(singleLead(p)){
    if(isPower(p))p.polarity=one(q.polarity,['+','-']);
    if(q.free!==undefined)p.free=one(q.free,[true,false]);

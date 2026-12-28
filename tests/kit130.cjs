@@ -3,10 +3,12 @@ const src=['locale','model','boards','artwork','profiles','render','more','kit13
  f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const {freshBoard,boardPoint,readProject,makePart,socketsOf,svgText,hasRails,withCuts,railLengths,railCuts,
  rotateBoard,contacts,fits,slide,kitTerminals,kitGroups,preset,types,bookModels,newPower,blank,workspace,
- adjustableAssembly,changeRails,panelArt,railRows,bodyOffset,center,plus,createBoard,release}=Function(src+
+ adjustableAssembly,changeRails,panelArt,railRows,bodyOffset,center,plus,createBoard,release,
+ transistorLayout,moveTransistorPin,turn,project,dock}=Function(src+
  '\nreturn {freshBoard,boardPoint,readProject,makePart,socketsOf,svgText,hasRails,withCuts,railLengths,railCuts,'+
  'rotateBoard,contacts,fits,slide,kitTerminals,kitGroups,preset,types,bookModels,newPower,blank,workspace,'+
- 'adjustableAssembly,changeRails,panelArt,railRows,bodyOffset,center,plus,createBoard,release}')();
+ 'adjustableAssembly,changeRails,panelArt,railRows,bodyOffset,center,plus,createBoard,release,'+
+ 'transistorLayout,moveTransistorPin,turn,project,dock}')();
 const roundtrip=d=>assert.deepEqual(readProject(JSON.parse(JSON.stringify(d))),d);
 for(const [key,n,split] of [['syb120',700,[25,25]],['syb130',760,[20,15,20]],['full',830,[25,25]],['half',400,[10,15]]]){
  for(const mode of ['split','continuous','auto']){
@@ -91,3 +93,65 @@ for(const [k,props] of [['aaHolder',{cells:7}],['led',{mm:7}],['transistor',{bas
  const b=blank();b.items=[makePart(b,k,[1,2],types[k][3]?[1,3]:null,props)];assert.throws(()=>readProject(b));
 }
 console.log('OK 130-project catalog, edited packages, chip terminals, SPDT footprint, mounting, rotation and independent leads');
+
+// The offset is signed in the ordered E–C frame, not along a fixed screen axis.
+for(const ed of [2,3])for(const rot of [0,1,2,3]){
+ const d={...blank(),ed},e=[2,7],h=(x,y)=>plus(e,turn([x,y],rot));
+ const p=makePart(d,'transistor',e,null,{rot});
+ const free=moveTransistorPin(d,p,1,h(1,2));
+ assert.equal(transistorLayout(d,free).offset,null);
+ assert.equal(transistorLayout(d,moveTransistorPin(d,p,1,h(2,1))).offset,null);
+ for(const offset of [-2,-1,0,1]){
+  const q=moveTransistorPin(d,free,1,h(offset,1));
+  assert.equal(transistorLayout(d,q).offset,offset);
+  assert.deepEqual(contacts(q),[e,h(offset,1),h(0,2)]);
+  assert.deepEqual(bodyOffset(d,q),bodyOffset(d,{...p,baseOffset:offset}));
+  assert(fits(d,q));d.items=[q];roundtrip(d);
+  const wide=moveTransistorPin(d,moveTransistorPin(d,q,2,h(0,3)),0,h(0,-1));
+  assert.equal(transistorLayout(d,wide),null);
+  assert.equal(wide.baseOffset,undefined);
+  assert.equal(transistorLayout(d,moveTransistorPin(d,q,2,h(1,2))),null);
+ }
+}
+{
+ const d={...blank(),rails:1};
+ const p=makePart(d,'transistor',[0,6],null,{baseOffset:-1});
+ const q=moveTransistorPin(d,p,1,[-4,7]);
+ assert.equal(transistorLayout(d,q).offset,-2); // physical distance on a single rail
+ assert(fits(d,q));d.items=[q];roundtrip(d);
+ const next=workspace(d);roundtrip(next);
+ assert.deepEqual(contacts(next.items[0]),contacts(q).map(h=>project(d,h)));
+ assert.equal(transistorLayout(next,next.items[0]).offset,-2);
+ assert.equal(transistorLayout({...d,rails:2},q).offset,null);
+ const r=moveTransistorPin(d,q,2,[-4,6]);
+ assert.equal(transistorLayout(d,r).rot,1);
+ assert.equal(transistorLayout({...d,rails:2},r),null);
+ for(const bad of [[],[p.a,q.legs[1]],[[3,4],[3,4]],[[4,4],[5,4]],[[1,NaN],[2,3]]]){
+  assert.throws(()=>readProject({...d,items:[{...q,legs:bad}]}));
+ }
+ assert.throws(()=>readProject({...d,items:[{...q,baseOffset:-1}]}));
+}
+{
+ const d=freshBoard('mini');createBoard(d,'mini',24,0);
+ const joined=dock(d,2,1,'right');
+ const [first,second]=joined.boards.map(m=>socketsOf(m));
+ const p=makePart(joined,'transistor',first[3].at);
+ const q=moveTransistorPin(joined,p,2,second[4].at);
+ assert(fits(joined,q));joined.items=[q];roundtrip(joined);
+ assert(!fits({...joined,joints:[]},q));
+ assert(release(joined,2,1).conflict);
+ const shifted=slide(joined,1,[2,3],false);roundtrip(shifted);
+ assert.deepEqual(contacts(shifted.items[0]),contacts(q).map(h=>plus(h,[2,3])));
+ let next=joined;
+ for(let i=0;i<4;i++){next=rotateBoard(next,1);roundtrip(next)}
+ assert.deepEqual(next.items,joined.items);
+ const hand={...p,body:[.2,.1],offset:[1,-2]};
+ const crossed=moveTransistorPin(joined,hand,2,second[4].at);
+ assert.equal(crossed.face,1);
+ for(const key of ['body','offset']){
+  const a=plus(center(joined,hand),hand[key]),b=plus(center(joined,crossed),crossed[key]);
+  assert(Math.hypot(a[0]-b[0],a[1]-b[1])<1e-8);
+ }
+ roundtrip({...joined,items:[crossed]});
+}
+console.log('OK transistor offset detection, projected rail pitch, independent pins, manual case, board joins and rotation');

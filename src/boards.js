@@ -302,10 +302,10 @@ function nearestSocket(d,pos,main=false,allowed=null){
 }
 function fitsModules(d,p){
  const free=h=>h.every(v=>Number.isFinite(v)&&Math.abs(v)<4096);
- if(p.b&&eq(p.a,p.b)||p.body&&!free(p.body)||p.via&&!p.via.every(free))return false;
+ if(p.b&&eq(p.a,p.b)||!distinctLegs(p)||p.body&&!free(p.body)||p.via&&!p.via.every(free))return false;
  if(unpinned(p))return free(p.a);
  const pins=contacts(p).map(h=>socket(d,h));
- if(!pins.length||pins.some(q=>!q||(!p.b&&!singleLead(p)&&!q.main)))return false;
+ if(!pins.length||pins.some(q=>!q||(!p.b&&!p.legs&&!singleLead(p)&&!q.main)))return false;
  if(bridgeTypes.includes(p.type))return true;
  const group=groupOf(d,pins[0].m.id);
  return pins.every(pin=>group.has(pin.m.id));
@@ -378,6 +378,7 @@ function workspace(source){
   if((p.type==='external'||isBattery(p))&&!p.body)p.body=bodyOffset(source,p);
   p.a=project(source,p.a);
   if(p.b)p.b=project(source,p.b);
+  if(p.legs)p.legs=p.legs.map(h=>project(source,h));
   if(p.via)p.via=p.via.map(h=>project(source,h));
  }
  d.version=2;d.boards=[];d.joints=[];
@@ -518,6 +519,12 @@ function trimRailEdges(d){
 }
 function repositionPart(d,p,shift){
  const a=shift(p.a),b=p.b?shift(p.b):a;
+ if(p.legs){
+  const shifts=p.legs.map(shift),rigid=shifts.every(delta=>eq(delta,a));
+  if(rigid&&eq(a,[0,0]))return p;
+  const q={...p,a:shifted(p.a,a),legs:p.legs.map((h,i)=>shifted(h,shifts[i]))};
+  return rigid?q:keepTransistorPosition(d,p,q);
+ }
  if(eq(a,[0,0])&&eq(b,[0,0]))return p;
  const q={...p,a:shifted(p.a,a)};
  if(p.b)q.b=shifted(p.b,b);
@@ -584,6 +591,7 @@ function rotateBoard(d,id,steps=1){
   if(a!==b)return repositionPart(d,p,h=>moving(h)?minus(rotate(h),h):[0,0]);
   const q={...p,a:rotate(p.a),rot:(p.rot+n)%4};
   if(p.b)q.b=rotate(p.b);
+  if(p.legs)q.legs=p.legs.map(rotate);
   if(p.via)q.via=p.via.map(rotate);
   if(p.body)q.body=turn(p.body,n).map(x=>x||0);
   if(p.offset)q.offset=turn(p.offset,n).map(x=>x||0);

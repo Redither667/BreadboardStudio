@@ -41,9 +41,10 @@ const logicPins={
  '4069':'A1 Y1 A2 Y2 A3 Y3 VSS Y4 A4 Y5 A5 Y6 A6 VDD',
  '555':'GND TRIG OUT RESET CTRL THR DIS VCC'
 };
+const transistorPins=['E','B','C'];
 function kitTerminals(p){
  if(p.type==='relay4100')return ['NC','NO','COIL 1','COIL 2','COM','COM'];
- if(p.type==='transistor'&&/^(S?901[23])$/i.test(p.value))return ['E','B','C'];
+ if(p.type==='transistor')return transistorPins;
  if(p.type==='chip'){
   const id=p.value.toUpperCase().replace(/^CD(4011|4013|4017|4069)(?:U?B)?$/,'$1').replace(/^(?:NE555|KA555|MC1555)$/,'555');
   const names=Object.hasOwn(logicPins,id)&&logicPins[id].split(' ');

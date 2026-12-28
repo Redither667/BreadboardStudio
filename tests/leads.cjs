@@ -27,16 +27,16 @@ module.exports=async function visibleLeads(browser){
   }
   // E and C peek out at the sides. Check the exposed caps, since the
   // transistor can cover the center of the two outer holes.
-  for(const ed of [2,3])for(const rot of [0,1,2,3]){
+  for(const ed of [2,3])for(const rot of [0,1,2,3])for(const baseOffset of [-2,-1,0,1]){
    const d={...blank(),ed};
-   svg.innerHTML=partArt(d,makePart(d,'transistor',[6,6],null,{rot,baseOffset:-1}));
+   svg.innerHTML=partArt(d,makePart(d,'transistor',[6,6],null,{rot,baseOffset}));
    const legs=svg.querySelectorAll('path[stroke="white"]');
    if(legs.length!==3)throw Error('Expected three transistor leads');
    for(const [i,leg] of Array.from(legs).entries()){
     const tip=leg.getPointAtLength(0);
     tip.y+=(i-1)*.07;
     const near=tip.matrixTransform(leg.getScreenCTM());
-    if(document.elementFromPoint(near.x,near.y)!==leg)hidden.push([ed,'transistor',rot,i]);
+    if(document.elementFromPoint(near.x,near.y)!==leg)hidden.push([ed,'transistor',rot,baseOffset,i]);
     count++;
    }
   }

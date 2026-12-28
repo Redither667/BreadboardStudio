@@ -127,6 +127,7 @@ function feedback(extra=''){
   }
   if(p.b)s+=handle(project(D,p.a),'a')+handle(project(D,p.b),'b');
   else if(singleLead(p))s+=handle(project(D,p.a),'a');
+  else if(p.type==='transistor')contacts(p).forEach((h,i)=>s+=handle(project(D,h),'pin'+i));
   else for(const h of contacts(p))s+=dot(...project(D,h),.21,'#e2fff388','#0d796b',.05);
  }
  s+=extra;
@@ -181,16 +182,17 @@ function setOption(key,raw){
  }
  if(['ed','rails','view','marks','labels','rows','bg'].includes(key)){
   const next={...D,[key]:v};
-  const over=D.items.find(q=>q.body&&!fits(next,q));
+  if(key==='rails'&&!D.boards)next.items=D.items.map(q=>{
+   // Preserve world positions when the physical rail spacing changes.
+   if(singleLead(q)&&q.free)return {...q,a:unproject(next,project(D,q.a)).map(round)};
+   return q.legs?keepTransistorPosition(D,q,{...q},next):q;
+  });
+  const over=next.items.find(q=>q.body&&!fits(next,q));
   if(over){toast(formatText(tr('{0} 的主体会超出画板，请先调整位置'),over.ref));inspect();return}
   wireStart=null;waypoints=[];
   if(key==='view'&&v==='parts'&&(multi.size||wireLike(tool)||wireLike(p?.type)))resetTool();
   if(key==='rails'&&boardSelection)boardSelection=1;
-  change(()=>{
-   // Loose ends use world coordinates, independent of the rail spacing.
-   if(key==='rails'&&!D.boards)for(const q of D.items)if(singleLead(q)&&q.free)q.a=unproject(next,project(D,q.a)).map(round);
-   D[key]=v;
-  },key==='rows'||key==='rails');
+  change(()=>D=next,key==='rows'||key==='rails');
   return;
  }
  if(!p)return;
@@ -205,7 +207,15 @@ function setOption(key,raw){
  if(key==='scope'){bodyOnly=v==='body';inspect();cursor();return}
  if(key==='bit'){change(()=>p.bits^=1<<v);return}
  if(key==='cells'){change(()=>{p.cells=v;p.value=1.5*v+'V'});return}
- if(['baseOffset','count','positions','wide','preset'].includes(key)){
+ if(key==='baseOffset'){
+  const layout=transistorLayout(D,p);
+  if(!layout||!baseOffsets.includes(v))return;
+  const h=unproject(D,plus(project(D,p.a),turn([v,1],layout.rot))).map(round);
+  const next=moveTransistorPin(D,p,1,h);
+  if(!boardFit(next)){toast(tr('此处没有足够的孔位'));return}
+  change(()=>D.items[D.items.indexOf(p)]=next);return;
+ }
+ if(['count','positions','wide','preset'].includes(key)){
   if(key==='preset'&&!v){$('inspector').querySelector('[data-field="value"]').select();return}
   const props=key==='preset'?preset(p.type,v):key==='positions'?{count:v,bits:p.bits&((1<<v)-1)}:{[key]:v};
   const next={...p,...props};
@@ -342,6 +352,7 @@ function translate(p,delta){
  const move=h=>unproject(D,plus(project(D,h),delta)).map(round);
  q.a=move(p.a);
  if(p.b)q.b=move(p.b);
+ if(p.legs)q.legs=p.legs.map(move);
  if(p.via)q.via=p.via.map(move);
  return q;
 }
@@ -381,15 +392,19 @@ function rotateCurrent(){
  if(!p){if(types[tool]){placingRot=(placingRot+1)%4;toast(formatText(tr('放置角度 {0}°'),placingRot*90),950)}return}
  const q=clone(p);
  q.rot=(p.rot+1)%4;
- if(p.b){
+ if(p.b||p.legs){
   const A=project(D,p.a),rotatePoint=h=>unproject(D,plus(A,turn(minus(project(D,h),A),1))).map(round);
-  q.b=rotatePoint(p.b);if(q.via)q.via=q.via.map(rotatePoint);
+  if(p.b)q.b=rotatePoint(p.b);
+  if(p.legs)q.legs=p.legs.map(rotatePoint);
+  if(q.via)q.via=q.via.map(rotatePoint);
  }
  if(p.offset)q.offset=turn(p.offset,1);
  if(p.body)q.body=turn(p.body,1);
  if(!p.b&&p.type!=='text'&&!singleLead(p)){
   const oldCenter=center(D,p),newCenter=center(D,q);
-  q.a=plus(q.a,minus(oldCenter,newCenter).map(Math.round)).map(round);
+  const delta=minus(oldCenter,newCenter).map(Math.round);
+  if(p.legs)Object.assign(q,translate(q,delta));
+  else q.a=plus(q.a,delta).map(round);
  }
  if(!boardFit(q)){
   let best,s=Infinity;
@@ -447,6 +462,7 @@ function action(cmd){
     const body=orient([x,-y],a);
     if(!fits(D,{...p,body})){toast(tr('翻转后的主体会超出画板'));return}
     p.body=body;
+    if(p.face)p.face=-p.face;
    }else{
     if(radialTypes.includes(p.type)&&!mounting(D,p).bent)p.mount='bend';
     if(axialTypes.includes(p.type)&&!bodyOffset(D,p).some(Boolean))p.mount='bend';
@@ -455,7 +471,14 @@ function action(cmd){
   });break;
   case 'resetbody':change(()=>{
    delete p.body;
-   if(p.type==='transistor'&&p.baseOffset===-1)delete p.side;
+   if(p.type==='transistor'){
+    delete p.face;
+    const layout=transistorLayout(D,p);
+    if(layout?.offset!=null){
+     p.rot=layout.rot;
+     if(layout.offset)delete p.side;
+    }
+   }
   });break;
   case 'resetlabel':change(()=>delete p.offset);break;
   case 'title':editName(tr('图纸名称'),projectTitle(D),t=>change(()=>{D.title=t;D.defaultTitle=false}),64);break;
@@ -589,7 +612,9 @@ function showPosition(value){
 }
 function hoverCanvas(e){
  const pos=loc(e),h=inside(pos)&&!(singleLead({type:tool})&&e.altKey)?nearest(D,pos):null;
- showPosition(h&&dist(project(D,h),pos)<.66?pinName(h,D):'');
+ const key=e.target?.closest('[data-handle]')?.dataset.handle;
+ const lead=key?.startsWith('pin')?transistorPins[Number(key.slice(3))]+' · ':'';
+ showPosition(h&&dist(project(D,h),pos)<.66?lead+pinName(h,D):'');
  if(tool!=='select'&&tool!=='hand')preview(e,pos,h);
 }
 // A drag can deliver several input samples between display refreshes. Keep
@@ -630,6 +655,19 @@ function moveDrag(g,e){
  const {p,original,handleKey}=g;
  let q={...original},extra='';
  if(g.kind==='handle'){
+  if(original.type==='transistor'){
+   const index=Number(handleKey.slice(3)),h=nearest(D,pos),point=project(D,h);
+   q=moveTransistorPin(D,original,index,h);
+   g.invalidReason=dist(point,pos)>1.15?tr('请靠近孔位接线'):
+    !distinctLegs(q)?tr('三个引脚须插入不同的孔位'):
+    !boardFit(q)?tr('小型元件不能跨接独立的板件'):'';
+   g.invalid=!!g.invalidReason;
+   // Replace the whole preview so going back to a preset clears free pin data.
+   g.p=D.items[D.items.indexOf(p)]=g.invalid?original:q;
+   canvas.edit(D,g.p);
+   feedback(g.invalid?dot(...point,.48,'#ab434331','#b83232',.1):ring(h));
+   showPosition(transistorPins[index]+' · '+(g.invalid?tr('无法连接'):pinName(h,D)));return;
+  }
   if(singleLead(original)){
    q=positionPower(D,original,pos,!e.altKey);
    q.body=minus(powerGeometry(D,original).tip,project(D,q.a)).map(round);
@@ -672,6 +710,7 @@ function moveDrag(g,e){
   if(!g.invalid&&g.kind==='move'&&eq(p.a,q.a)&&p.free===q.free)return;
   g.invalid=false;
   Object.assign(p,q);
+  if(g.kind==='body'&&p.face&&bodySide(original)!==bodySide(q))delete p.face;
   if(singleLead(p)&&p.body)delete p.tilt;
   canvas.edit(D,p);feedback(extra);
   if(g.kind==='move'&&p.type!=='text')showPosition(p.free?tr('自由放置，未连接孔位'):pinName(p.a,D));
@@ -706,7 +745,7 @@ function finishDrag(e,canceled=false){
  }else if(g.before&&g.moved){
   if(g.invalid){
    D=JSON.parse(g.before);redraw();
-   toast(g.kind==='handle'&&!bridgeTypes.includes(g.p.type)?tr('小型元件不能跨接独立的板件'):tr('此处没有足够的孔位'));return;
+   toast(g.invalidReason||(g.kind==='handle'&&!bridgeTypes.includes(g.p.type)?tr('小型元件不能跨接独立的板件'):tr('此处没有足够的孔位')));return;
   }
   remember(g.before);
   // The live part and its caption are already current. Only expanding or
@@ -842,7 +881,10 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();
   if(bodyOnly&&movableBody(p)){
    const q={...p,body:plus(bodyOffset(D,p),scale(dir,e.shiftKey?.5:.1)).map(round)};
-   if(boardFit(q))change(()=>Object.assign(p,q));
+   if(boardFit(q))change(()=>{
+    if(p.face&&bodySide(p)!==bodySide(q))delete q.face;
+    D.items[D.items.indexOf(p)]=q;
+   });
    return;
   }
   for(let m=1;m<=4;m++){

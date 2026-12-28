@@ -256,11 +256,22 @@ function bodyOffset(d,p){
   });
  }
  if(p.type==='transistor'){
-  // The bent base moves the three-pin centroid 1/3 pitch off the E–C row.
-  // Sit just over that row. The wider perspective case needs more room
-  // and a small lateral correction to expose both outer lead tips.
-  if(p.baseOffset===-1&&p.side!==1)return turn(d.ed===2?[.27,0]:[1.04,-.26],p.rot);
-  return turn(transistorCenter(d.ed===2,p.side===1),p.rot);
+  const layout=transistorLayout(d,p),old=d.ed===2,right=p.side===1;
+  // Offsets are measured from the centroid, which follows B by 1/3 pitch.
+  // A bent base leaves room for the case between B and the two outer tips.
+  if(!right){
+   if(layout?.offset===-2)return turn(old?[.12,0]:[1.4,-.26],layout.rot);
+   if(layout?.offset===-1)return turn(old?[.27,0]:[1.04,-.26],layout.rot);
+   if(layout?.offset===1)return turn(old?[-.27,0]:[-1.91,-.41],layout.rot);
+  }
+  const rot=layout?.offset!=null?layout.rot:p.rot;
+  const off=transistorCenter(old,right);
+  // Put free layouts just outside the pins so the case cannot hide a hole.
+  if(layout?.offset!==0){
+   const c=center(d,p),xs=contacts(p).map(h=>turn(minus(project(d,h),c),4-rot)[0]);
+   off[0]+=right?Math.max(...xs):Math.min(...xs);
+  }
+  return turn(off,rot);
  }
  if(['encoder','hall','microphone','buzzer'].includes(p.type))return extraBodyOffset(d,p);
  let off=[0,0];
@@ -273,18 +284,19 @@ function bodyOffset(d,p){
  return orient(off,pinAngle(d,p));
 }
 function transistor(d,p){
- const old=d.ed===2,body=turn(bodyOffset(d,p),4-p.rot);
- const right=body[0]>0,shift=minus(body,transistorCenter(old,right));
+ const layout=transistorLayout(d,p),rot=!p.body&&layout?.offset!=null?layout.rot:p.rot;
+ const old=d.ed===2,body=turn(bodyOffset(d,p),4-rot);
+ const right=p.face!==undefined?p.face===1:body[0]>0;
  // Three independent terminals connect to the face shown on the corresponding
  // side of Fig. 11-2. Their physical order never changes when the case moves.
  const sockets=old?(right?[[.97,.27],[.97,1],[.97,1.73]]:[[-.38,.216],[-.38,1],[-.38,1.784]]):
    right?[[.80,.068],[.784,.765],[.80,1.43]]:[[-.946,.099],[-.933,.796],[-.946,1.462]];
- // The base lead can bend by one pitch while E and C stay put.
- shift[0]+=(p.baseOffset||0)/3;
- const pins=localPins(p);
+ const origin=project(d,p.a),local=pt=>turn(minus(pt,origin),4-rot);
+ const pins=contacts(p).map(h=>local(project(d,h)).map(round));
+ const shift=plus(minus(body,transistorCenter(old,right)),minus(local(center(d,p)),[0,1]));
  const legs=sockets.map((pt,i)=>lead(pins[i],plus(pt,shift))).join('');
  const shell=old?at([right?2:0,0],profile('transistor2')):profile(right?'transistorRight3':'transistorLeft3');
- return legs+at(shift,shell);
+ return at(origin,legs+at(shift,shell),rot*90);
 }
 function twoPin(d,p,hit){
  const old=d.ed===2,a=project(d,p.a),b=project(d,p.b),ctr=mid(a,b),angle=pinAngle(d,p);
@@ -358,7 +370,7 @@ function fixedPart(d,p){
  }else if(t==='relay4100')s+=relay4100Art(p,old);
  else if(extraRigid.includes(t)){
   s+=extraFixed(d,p,old);
- }else if(t==='transistor')s+=transistor(d,p);
+ }else if(t==='transistor')return transistor(d,p);
  else if(t==='regulator'&&!old){
   s+=box(-.75,-.88,1.5,3.76,'#797a7a',0,ink,.05)+box(.75,-.88,.26,3.76,'#eeeeea',0,ink,.05);
   for(const [x,y] of localPins(p))s+=pinMark(x,y,false);

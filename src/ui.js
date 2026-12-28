@@ -167,6 +167,7 @@ function cursor(){
  else if(boardSelection)hint=tr('按 R 旋转板件。拖动可移动整组，按住 Alt 可关闭吸附。');
  else if(p&&singleLead(p))hint=tr('拖动圆头调整方向和长度，拖动白点改接，拖动线身整体移动。');
  else if(p?.type==='external')hint=tr('拖动方框可单独移动，双击编辑文字，竖线可换行。');
+ else if(p?.type==='transistor')hint=tr('拖动三个白点可分别改接引脚。');
  else if(p&&movableBody(p))hint=bodyOnly?tr('仅移动主体 · 插孔保持固定，拖动主体可调整引脚长度'):tr('拖动移动整体，按住 ⌥ / Alt 拖动可单独移动主体');
  else if(p)hint=p.type==='wire'?tr('拖动端点改接，拖动中间的圆点弯折，双击折点删除'):p.b?tr('拖动端点调整引脚，拖动标签单独排版，R 旋转'):tr('拖动移动，R 旋转，Esc 取消选择');
  $('hint').innerHTML=icon('info')+hint;
@@ -247,8 +248,10 @@ function properties(p){
   if(isBattery(p))s+='<p class="note">'+batteryMM[t].join(' × ')+' mm'+(t==='aaHolder'?' · AA Ø14.5 × 50.5 mm':'')+'</p>';
   if(t==='aaHolder')s+=row(tr('电池数量'),choices('cells',p.cells,[1,2,3,4].map(n=>[n,n])));
   if(t==='transistor'){
-   s+=row(tr('中脚偏移'),choices('baseOffset',p.baseOffset||0,[[-1,'−1'],[0,'0'],[1,'+1']]));
-   if(kitTerminals(p))s+='<p class="note">'+(p.value.endsWith('2')?'PNP':'NPN')+' · '+tr('平面朝前，按书中封装从左到右为 E、B、C。')+'</p>';
+   const layout=transistorLayout(D,p);
+   if(layout)s+=row(tr('基极偏移'),choices('baseOffset',layout.offset,[[-2,'−2'],[-1,'−1'],[0,'0'],[1,'+1']]));
+   if(layout?.offset==null)s+='<p class="note">'+(layout?tr('自由布局。选择偏移值可将基极移回中线。'):tr('自由布局。发射极和集电极在同一行或列且相距两格时，可设置基极偏移。'))+'</p>';
+   if(/^S?901[23]$/i.test(p.value))s+='<p class="note">'+(p.value.endsWith('2')?'PNP':'NPN')+' · '+tr('平面朝前，按书中封装从左到右为 E、B、C。')+'</p>';
   }
   if(t==='led')s+=row(tr('直径'),choices('mm',p.mm||5,[[3,'3 mm'],[5,'5 mm']]));
   if(kitValues[t]&&t!=='led'){
@@ -300,7 +303,7 @@ function properties(p){
   }else if(movableBody(p)){
    s+=row(tr('拖动范围'),choices('scope',bodyOnly?'body':'all',[['all',tr('整体')],['body',tr('仅主体')]]));
    s+='<p class="note">'+(bodyOnly?tr('拖动时固定插孔，引脚随主体伸缩。'):tr('按住 ⌥ / Alt 拖动可单独移动主体。'))+'</p>';
-   const canReset=p.body||t==='transistor'&&p.baseOffset===-1&&p.side===1;
+   const canReset=p.body||t==='transistor'&&p.side===1&&transistorLayout(D,p)?.offset;
    if(canReset||floatingCases.includes(t))s+='<div class="subtools">'+(floatingCases.includes(t)?'<button data-cmd="side">'+tr('翻到另一侧')+'</button>':'')+(canReset?'<button data-cmd="resetbody">'+tr('复位主体')+'</button>':'')+'</div>';
   }
   if(t!=='text'&&t!=='external')s+=row(tr('标签'),choose('lab',p.lab||'auto',[['auto',tr('跟随画板')],['show',tr('参数')],['ref',tr('位号')],['hide',tr('隐藏')]]));

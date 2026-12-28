@@ -112,6 +112,73 @@ async function run(){
    assert.deepEqual(await outline(),b);
   }
   console.log('OK transistor with recessed base, alignment after moving the body and after flipping it');
+  {
+   const [x,y]=transistor.a;
+   const h=(dx,dy=0)=>[x+dx,y+dy].map(v=>Math.round(v*1000)/1000);
+   const buttons=page.locator('[data-set=baseOffset]');
+   const activeOffset=()=>page.locator('[data-set=baseOffset][aria-pressed=true]').evaluateAll(els=>els.map(el=>+el.dataset.val));
+   const handles=page.locator('#feedback [data-handle^=pin]');
+   assert.equal(await handles.count(),3);
+   for(const [i,letter] of ['E','B','C'].entries()){
+    await handles.nth(i).hover();
+    assert((await $('#position').textContent()).startsWith(letter+' · '));
+   }
+   assert.deepEqual(await activeOffset(),[-1]);
+   let at=h(1,1);
+   for(const value of [0,1,-2,-1]){
+    const end=h(1,-value);
+    await drag(at,end);at=end;
+    assert.deepEqual(await activeOffset(),[value]);
+    assert.equal((await last()).baseOffset,value);
+    assert.deepEqual((await last()).a,transistor.a);
+   }
+   // Off the bisector leaves all four presets unselected. A preset moves B only.
+   await drag(at,h(3,1));
+   assert.deepEqual(await activeOffset(),[]);
+   assert.deepEqual((await last()).legs,[h(3,1),h(2)]);
+   await opt('baseOffset',-2);
+   assert.deepEqual(await last(),{...transistor,baseOffset:-2});
+   await opt('baseOffset',-1);
+   await drag(h(2),h(3));
+   assert.equal(await buttons.count(),0);
+   assert.deepEqual((await last()).legs,[at,h(3)]);
+   await drag(h(0),h(-1));
+   const free=await last();
+   assert.deepEqual(free.a,h(-1));
+   assert.deepEqual(free.legs,[at,h(3)]);
+   assert.equal(await buttons.count(),0); // centered B, but E–C span four pitches
+   assert.equal(free.baseOffset,undefined);
+   await drag(at,h(3));assert.deepEqual(await last(),free);
+   await checkCamera('undo');assert.deepEqual((await last()).a,h(0));
+   await checkCamera('redo');assert.deepEqual(await last(),free);
+   await drag(h(-1),h(0));await drag(h(3),h(2));
+   assert.deepEqual(await last(),transistor);
+   assert.deepEqual(await activeOffset(),[-1]);
+   // Reconnecting a pin must not move a hand-positioned body. Reset uses
+   // the current geometry and never restores old sockets.
+   await opt('scope','body');await drag(h(1,-.25),h(3,-.25));
+   const outline=()=>shell.evaluate(el=>el.getBoundingClientRect().toJSON());
+   const before=await outline();assert((await last()).body);
+   await drag(h(2),h(4,1));
+   const after=await outline();
+   for(const key of ['x','y','width','height'])assert(Math.abs(before[key]-after[key])<.05);
+   await cmd('resetbody');
+   const spread=await last();
+   assert(!spread.body);assert.deepEqual(spread.legs,[at,h(4,1)]);
+   await opt('scope','all');
+   await shot('transistor-pins');
+   const shape=p=>p.legs.map(pt=>pt.map((v,i)=>Math.round((v-p.a[i])*1000)));
+   await press('r');assert.deepEqual(shape(await last()),[[-1000,1000],[-1000,4000]]);
+   await cmd('undo');assert.deepEqual(await last(),spread);
+   await press('ArrowRight');assert.deepEqual((await last()).legs,[h(2,1),h(5,1)]);
+   await cmd('undo');assert.deepEqual(await last(),spread);
+   const copy=await nativeCopy();await nativePaste(copy);
+   const pasted=await last();
+   assert.notEqual(pasted.id,spread.id);
+   assert.deepEqual(shape(pasted),shape(spread));
+   await cmd('undo');assert.deepEqual(await last(),spread);
+  }
+  console.log('OK E/B/C handles, automatic base offsets, free layout, manual body, undo and paste');
   await tile('aaHolder');await drag(syb(48,11),syb(52,11));await opt('cells',2);
   assert.equal((await last()).value,'3V');await opt('cells',4);
   const holder=await last();

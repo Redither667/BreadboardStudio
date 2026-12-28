@@ -255,7 +255,13 @@ function bodyOffset(d,p){
    return v<lo+2.4||v>lo+len-2.4?-q:q;
   });
  }
- if(p.type==='transistor')return turn(transistorCenter(d.ed===2,p.side===1),p.rot);
+ if(p.type==='transistor'){
+  // The bent base moves the three-pin centroid 1/3 pitch off the E–C row.
+  // Sit just over that row. The wider perspective case needs more room
+  // and a small lateral correction to expose both outer lead tips.
+  if(p.baseOffset===-1&&p.side!==1)return turn(d.ed===2?[.27,0]:[1.04,-.26],p.rot);
+  return turn(transistorCenter(d.ed===2,p.side===1),p.rot);
+ }
  if(['encoder','hall','microphone','buzzer'].includes(p.type))return extraBodyOffset(d,p);
  let off=[0,0];
  if(radialTypes.includes(p.type))off=mounting(d,p).body;

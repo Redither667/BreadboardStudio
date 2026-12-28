@@ -25,6 +25,21 @@ module.exports=async function visibleLeads(browser){
     dimensions++;
    }
   }
+  // E and C peek out at the sides. Check the exposed caps, since the
+  // transistor can cover the center of the two outer holes.
+  for(const ed of [2,3])for(const rot of [0,1,2,3]){
+   const d={...blank(),ed};
+   svg.innerHTML=partArt(d,makePart(d,'transistor',[6,6],null,{rot,baseOffset:-1}));
+   const legs=svg.querySelectorAll('path[stroke="white"]');
+   if(legs.length!==3)throw Error('Expected three transistor leads');
+   for(const [i,leg] of Array.from(legs).entries()){
+    const tip=leg.getPointAtLength(0);
+    tip.y+=(i-1)*.07;
+    const near=tip.matrixTransform(leg.getScreenCTM());
+    if(document.elementFromPoint(near.x,near.y)!==leg)hidden.push([ed,'transistor',rot,i]);
+    count++;
+   }
+  }
   const spans=[];
   for(let x=-4;x<=4;x++)for(let y=-4;y<=4;y++)if(x||y)spans.push([x,y]);
   const types=['led','phototransistor','ceramic','electrolytic','resistor','diode','signal','reed','ldr','thermistor','speaker','microphone','buzzer'];

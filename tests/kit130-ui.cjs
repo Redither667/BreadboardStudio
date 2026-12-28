@@ -90,7 +90,28 @@ async function run(){
   await tile('chip','4017');await tap(syb(19,7.5));assert.equal((await last()).count,16);
   assert.equal(await page.locator('.pinlist span').count(),16);
   await tile('transistor','9013');await tap(syb(28,4));await opt('baseOffset',-1);
-  assert.equal((await last()).baseOffset,-1);
+  const transistor=await last();
+  assert.equal(transistor.baseOffset,-1);
+  // The E and C holes share a row. B is one pitch below their midpoint.
+  const shell=$('#drawing [data-part="'+transistor.id+'"]:not([data-label]) > g > g:last-child');
+  for(const ed of [2,3]){
+   await opt('ed',ed);
+   const [x,y]=transistor.a,[left,row]=await pos([x,y]),pitch=(await pos([x+1,y]))[0]-left;
+   const outline=()=>shell.evaluate(el=>el.getBoundingClientRect().toJSON());
+   const b=await outline();
+   if(ed===2){
+    assert(Math.abs((b.x+b.width/2-left)/pitch-1)<.04);
+    assert(Math.abs((b.y-row)/pitch+.67)<.05);
+    assert(Math.abs((b.y+b.height-row)/pitch-.83)<.05);
+   }
+   await opt('scope','body');await drag([x+1,y-.25],[x+3,y-.25]);
+   assert((await last()).body);
+   await cmd('resetbody');assert.deepEqual(await last(),transistor);
+   assert.deepEqual(await outline(),b);
+   await cmd('side');await cmd('resetbody');assert.deepEqual(await last(),transistor);
+   assert.deepEqual(await outline(),b);
+  }
+  console.log('OK transistor with recessed base, alignment after moving the body and after flipping it');
   await tile('aaHolder');await drag(syb(48,11),syb(52,11));await opt('cells',2);
   assert.equal((await last()).value,'3V');await opt('cells',4);
   const holder=await last();

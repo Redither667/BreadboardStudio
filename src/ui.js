@@ -300,7 +300,8 @@ function properties(p){
   }else if(movableBody(p)){
    s+=row(tr('拖动范围'),choices('scope',bodyOnly?'body':'all',[['all',tr('整体')],['body',tr('仅主体')]]));
    s+='<p class="note">'+(bodyOnly?tr('拖动时固定插孔，引脚随主体伸缩。'):tr('按住 ⌥ / Alt 拖动可单独移动主体。'))+'</p>';
-   if(p.body||floatingCases.includes(t))s+='<div class="subtools">'+(floatingCases.includes(t)?'<button data-cmd="side">'+tr('翻到另一侧')+'</button>':'')+(p.body?'<button data-cmd="resetbody">'+tr('复位主体')+'</button>':'')+'</div>';
+   const canReset=p.body||t==='transistor'&&p.baseOffset===-1&&p.side===1;
+   if(canReset||floatingCases.includes(t))s+='<div class="subtools">'+(floatingCases.includes(t)?'<button data-cmd="side">'+tr('翻到另一侧')+'</button>':'')+(canReset?'<button data-cmd="resetbody">'+tr('复位主体')+'</button>':'')+'</div>';
   }
   if(t!=='text'&&t!=='external')s+=row(tr('标签'),choose('lab',p.lab||'auto',[['auto',tr('跟随画板')],['show',tr('参数')],['ref',tr('位号')],['hide',tr('隐藏')]]));
   if(p.offset)s+='<div class="subtools"><button data-cmd="resetlabel">'+tr('重置标签位置')+'</button></div>';

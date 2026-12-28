@@ -453,7 +453,10 @@ function action(cmd){
     p.side=-(p.side||(floatingCases.includes(p.type)||['thermistor','microphone','buzzer'].includes(p.type)?-1:1));
    }
   });break;
-  case 'resetbody':change(()=>delete p.body);break;
+  case 'resetbody':change(()=>{
+   delete p.body;
+   if(p.type==='transistor'&&p.baseOffset===-1)delete p.side;
+  });break;
   case 'resetlabel':change(()=>delete p.offset);break;
   case 'title':editName(tr('图纸名称'),projectTitle(D),t=>change(()=>{D.title=t;D.defaultTitle=false}),64);break;
   case 'open':$('import').click();break;

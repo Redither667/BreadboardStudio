@@ -39,8 +39,8 @@ async function run(){
   }
   console.log('OK transistor instruments, delay relay and flyback comparison');
   await open('dice');
-  const lamps=()=>page.locator('#sim-stage [data-lamp]').evaluateAll(els=>
-   els.map(el=>Number(Number(el.style.getPropertyValue('--led-level'))>.1)).join(''));
+  const levels=()=>page.locator('#sim-stage [data-lamp]').evaluateAll(els=>els.map(el=>Number(el.getAttribute('opacity'))));
+  const lamps=async()=>(await levels()).map(level=>Number(level>.5)).join('');
   assert.equal(await lamps(),'11101111110111');
   const controls=page.locator('#sim-switches [data-sim-toggle]');
   assert.equal(await controls.count(),2);
@@ -49,13 +49,19 @@ async function run(){
   const timer=await page.locator('#sim-part option').evaluateAll(options=>options.find(o=>o.text.includes('555')).value);
   await page.selectOption('#sim-part',timer);
   await click('#sim-run');await click('[data-sim-item="'+id+'"]');
-  await page.waitForTimeout(90);await check();
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('#sim-stage [data-lamp]')).some(el=>{
+   const level=Number(el.getAttribute('opacity'));
+   return level>.4&&level<.7;
+  }));
+  await check();
   assert.equal(await s1.getAttribute('aria-pressed'),'true');
   assert.match(await get('#sim-values'),/4804 Hz/);
   await click('#sim-run');
-  assert((await lamps()).includes('0'),'pause should show individual LED states');
+  assert((await levels()).every(v=>v===.35||v>.9),'pause should show individual LED states');
   await click('#sim-run');
-  await s1.click();await click('#sim-run');
+  await s1.click();
+  assert((await levels()).every(v=>v===.35||v>.9),'opening S1 must clear pulse averages while running');
+  await click('#sim-run');
   assert.equal(await s1.getAttribute('aria-pressed'),'false');
   const stopped=await lamps();await tick(3);assert.equal(await lamps(),stopped);
   await click('#sim-reset');await s2.click();await s1.click();

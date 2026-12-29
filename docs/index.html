@@ -423,7 +423,6 @@ body:not(.simulating) #sim-exit,.simulating #sim-enter{visibility:hidden}
 #sim-data,#sim-params label{min-width:0;overflow-wrap:anywhere}
 #sim-stage .measurable{cursor:pointer}
 #sim-stage .measurable:hover{filter:brightness(1.06)}
-#sim-stage [data-lamp]{filter:brightness(calc(.35 + .86 * var(--led-level,0))) saturate(1.06)}
 #sim-stage [data-knob]{cursor:ew-resize;touch-action:none}
 #sim-stage .switched [data-open],#sim-stage :not(.switched)[data-sim-item] [data-closed]{display:none}
 #sim-stage .burnt{filter:grayscale(1) brightness(.46)!important}
@@ -5049,6 +5048,14 @@ function alarmDemo(){
 const simCap=t=>t==='ceramic'||t==='electrolytic';
 const simDiode=t=>['diode','signal','led'].includes(t);
 const simSwitch=t=>['button','reed','toggle','slider'].includes(t);
+// Relative light output for the drawing only. Keep low currents visible
+// without turning a brief pulse into a continuously bright LED.
+function ledLight(current){
+ if(current<=0)return 0;
+ const knee=5e-6,full=.02;
+ const level=Math.log1p(Math.min(current,full)/knee)/Math.log1p(full/knee);
+ return level*(2-level);
+}
 function simulationExample(key){
  const builtIn=[...basicExamples,...bookExamples].find(e=>e.id===key);
  if(builtIn)return builtIn.create();
@@ -5198,6 +5205,7 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
  sim.reset=()=>{
   sim.maxStep=sim.baseStep;
   sim.time=0;sim.sampleTime=0;sim.events=[];
+  for(const c of sim.leds)c.meanI=c.meanLight=undefined;
   for(const c of components)Object.assign(c,{heat:0,failed:null,chargeV:0,capI:0,closed:!!c.p.bits,
    wiper:.5,region:0,high:false,v:0,i:0,power:0,leak:0});
   for(const c of sim.devices)resetDevice(c);
@@ -5238,10 +5246,10 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
  };
  sim.step=dt=>{
   if(!(dt>0&&Number.isFinite(dt)))throw Error('dt');
-  // Integrate LED current over this sample instead of aliasing a fast
-  // counter to the single pattern present at the end of each screen frame.
+  // Average the rendered light separately from current. The nonlinear
+  // response would otherwise make short pulses look almost fully on.
   const average=sim.clock?.frequency>60;
-  if(average)for(const c of sim.leds)c.meanI=0;
+  if(average)for(const c of sim.leds)c.meanI=c.meanLight=0;
   let left=dt;
   while(left>1e-12){
    let h=Math.min(left,sim.fastFor>0?.000005:sim.maxStep);
@@ -5279,7 +5287,10 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
      }
     }
    }
-   if(average)for(const c of sim.leds)c.meanI+=Math.max(0,c.i)*h/dt;
+   if(average)for(const c of sim.leds)if(c.i>0){
+    c.meanI+=c.i*h/dt;
+    c.meanLight+=ledLight(c.i)*h/dt;
+   }
    sim.time+=h;left-=h;sim.fastFor-=h;
    // Relay, PWM and threshold events can split one audio sample into
    // several solves. Only completed sample periods go to the sound card.
@@ -6525,14 +6536,19 @@ document.addEventListener('paste',e=>{
 // Only the moving layers have two positions. Neither a change of state
 // nor a drag replaces the SVG target under the pointer.
 const controlFaces=(up,down)=>'<g data-open>'+up+'</g><g data-closed>'+down+'</g>';
-function syncLamp(c,current=0){
- // A logarithmic scale keeps 1–2 mA visible while leaving room up to 20 mA.
- // Quantize only the display to suppress solver noise at zero current.
- const knee=5e-6,full=.02;
- const light=c.failed?0:round(Math.log1p(clamp(current,0,full)/knee)/Math.log1p(full/knee));
- if(c.shownLight===light)return;
- c.shownLight=light;
- c.lamp.style.setProperty('--led-level',light);
+const offLens=.35;
+function lampFace(id,art){
+ // Fade the glass over its own black silhouette. Keep transparent cuts,
+ // gradients and highlights in register, including imported SVG profiles.
+ const base=art.replace(/ (fill|stroke)="(?!none")[^"]+"/g,' $1="#000"');
+ return '<g data-lamp-base pointer-events="none">'+base+'</g>'+
+  '<g data-lamp="'+id+'" opacity="'+offLens+'">'+art+'</g>';
+}
+function syncLamp(c,light=0){
+ const opacity=c.failed?offLens:round(offLens+(1-offLens)*light);
+ if(c.shownLight===opacity)return;
+ c.shownLight=opacity;
+ c.lamp.setAttribute('opacity',opacity);
 }
 function livePartArt(d,p,rect){
  const t=p.type,old=d.ed===2;
@@ -6555,7 +6571,7 @@ function livePartArt(d,p,rect){
  if(t==='relay')return mechanism(controlFaces);
  if(t==='relay4100')return local(relay4100Art(p,old,controlFaces));
  // Apply brightness to the original glass only, leaving the leads and + intact.
- if(t==='led')return twoPin(d,p,false,{wrapLens:art=>'<g data-lamp="'+p.id+'">'+art+'</g>'});
+ if(t==='led')return twoPin(d,p,false,{wrapLens:art=>lampFace(p.id,art)});
  if(t==='reed')return controlFaces(twoPin(d,p,false),twoPin(d,p,false,{closed:true}));
  if(t==='dipswitch')return local(extraFixed(d,{...p,bits:0},old,true));
  if(t==='toggle'||t==='pushbutton'){
@@ -6994,15 +7010,12 @@ function enterSimulation(initial='current',preferred=null){
    '<svg viewBox="0 0 280 70" aria-hidden="true">'+[0,1,2,3,4].map(i=>line([4+68*i,7],[4+68*i,63],'#e0eae6',1)).join('')+
    line([4,Y(0)],[276,Y(0)],'#d0e0da',1)+limit+path('M'+points.concat([lastPoint]).join('L'),'none','#137569',2)+dot(...lastPoint,3,'#137569')+'</svg>';
  }
- function render(){
+ function render(average=playing&&sim.clock?.frequency>60){
   const c=currentPart();
   $('sim-clock').textContent=sim.time.toFixed(2)+' s';
   $('sim-amps').textContent=simUnits(sim.source.i,'A');
   for(const item of sim.components){
-   if(item.lamp){
-    const current=playing&&sim.clock?.frequency>60?(item.meanI??item.i):item.i;
-    syncLamp(item,current);
-   }
+   if(item.lamp)syncLamp(item,average&&item.meanLight!=null?item.meanLight:ledLight(item.i));
    if(item.fault)item.fault.style.display=item.failed?'':'none';
    syncMechanism(item);
    (item.lamp||item.element).classList.toggle('burnt',!!item.failed);
@@ -7166,7 +7179,8 @@ function enterSimulation(initial='current',preferred=null){
   }
   $('sim-error').hidden=!error;
   $('sim-data').hidden=$('sim-run').disabled=$('sim-tick').disabled=listen.disabled=!!error;
-  if(!error){render();return}
+  // Immediately show the new contacts, before the next time sample.
+  if(!error){render(false);return}
   for(const c of sim.components){
    syncMechanism(c);
    if(c.lamp)syncLamp(c);

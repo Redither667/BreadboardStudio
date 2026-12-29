@@ -4,6 +4,14 @@
 const simCap=t=>t==='ceramic'||t==='electrolytic';
 const simDiode=t=>['diode','signal','led'].includes(t);
 const simSwitch=t=>['button','reed','toggle','slider'].includes(t);
+// Relative light output for the drawing only. Keep low currents visible
+// without turning a brief pulse into a continuously bright LED.
+function ledLight(current){
+ if(current<=0)return 0;
+ const knee=5e-6,full=.02;
+ const level=Math.log1p(Math.min(current,full)/knee)/Math.log1p(full/knee);
+ return level*(2-level);
+}
 function simulationExample(key){
  const builtIn=[...basicExamples,...bookExamples].find(e=>e.id===key);
  if(builtIn)return builtIn.create();
@@ -153,6 +161,7 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
  sim.reset=()=>{
   sim.maxStep=sim.baseStep;
   sim.time=0;sim.sampleTime=0;sim.events=[];
+  for(const c of sim.leds)c.meanI=c.meanLight=undefined;
   for(const c of components)Object.assign(c,{heat:0,failed:null,chargeV:0,capI:0,closed:!!c.p.bits,
    wiper:.5,region:0,high:false,v:0,i:0,power:0,leak:0});
   for(const c of sim.devices)resetDevice(c);
@@ -193,10 +202,10 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
  };
  sim.step=dt=>{
   if(!(dt>0&&Number.isFinite(dt)))throw Error('dt');
-  // Integrate LED current over this sample instead of aliasing a fast
-  // counter to the single pattern present at the end of each screen frame.
+  // Average the rendered light separately from current. The nonlinear
+  // response would otherwise make short pulses look almost fully on.
   const average=sim.clock?.frequency>60;
-  if(average)for(const c of sim.leds)c.meanI=0;
+  if(average)for(const c of sim.leds)c.meanI=c.meanLight=0;
   let left=dt;
   while(left>1e-12){
    let h=Math.min(left,sim.fastFor>0?.000005:sim.maxStep);
@@ -234,7 +243,10 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
      }
     }
    }
-   if(average)for(const c of sim.leds)c.meanI+=Math.max(0,c.i)*h/dt;
+   if(average)for(const c of sim.leds)if(c.i>0){
+    c.meanI+=c.i*h/dt;
+    c.meanLight+=ledLight(c.i)*h/dt;
+   }
    sim.time+=h;left-=h;sim.fastFor-=h;
    // Relay, PWM and threshold events can split one audio sample into
    // several solves. Only completed sample periods go to the sound card.

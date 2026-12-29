@@ -63,6 +63,8 @@ async function compareArtwork(page,ids){
     const el=root.querySelector('['+selector+'="'+id+'"]:not([data-label])');
     const copy=el.cloneNode(true);
     copy.querySelectorAll(el.classList.contains('switched')?'[data-open]':'[data-closed]').forEach(n=>n.remove());
+    copy.querySelectorAll('[data-lamp-base]').forEach(n=>n.remove());
+    copy.querySelectorAll('[data-lamp]').forEach(n=>n.removeAttribute('opacity'));
     return copy.outerHTML;
    });
    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="960" viewBox="'+view+'">'+root.querySelector('defs').outerHTML+parts.join('')+'</svg>';
@@ -203,10 +205,18 @@ async function run(){
   for(const ed of [2,3])for(const mm of [3,5]){
    const d=lampBoard(ed,mm);
    await load(d);
+   // Simulate a browser that skips SVG filters. Exercise the real playback
+   // loop as well as the immediate redraw when closing and opening a switch.
+   await page.addStyleTag({content:'#sim-stage *{filter:none!important}'});
+   await page.click('#sim-run');
+   await page.waitForFunction(()=>parseFloat(document.querySelector('#sim-clock').textContent)>.05);
    await page.mouse.move(0,0);
    const off=await lampColors(page);
    await page.click('[data-sim-toggle]');
    const on=await lampColors(page);
+   await page.click('[data-sim-toggle]');
+   assert.deepEqual(await lampColors(page),off,'opening the switch must restore every lens');
+   await page.click('#sim-run');
    assert.equal(on.length,9);
    const peak=rgb=>Math.max(...rgb);
    for(let i=0;i<6;i++){
@@ -216,8 +226,7 @@ async function run(){
    }
    const levels=[off[0],on[6],on[7],on[0],on[8]].map(peak);
    assert(levels.slice(1).every((v,i)=>v>levels[i]+5),'brightness progression '+levels);
-   // With simulation CSS omitted, even the lit drawing must pixel-match
-   // the editor. No extra glow, recolored pins or polarity symbols.
+   // Outside the two lens layers, artwork must match the editor exactly.
    const ids=d.items.filter(p=>p.type==='wire'||p.type==='led').map(p=>p.id);
    const result=await compareArtwork(page,ids);
    assert.equal(result.different,0);

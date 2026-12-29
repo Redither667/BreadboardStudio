@@ -415,7 +415,6 @@ body:not(.simulating) #sim-exit,.simulating #sim-enter{visibility:hidden}
 #sim-data,#sim-params label{min-width:0;overflow-wrap:anywhere}
 #sim-stage .measurable{cursor:pointer}
 #sim-stage .measurable:hover{filter:brightness(1.06)}
-#sim-stage [data-lamp]{filter:brightness(calc(.35 + .86 * var(--led-level,0))) saturate(1.06)}
 #sim-stage [data-knob]{cursor:ew-resize;touch-action:none}
 #sim-stage .switched [data-open],#sim-stage :not(.switched)[data-sim-item] [data-closed]{display:none}
 #sim-stage .burnt{filter:grayscale(1) brightness(.46)!important}

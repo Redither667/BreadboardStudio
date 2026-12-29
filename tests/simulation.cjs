@@ -124,6 +124,19 @@ for(const mode of ['ideal','semi']){
  assert(edges.length>=9);
  periods.push(edges[4]-edges[2]);
  assert.equal(s.events.length,0);
+ // At about 685 Hz each light is on for roughly half of each cycle.
+ // Both must look intermediate, even if the final sample is fully on/off.
+ const fast=sample(1);
+ part(fast,'C2').value='0.01μF';
+ const pulsed=makeSimulation(fast,mode);
+ pulsed.step(.01);
+ pulsed.step(4/pulsed.clock.frequency);
+ for(const led of pulsed.leds){
+  assert(led.meanI>.003&&led.meanI<.004);
+  assert(led.meanLight>.43&&led.meanLight<.56);
+ }
+ pulsed.reset();
+ assert(pulsed.leds.every(c=>c.meanLight==null));
 }
 near(periods[0],Math.log(2)*210000*10e-6,.02);
 assert(periods[1]>periods[0]);

@@ -325,15 +325,12 @@ function enterSimulation(initial='current',preferred=null){
    '<svg viewBox="0 0 280 70" aria-hidden="true">'+[0,1,2,3,4].map(i=>line([4+68*i,7],[4+68*i,63],'#e0eae6',1)).join('')+
    line([4,Y(0)],[276,Y(0)],'#d0e0da',1)+limit+path('M'+points.concat([lastPoint]).join('L'),'none','#137569',2)+dot(...lastPoint,3,'#137569')+'</svg>';
  }
- function render(){
+ function render(average=playing&&sim.clock?.frequency>60){
   const c=currentPart();
   $('sim-clock').textContent=sim.time.toFixed(2)+' s';
   $('sim-amps').textContent=simUnits(sim.source.i,'A');
   for(const item of sim.components){
-   if(item.lamp){
-    const current=playing&&sim.clock?.frequency>60?(item.meanI??item.i):item.i;
-    syncLamp(item,current);
-   }
+   if(item.lamp)syncLamp(item,average&&item.meanLight!=null?item.meanLight:ledLight(item.i));
    if(item.fault)item.fault.style.display=item.failed?'':'none';
    syncMechanism(item);
    (item.lamp||item.element).classList.toggle('burnt',!!item.failed);
@@ -497,7 +494,8 @@ function enterSimulation(initial='current',preferred=null){
   }
   $('sim-error').hidden=!error;
   $('sim-data').hidden=$('sim-run').disabled=$('sim-tick').disabled=listen.disabled=!!error;
-  if(!error){render();return}
+  // Immediately show the new contacts, before the next time sample.
+  if(!error){render(false);return}
   for(const c of sim.components){
    syncMechanism(c);
    if(c.lamp)syncLamp(c);

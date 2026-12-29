@@ -2,6 +2,15 @@
 // Only the moving layers have two positions. Neither a change of state
 // nor a drag replaces the SVG target under the pointer.
 const controlFaces=(up,down)=>'<g data-open>'+up+'</g><g data-closed>'+down+'</g>';
+function syncLamp(c,current=0){
+ // A logarithmic scale keeps 1–2 mA visible while leaving room up to 20 mA.
+ // Quantize only the display to suppress solver noise at zero current.
+ const knee=5e-6,full=.02;
+ const light=c.failed?0:round(Math.log1p(clamp(current,0,full)/knee)/Math.log1p(full/knee));
+ if(c.shownLight===light)return;
+ c.shownLight=light;
+ c.lamp.style.setProperty('--led-level',light);
+}
 function livePartArt(d,p,rect){
  const t=p.type,old=d.ed===2;
  const local=s=>at(project(d,p.a),s,p.rot*90);
@@ -22,7 +31,9 @@ function livePartArt(d,p,rect){
  }
  if(t==='relay')return mechanism(controlFaces);
  if(t==='relay4100')return local(relay4100Art(p,old,controlFaces));
- if(t==='reed')return controlFaces(twoPin(d,p,false),twoPin(d,p,false,true));
+ // Apply brightness to the original glass only, leaving the leads and + intact.
+ if(t==='led')return twoPin(d,p,false,{wrapLens:art=>'<g data-lamp="'+p.id+'">'+art+'</g>'});
+ if(t==='reed')return controlFaces(twoPin(d,p,false),twoPin(d,p,false,{closed:true}));
  if(t==='dipswitch')return local(extraFixed(d,{...p,bits:0},old,true));
  if(t==='toggle'||t==='pushbutton'){
   const face=bits=>extraFixed(d,{...p,bits},old);

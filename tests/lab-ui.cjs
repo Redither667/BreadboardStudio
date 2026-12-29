@@ -39,7 +39,8 @@ async function run(){
   }
   console.log('OK transistor instruments, delay relay and flyback comparison');
   await open('dice');
-  const lamps=()=>page.locator('#sim-stage [data-lamp]').evaluateAll(els=>els.map(el=>+(+el.style.opacity>.1)).join(''));
+  const lamps=()=>page.locator('#sim-stage [data-lamp]').evaluateAll(els=>
+   els.map(el=>Number(Number(el.style.getPropertyValue('--led-level'))>.1)).join(''));
   assert.equal(await lamps(),'11101111110111');
   const controls=page.locator('#sim-switches [data-sim-toggle]');
   assert.equal(await controls.count(),2);
@@ -51,6 +52,9 @@ async function run(){
   await page.waitForTimeout(90);await check();
   assert.equal(await s1.getAttribute('aria-pressed'),'true');
   assert.match(await get('#sim-values'),/4804 Hz/);
+  await click('#sim-run');
+  assert((await lamps()).includes('0'),'pause should show individual LED states');
+  await click('#sim-run');
   await s1.click();await click('#sim-run');
   assert.equal(await s1.getAttribute('aria-pressed'),'false');
   const stopped=await lamps();await tick(3);assert.equal(await lamps(),stopped);

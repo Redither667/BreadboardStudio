@@ -191,19 +191,19 @@ function phototransistor(d,p,r,angle){
  const shell=old?lens:dot(-.08,.12,1,'#91a9bb',ink,.06)+group('scale(1.22)',lens);
  return leads+at(body,shell,-angle)+at(mark,dot(0,0,.32,'white',ink,.04)+lettering(0,0,'C',.47,ink,'middle',700),-angle);
 }
-function led(d,p,r,angle){
+function led(d,p,r,angle,wrapLens=s=>s){
  const {body,bent,leads,side}=mounting(d,p,r,angle);
  const factor=p.mm===3?(d.ed===2?.78:.53):1;
  const lens=s=>factor===1?s:group('scale('+factor+')',s);
+ const shell=wrapLens(profile('led'+d.ed,p.color));
  if(d.ed===2){
   // The highlight stays at the upper left when the contacts are swapped.
-  const dome=profile('led2',p.color);
-  return leads+at(body,lens(dome),(localArtwork()?.led2?61.9:0)-angle)+
+  return leads+at(body,lens(shell),(localArtwork()?.led2?61.9:0)-angle)+
    at(plus(body,[-.37*factor,bent?-side*.09:0]),path('M-.18 0H.18M0 -.18V.18','none','#0e0f0e',.075,'butt'),-angle);
  }
  const dir=-Math.sin(angle*Math.PI/180)*side<-.03?-1:1;
  const tilt=Math.abs(Math.sin(angle*Math.PI/180))>.7?dir*25:0;
- const dome=at(body,lens(group('scale('+dir+' 1)',profile('led3',p.color))),tilt-angle);
+ const dome=at(body,lens(group('scale('+dir+' 1)',shell)),tilt-angle);
  const inset=Math.min(.90,Math.max(0,Math.abs(body[1])-.57));
  // When the body extends past the cathode, the longer lead enters
  // from below the rim. Keep the + on that lead, clear of the other leg.
@@ -302,7 +302,7 @@ function transistor(d,p){
  const shell=old?at([right?2:0,0],profile('transistor2')):profile(right?'transistorRight3':'transistorLeft3');
  return at(origin,legs+at(shift,shell),rot*90);
 }
-function twoPin(d,p,hit,closed=false){
+function twoPin(d,p,hit,{closed=false,wrapLens}={}){
  const old=d.ed===2,a=project(d,p.a),b=project(d,p.b),ctr=mid(a,b),angle=pinAngle(d,p);
  const t=p.type,r=dist(a,b)/2, left=[-r,0],right=[r,0],side=p.side||1;
  if(t==='wire')return cable(wirePoints(d,p),colorMap[p.color],hit);
@@ -311,7 +311,7 @@ function twoPin(d,p,hit,closed=false){
  let s=hit&&!p.body?line(left,right,'transparent',.68):'';
  if(radialTypes.includes(t)){
   const draw=t==='led'?led:t==='phototransistor'?phototransistor:capacitor;
-  return at(ctr,s+draw(d,p,r,angle),angle);
+  return at(ctr,s+draw(d,p,r,angle,wrapLens),angle);
  }
  const body=orient(bodyOffset(d,p),-angle);
  const join=(len,h=0)=>{

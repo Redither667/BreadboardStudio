@@ -423,6 +423,7 @@ body:not(.simulating) #sim-exit,.simulating #sim-enter{visibility:hidden}
 #sim-data,#sim-params label{min-width:0;overflow-wrap:anywhere}
 #sim-stage .measurable{cursor:pointer}
 #sim-stage .measurable:hover{filter:brightness(1.06)}
+#sim-stage [data-lamp]{filter:brightness(calc(.35 + .86 * var(--led-level,0))) saturate(1.06)}
 #sim-stage [data-knob]{cursor:ew-resize;touch-action:none}
 #sim-stage .switched [data-open],#sim-stage :not(.switched)[data-sim-item] [data-closed]{display:none}
 #sim-stage .burnt{filter:grayscale(1) brightness(.46)!important}
@@ -3223,19 +3224,19 @@ function phototransistor(d,p,r,angle){
  const shell=old?lens:dot(-.08,.12,1,'#91a9bb',ink,.06)+group('scale(1.22)',lens);
  return leads+at(body,shell,-angle)+at(mark,dot(0,0,.32,'white',ink,.04)+lettering(0,0,'C',.47,ink,'middle',700),-angle);
 }
-function led(d,p,r,angle){
+function led(d,p,r,angle,wrapLens=s=>s){
  const {body,bent,leads,side}=mounting(d,p,r,angle);
  const factor=p.mm===3?(d.ed===2?.78:.53):1;
  const lens=s=>factor===1?s:group('scale('+factor+')',s);
+ const shell=wrapLens(profile('led'+d.ed,p.color));
  if(d.ed===2){
   // The highlight stays at the upper left when the contacts are swapped.
-  const dome=profile('led2',p.color);
-  return leads+at(body,lens(dome),(localArtwork()?.led2?61.9:0)-angle)+
+  return leads+at(body,lens(shell),(localArtwork()?.led2?61.9:0)-angle)+
    at(plus(body,[-.37*factor,bent?-side*.09:0]),path('M-.18 0H.18M0 -.18V.18','none','#0e0f0e',.075,'butt'),-angle);
  }
  const dir=-Math.sin(angle*Math.PI/180)*side<-.03?-1:1;
  const tilt=Math.abs(Math.sin(angle*Math.PI/180))>.7?dir*25:0;
- const dome=at(body,lens(group('scale('+dir+' 1)',profile('led3',p.color))),tilt-angle);
+ const dome=at(body,lens(group('scale('+dir+' 1)',shell)),tilt-angle);
  const inset=Math.min(.90,Math.max(0,Math.abs(body[1])-.57));
  // When the body extends past the cathode, the longer lead enters
  // from below the rim. Keep the + on that lead, clear of the other leg.
@@ -3334,7 +3335,7 @@ function transistor(d,p){
  const shell=old?at([right?2:0,0],profile('transistor2')):profile(right?'transistorRight3':'transistorLeft3');
  return at(origin,legs+at(shift,shell),rot*90);
 }
-function twoPin(d,p,hit,closed=false){
+function twoPin(d,p,hit,{closed=false,wrapLens}={}){
  const old=d.ed===2,a=project(d,p.a),b=project(d,p.b),ctr=mid(a,b),angle=pinAngle(d,p);
  const t=p.type,r=dist(a,b)/2, left=[-r,0],right=[r,0],side=p.side||1;
  if(t==='wire')return cable(wirePoints(d,p),colorMap[p.color],hit);
@@ -3343,7 +3344,7 @@ function twoPin(d,p,hit,closed=false){
  let s=hit&&!p.body?line(left,right,'transparent',.68):'';
  if(radialTypes.includes(t)){
   const draw=t==='led'?led:t==='phototransistor'?phototransistor:capacitor;
-  return at(ctr,s+draw(d,p,r,angle),angle);
+  return at(ctr,s+draw(d,p,r,angle,wrapLens),angle);
  }
  const body=orient(bodyOffset(d,p),-angle);
  const join=(len,h=0)=>{
@@ -6524,6 +6525,15 @@ document.addEventListener('paste',e=>{
 // Only the moving layers have two positions. Neither a change of state
 // nor a drag replaces the SVG target under the pointer.
 const controlFaces=(up,down)=>'<g data-open>'+up+'</g><g data-closed>'+down+'</g>';
+function syncLamp(c,current=0){
+ // A logarithmic scale keeps 1–2 mA visible while leaving room up to 20 mA.
+ // Quantize only the display to suppress solver noise at zero current.
+ const knee=5e-6,full=.02;
+ const light=c.failed?0:round(Math.log1p(clamp(current,0,full)/knee)/Math.log1p(full/knee));
+ if(c.shownLight===light)return;
+ c.shownLight=light;
+ c.lamp.style.setProperty('--led-level',light);
+}
 function livePartArt(d,p,rect){
  const t=p.type,old=d.ed===2;
  const local=s=>at(project(d,p.a),s,p.rot*90);
@@ -6544,7 +6554,9 @@ function livePartArt(d,p,rect){
  }
  if(t==='relay')return mechanism(controlFaces);
  if(t==='relay4100')return local(relay4100Art(p,old,controlFaces));
- if(t==='reed')return controlFaces(twoPin(d,p,false),twoPin(d,p,false,true));
+ // Apply brightness to the original glass only, leaving the leads and + intact.
+ if(t==='led')return twoPin(d,p,false,{wrapLens:art=>'<g data-lamp="'+p.id+'">'+art+'</g>'});
+ if(t==='reed')return controlFaces(twoPin(d,p,false),twoPin(d,p,false,{closed:true}));
  if(t==='dipswitch')return local(extraFixed(d,{...p,bits:0},old,true));
  if(t==='toggle'||t==='pushbutton'){
   const face=bits=>extraFixed(d,{...p,bits},old);
@@ -6691,12 +6703,10 @@ function simPicture(drawing){
   if(p.type==='display')marks+=litSegments(d,p);
   if(simSwitch(p.type)||p.type==='led'||Object.keys(simDefaults(p)).length){
    marks+=at(pos,'<g data-fault="'+p.id+'" style="display:none">'+dot(0,0,.62,'#b43d24','white',.09)+
-    path('M-.23 -.23L.23 .23M-.23 .23L.23 -.23','none','white',.14)+'</g>'+
-    (p.type==='led'?'<g data-lamp="'+p.id+'" style="opacity:0">'+dot(0,0,1.4,'url(#bb-lit)')+'</g>':''));
+    path('M-.23 -.23L.23 .23M-.23 .23L.23 -.23','none','white',.14)+'</g>');
   }
  }
- const glow='<radialGradient id="bb-lit"><stop stop-color="#fff8ad"/><stop offset=".46" stop-color="#ffe86e" stop-opacity=".52"/><stop offset="1" stop-color="#ffb129" stop-opacity="0"/></radialGradient>';
- return namespaced(definitions(s)+'<defs>'+glow+'</defs>'+s+'<g pointer-events="none">'+
+ return namespaced(definitions(s)+s+'<g pointer-events="none">'+
    '<rect id="sim-outline" rx=".26" fill="none" stroke="#007863" stroke-width="1.5" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'+
    labels+marks+'</g>','sim');
 }
@@ -6818,7 +6828,8 @@ function enterSimulation(initial='current',preferred=null){
   $('sim-run').disabled=$('sim-tick').disabled=true;
   $('sim-data').hidden=true;
   $('sim-switches').replaceChildren();
-  for(const el of stage.querySelectorAll('[data-lamp],[data-segment]'))el.style.opacity=0;
+  for(const c of sim?.leds||[])if(c.lamp)syncLamp(c);
+  for(const el of stage.querySelectorAll('[data-segment]'))el.style.opacity=0;
   listen.hidden=true;
   sim=null;
  }
@@ -6878,7 +6889,7 @@ function enterSimulation(initial='current',preferred=null){
    c.element=elements.get(c.p.id);
    if(c.type==='trimmer')c.dial=c.element.querySelector('[data-dial]');
    if(c.type==='dipswitch')c.levers=c.element.querySelectorAll('[data-lever] rect');
-   c.lamp=stage.querySelector('[data-lamp="'+c.p.id+'"]');
+   if(c.type==='led')c.lamp=c.element.querySelector('[data-lamp]');
    c.fault=stage.querySelector('[data-fault="'+c.p.id+'"]');
    if(c.type==='display')c.lights=stage.querySelectorAll('[data-segment="'+c.p.id+'"]');
    c.element.classList.add('measurable');
@@ -6990,13 +7001,11 @@ function enterSimulation(initial='current',preferred=null){
   for(const item of sim.components){
    if(item.lamp){
     const current=playing&&sim.clock?.frequency>60?(item.meanI??item.i):item.i;
-    const light=Math.min(1,Math.sqrt(Math.max(0,current)/.02));
-    item.lamp.style.opacity=light;
-    item.element.style.filter=light?'brightness('+(1+light*.42)+')':'brightness(.45)';
+    syncLamp(item,current);
    }
    if(item.fault)item.fault.style.display=item.failed?'':'none';
    syncMechanism(item);
-   item.element.classList.toggle('burnt',!!item.failed);
+   (item.lamp||item.element).classList.toggle('burnt',!!item.failed);
    item.lights?.forEach((el,i)=>el.style.display=item.segments&(1<<i)?'':'none');
   }
   const value=(key,v)=>'<div><span>'+tr(key)+'</span><b>'+v+'</b></div>';
@@ -7112,7 +7121,11 @@ function enterSimulation(initial='current',preferred=null){
    else changes.delete(selected);
    start();return;
   }
-  if(b.id==='sim-run')playback(!playing);
+  if(b.id==='sim-run'){
+   playback(!playing);
+   // Pause freezes the actual LED states at this instant.
+   if(!playing)render();
+  }
   if(b.id==='sim-tick'){playback(false);advance(20)}
   if(b.dataset.simToggle){
    const c=sim.components.find(c=>c.p.id===+b.dataset.simToggle);
@@ -7156,7 +7169,7 @@ function enterSimulation(initial='current',preferred=null){
   if(!error){render();return}
   for(const c of sim.components){
    syncMechanism(c);
-   if(c.lamp)c.lamp.style.opacity=0;
+   if(c.lamp)syncLamp(c);
    if(c.lights)c.lights.forEach(el=>el.style.display='none');
   }
  }

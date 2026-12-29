@@ -16,6 +16,43 @@ function controlDemo(ed){
  ])d.items.push(makePart(d,type,a,b||null,{}));
  return d;
 }
+// One switch controls six colors at 1–2 mA, plus three more red LEDs
+// spanning the dim end of the range and a normal 15 mA drive.
+function lampBoard(ed,mm){
+ const d=simulationExample('led');
+ d.ed=ed;d.rows=30;d.labels='hide';d.items.splice(2);
+ d.items[0].a=[0,0];
+ const add=(t,a,b,props)=>d.items.push(makePart(d,t,a,b,props));
+ add('button',[2,0]);add('wire',[0,2],[-4,2],{color:'red'});
+ const branches=['red','green','blue','yellow','orange','purple'].map(color=>[color,'3.9K']);
+ branches.push(['red','390K'],['red','39K'],['red','470']);
+ for(const [index,[color,value]] of branches.entries()){
+  const y=3*(index+1);
+  add('resistor',[-4,y],[2,y],{value});
+  add('led',[4,y],[7,y],{mm,color,body:[.2,0]});
+  add('wire',[9,y],[15,y],{color:'blue'});
+ }
+ return d;
+}
+async function lampColors(page){
+ const image=await page.screenshot();
+ return page.evaluate(async png=>{
+  const img=new Image();
+  img.src='data:image/png;base64,'+png;
+  await img.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=img.width;canvas.height=img.height;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(img,0,0);
+  return Array.from(document.querySelectorAll('#sim-stage [data-lamp]'),el=>{
+   const {e:x,f:y}=el.getScreenCTM();
+   const pixels=ctx.getImageData(Math.round(x)-2,Math.round(y)-2,5,5).data;
+   const rgb=[0,0,0];
+   for(let i=0;i<pixels.length;i+=4)for(let j=0;j<3;j++)rgb[j]+=pixels[i+j]/25;
+   return rgb.map(Math.round);
+  });
+ },image.toString('base64'));
+}
 async function compareArtwork(page,ids){
  // Both renderers share coordinates. Compare only the actual parts, with
  // the same viewport and resolution, omitting editor tools and meter marks.
@@ -163,6 +200,29 @@ async function run(){
    }
   }
   console.log('OK editor-simulation pixel parity, four orientations, saved positions and button centres');
+  for(const ed of [2,3])for(const mm of [3,5]){
+   const d=lampBoard(ed,mm);
+   await load(d);
+   await page.mouse.move(0,0);
+   const off=await lampColors(page);
+   await page.click('[data-sim-toggle]');
+   const on=await lampColors(page);
+   assert.equal(on.length,9);
+   const peak=rgb=>Math.max(...rgb);
+   for(let i=0;i<6;i++){
+    assert(peak(off[i])>50&&peak(off[i])-Math.min(...off[i])>15,'off lens lost its tint');
+    for(let j=0;j<i;j++)assert(Math.hypot(...off[i].map((v,k)=>v-off[j][k]))>12,'indistinct colors');
+    assert(peak(on[i])>2*peak(off[i]),'low-current LED lacks contrast');
+   }
+   const levels=[off[0],on[6],on[7],on[0],on[8]].map(peak);
+   assert(levels.slice(1).every((v,i)=>v>levels[i]+5),'brightness progression '+levels);
+   // With simulation CSS omitted, even the lit drawing must pixel-match
+   // the editor. No extra glow, recolored pins or polarity symbols.
+   const ids=d.items.filter(p=>p.type==='wire'||p.type==='led').map(p=>p.id);
+   const result=await compareArtwork(page,ids);
+   assert.equal(result.different,0);
+  }
+  console.log('OK six LED tints, contrast and brightness progression in both sizes and editions');
   const d=controlDemo(3);d.items.splice(3);
   for(const [a,b] of [[[-4,3],[0,3]],[[15,4],[0,4]]])d.items.push(makePart(d,'wire',a,b));
   await load(d);

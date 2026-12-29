@@ -34,12 +34,10 @@ function simPicture(drawing){
   if(p.type==='display')marks+=litSegments(d,p);
   if(simSwitch(p.type)||p.type==='led'||Object.keys(simDefaults(p)).length){
    marks+=at(pos,'<g data-fault="'+p.id+'" style="display:none">'+dot(0,0,.62,'#b43d24','white',.09)+
-    path('M-.23 -.23L.23 .23M-.23 .23L.23 -.23','none','white',.14)+'</g>'+
-    (p.type==='led'?'<g data-lamp="'+p.id+'" style="opacity:0">'+dot(0,0,1.4,'url(#bb-lit)')+'</g>':''));
+    path('M-.23 -.23L.23 .23M-.23 .23L.23 -.23','none','white',.14)+'</g>');
   }
  }
- const glow='<radialGradient id="bb-lit"><stop stop-color="#fff8ad"/><stop offset=".46" stop-color="#ffe86e" stop-opacity=".52"/><stop offset="1" stop-color="#ffb129" stop-opacity="0"/></radialGradient>';
- return namespaced(definitions(s)+'<defs>'+glow+'</defs>'+s+'<g pointer-events="none">'+
+ return namespaced(definitions(s)+s+'<g pointer-events="none">'+
    '<rect id="sim-outline" rx=".26" fill="none" stroke="#007863" stroke-width="1.5" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'+
    labels+marks+'</g>','sim');
 }
@@ -161,7 +159,8 @@ function enterSimulation(initial='current',preferred=null){
   $('sim-run').disabled=$('sim-tick').disabled=true;
   $('sim-data').hidden=true;
   $('sim-switches').replaceChildren();
-  for(const el of stage.querySelectorAll('[data-lamp],[data-segment]'))el.style.opacity=0;
+  for(const c of sim?.leds||[])if(c.lamp)syncLamp(c);
+  for(const el of stage.querySelectorAll('[data-segment]'))el.style.opacity=0;
   listen.hidden=true;
   sim=null;
  }
@@ -221,7 +220,7 @@ function enterSimulation(initial='current',preferred=null){
    c.element=elements.get(c.p.id);
    if(c.type==='trimmer')c.dial=c.element.querySelector('[data-dial]');
    if(c.type==='dipswitch')c.levers=c.element.querySelectorAll('[data-lever] rect');
-   c.lamp=stage.querySelector('[data-lamp="'+c.p.id+'"]');
+   if(c.type==='led')c.lamp=c.element.querySelector('[data-lamp]');
    c.fault=stage.querySelector('[data-fault="'+c.p.id+'"]');
    if(c.type==='display')c.lights=stage.querySelectorAll('[data-segment="'+c.p.id+'"]');
    c.element.classList.add('measurable');
@@ -333,13 +332,11 @@ function enterSimulation(initial='current',preferred=null){
   for(const item of sim.components){
    if(item.lamp){
     const current=playing&&sim.clock?.frequency>60?(item.meanI??item.i):item.i;
-    const light=Math.min(1,Math.sqrt(Math.max(0,current)/.02));
-    item.lamp.style.opacity=light;
-    item.element.style.filter=light?'brightness('+(1+light*.42)+')':'brightness(.45)';
+    syncLamp(item,current);
    }
    if(item.fault)item.fault.style.display=item.failed?'':'none';
    syncMechanism(item);
-   item.element.classList.toggle('burnt',!!item.failed);
+   (item.lamp||item.element).classList.toggle('burnt',!!item.failed);
    item.lights?.forEach((el,i)=>el.style.display=item.segments&(1<<i)?'':'none');
   }
   const value=(key,v)=>'<div><span>'+tr(key)+'</span><b>'+v+'</b></div>';
@@ -455,7 +452,11 @@ function enterSimulation(initial='current',preferred=null){
    else changes.delete(selected);
    start();return;
   }
-  if(b.id==='sim-run')playback(!playing);
+  if(b.id==='sim-run'){
+   playback(!playing);
+   // Pause freezes the actual LED states at this instant.
+   if(!playing)render();
+  }
   if(b.id==='sim-tick'){playback(false);advance(20)}
   if(b.dataset.simToggle){
    const c=sim.components.find(c=>c.p.id===+b.dataset.simToggle);
@@ -499,7 +500,7 @@ function enterSimulation(initial='current',preferred=null){
   if(!error){render();return}
   for(const c of sim.components){
    syncMechanism(c);
-   if(c.lamp)c.lamp.style.opacity=0;
+   if(c.lamp)syncLamp(c);
    if(c.lights)c.lights.forEach(el=>el.style.display='none');
   }
  }

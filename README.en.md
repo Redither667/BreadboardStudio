@@ -10,7 +10,7 @@ The editor starts in the first supported browser language. Switch between Englis
 
 ## Circuit simulation
 
-Select **Simulate** below the canvas to run your drawing or try a separate experiment on the same canvas. The entire circuit fits in view when you enter simulation or switch circuits. Drag to pan, use the mouse wheel or pinch on a trackpad to zoom, and press **0** to fit the circuit again. Resetting or changing modes keeps your current view. **Exit simulation** restores your editing view.
+Select **Simulate** in the upper right to run your drawing or try a separate experiment on the same canvas. The entire circuit fits in view when you enter simulation or switch circuits. Drag to pan, use the mouse wheel or pinch on a trackpad to zoom, and press **0** to fit the circuit again. Resetting or changing modes keeps your current view. The same button changes to **Exit simulation**. Select it again to restore your editing view.
 
 Use the left panel to adjust switches, knobs and sensors. Click a part to see its readings, the last eight seconds of data and its parameters on the right. On narrow screens, open the panels with **Controls** and **Details** at the top. Drag a trimmer horizontally to move the wiper. At 0% it contacts pin 2 and at 100% it contacts pin 3. Click switches, buttons and individual DIP levers on the board. Both illustration styles show their current state. You can pause, change speed or advance by 0.1 s. Changing modes or parameters resets charge, damage and switches.
 

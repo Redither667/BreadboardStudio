@@ -232,7 +232,7 @@ dialog .guide{margin-top:15px;display:grid;grid-template-columns:114px 1fr;gap:1
 @media(max-width:1100px){:root{--left:192px;--right:239px}.block{padding:16px 13px}#tiles{padding:0 11px 10px}.grid{gap:6px}.tile{height:75px}.tile svg{width:69px;height:39px}#tools{gap:0}#tools .sep{margin:0 4px}#saved{display:none}.background-options button{padding:0 5px}.bar{padding:4px}header{gap:12px}}
 @media(max-width:930px){#tools .optional{display:none}#tools .iconbtn{width:31px}#views button{padding:0 10px}nav button:not(.primary) span{display:none}#stats{display:none}}
 @media(max-width:830px){:root{--left:218px;--right:260px}main{display:block}#workspace{height:100%;width:100%}aside{display:none;position:absolute;top:0;bottom:0;box-shadow:0 0 20px #2436321c}#library{left:0;width:var(--left)}#settings{right:0;width:var(--right)}aside.visible,.closeSide,#tools .openSide{display:flex}header{padding:0 12px}#nameBtn{padding:0}#name{max-width:32vw}#position{display:none}#hint{font-size:11px}footer{padding:0 9px}#hint svg{display:none}}
-@media(max-width:570px){body{grid-template-rows:54px 1fr 32px}.brand h1,.document:before,#nameBtn svg{display:none}.brand svg{width:30px}nav{gap:0}nav button{width:32px;padding:0}nav button.primary{width:auto;gap:4px;font-size:12px;padding:0 9px;margin-left:5px;height:33px}nav .primary i:last-child{display:none}#nameBtn{font-size:13px}#tools .smallhide,#tools .sep{display:none}#tools .iconbtn{width:29px}#tools #scaleBtn{min-width:39px}#tools{top:12px}#views{bottom:11px}footer{gap:4px}#hint{display:block;text-overflow:ellipsis}}
+@media(max-width:570px){body{grid-template-rows:54px 1fr 32px}#nameBtn svg{display:none}#nameBtn{font-size:13px}#tools .smallhide,#tools .sep{display:none}#tools .iconbtn{width:29px}#tools #scaleBtn{min-width:39px}#tools{top:12px}#views{bottom:11px}footer{gap:4px}#hint{display:block;text-overflow:ellipsis}}
 @media(max-height:760px){.block{padding-top:13px;padding-bottom:14px}.row{margin-top:9px}.tile{height:70px}.tile svg{height:39px}.block .head{margin-bottom:10px}.edition svg{height:55px}#tools{top:10px}#views{bottom:10px}}
 @media print{body,main,#workspace,#stage{display:block!important;overflow:visible!important;background:#fff;position:static;width:100%;height:auto}header,aside,footer,.bar,#toast,#feedback,#floating{display:none!important}#sheet{position:static!important;width:100%!important;height:auto!important;max-height:94vh;box-shadow:none;background:none!important}}
 .language{position:relative;display:flex;align-items:center;margin-right:8px}
@@ -250,15 +250,25 @@ dialog .guide{margin-top:15px;display:grid;grid-template-columns:114px 1fr;gap:1
 :lang(en) .template span{min-height:32px}
 :lang(en) .background-options button{font-size:11px;padding:0 4px;gap:4px}
 @media(min-width:1101px){:root:lang(en){--right:282px}}
-@media(max-width:1160px){#saved{display:none}header{gap:12px;padding:0 10px}}
-@media(max-width:970px){.language{margin-right:0}nav button:not(.primary) span{display:none}}
-@media(max-width:680px){.brand h1,.document:before{display:none}header{gap:6px}#language{font-size:12px}}
-@media(max-width:490px){.language svg{display:none}#language{padding:0 18px 0 6px;background-position:right 3px center}nav .primary{margin-left:1px}#nameBtn{padding:0;gap:0}#name{max-width:22vw}}
-@media(max-width:380px){.brand{display:none}#tools .iconbtn{width:25px}#views button{padding:0 7px}}
+@media(max-width:1280px){#saved{display:none}header{gap:12px;padding:0 10px}}
+@media(max-width:1110px){.language{margin-right:0}nav button:not(.primary) span{display:none}}
+@media(max-width:960px){.brand h1,.document:before{display:none}header{gap:6px}#language{font-size:12px}}
+@media(max-width:760px){
+ nav{gap:0}
+ nav button{width:32px;padding:0}
+ nav button.primary{width:auto;gap:4px;font-size:12px;padding:0 9px;margin-left:5px;height:33px}
+ nav .primary i:last-child{display:none}
+}
+@media(max-width:620px){.brand{display:none}}
+@media(max-width:550px){
+ #language{width:33px;padding:0;color:transparent;background:none;border:0}
+ #language option{color:var(--text)}
+}
+@media(max-width:380px){#tools .iconbtn{width:25px}#views button{padding:0 7px}}
 body{grid-template-columns:minmax(0,1fr)}
 header,main,footer,#hint,.document,#nameBtn{min-width:0}
-@media(max-width:490px){header{padding:0 8px}.document{gap:0}#name{max-width:100%}#nameBtn{width:100%;justify-content:flex-start}#tools{gap:1px}}
-@media(max-width:350px){nav button.primary{font-size:0;gap:0;padding:0 8px}nav button{width:30px}}
+@media(max-width:490px){header{padding:0 8px}.document{gap:0}#name{max-width:100%}#nameBtn{width:100%;justify-content:flex-start}#tools{gap:1px}nav button.primary{font-size:0;gap:0;padding:0 8px;margin-left:1px}}
+@media(max-width:350px){header{gap:3px}nav button{width:30px}}
 
 /* Read-only previews, independent of the editing canvas. */
 nav .examples-btn{background:#eff8f5;border:1px solid #cce4db;color:var(--green);font-weight:550;margin-right:5px}
@@ -299,14 +309,20 @@ dialog:has(.gallery){width:min(910px,96vw);padding:18px 20px 20px;max-height:95d
  #galleryCaption{min-height:0}
  #galleryCaption p{font-size:12px;line-height:1.45}
 }
-@media(max-width:570px){
+@media(max-width:760px){
  nav button.examples-btn{font-size:12px;width:auto;padding:0 6px;height:32px;margin-right:2px}
- nav .examples-btn i,#galleryEdit span:first-child{display:none}
+ nav .examples-btn i{display:none}
+}
+@media(max-width:570px){
+ #galleryEdit span:first-child{display:none}
  #galleryEdit span:nth-child(2){display:inline}
  #galleryEdit{padding:0 9px;height:33px}
  .gallery-actions .seg button{font-size:12px;padding:0 8px}
 }
-@media(max-width:430px){.brand{display:none}}
+@media(max-width:400px){
+ nav button.examples-btn{width:32px;gap:0;font-size:0}
+ nav .examples-btn i{display:inline-flex}
+}
 
 /* Board palette and mechanical seams */
 #addBoard{flex-shrink:0;margin:10px 15px 0;background:#eff8f5;border:1px solid #cce4db;color:var(--green);font-weight:550;justify-content:flex-start;font-size:13px}
@@ -359,9 +375,13 @@ dialog:has(.gallery){width:min(910px,96vw);padding:18px 20px 20px;max-height:95d
  .clip-tools{display:flex;justify-content:space-evenly}
  #inspector>.clip-tools{margin:12px}
 }
-/* Simulation shares the drawing renderer but has its own controls and history. */
-#views button[data-cmd=simulate]{background:var(--mint);color:var(--green);font-weight:600}
-#views button[data-cmd=simulate]:hover{background:#c9eae0}
+/* Both actions occupy one grid cell so the button keeps its size in every language. */
+#sim-toggle{display:grid;flex:none;height:37px;font-size:13px;font-weight:600;color:var(--green);background:var(--mint);border:1px solid transparent}
+#sim-toggle:hover{background:#c9eae0}
+#sim-toggle span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:7px}
+body:not(.simulating) #sim-exit,.simulating #sim-enter{visibility:hidden}
+.simulating #sim-toggle{color:#405756;border-color:#dbe1e1;background:white}
+.simulating #sim-toggle:hover{color:var(--green);border-color:#98bab1;background:var(--light)}
 @media(max-width:1080px){#views button{padding:0 9px;gap:5px}}
 @media(max-width:480px){#views button{padding:0 8px;font-size:12px}}
 @media(max-width:375px){#views button{padding:0 6px;gap:4px}#views svg{display:none}}
@@ -377,8 +397,6 @@ dialog:has(.gallery){width:min(910px,96vw);padding:18px 20px 20px;max-height:95d
 #sim-head h2{border-left:1px solid var(--border);padding-left:20px;color:var(--green);white-space:nowrap}
 #sim-source{flex:1;max-width:350px;height:35px;text-overflow:ellipsis}
 #sim-edit{font-size:13px;color:var(--green);background:var(--mint);font-weight:550}
-#sim-exit{margin-left:auto;color:#405756}
-#sim-exit:hover{color:var(--green);border-color:#98bab1}
 .simulator #stage{cursor:grab}
 .simulator #library .head{display:flex;padding:0}
 .simulator .block{padding:17px 15px}
@@ -477,12 +495,18 @@ dialog:has(.gallery){width:min(910px,96vw);padding:18px 20px 20px;max-height:95d
  #sim-speed{width:56px;padding-left:5px;font-size:12px}
  #sim-clock{margin:0 3px;font-size:12px}
 }
+@media(max-width:760px){
+ #sim-toggle{height:33px;padding:0 7px;font-size:12px}
+ #sim-toggle i{display:none}
+}
+@media(max-width:400px){
+ #sim-toggle:lang(en){width:min-content;white-space:normal;line-height:1.12}
+}
 @media(max-width:510px){
  #sim-head{gap:5px}
- #sim-exit{padding:0 7px;font-size:12px;gap:4px}
  #sim-source{font-size:12px;padding-left:6px}
 }
 @media(max-width:360px){
  #views .sim-transport button{padding:0 4px}
- #sim-exit svg,.simulator #tools .openSide svg{display:none}
+ .simulator #tools .openSide svg{display:none}
 }

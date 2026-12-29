@@ -76,11 +76,19 @@ async function run(){
   await click('#sim-auto');await click('#sim-save');await page.keyboard.press('Escape');
   assert(!JSON.parse(await state()).items.some(p=>p.sim));
   console.log('OK datasheet links, automatic recalculation, edit, restore and sparse persistence');
-  for(const [lang,width] of [['zh-TW',390],['en',360],['en',900],['en',1200]]){
+  const toggle=page.locator('header [data-cmd=simulate]');
+  const labels={'zh-CN':['仿真','退出仿真'],'zh-TW':['模擬','結束模擬'],en:['Simulate','Exit simulation']};
+  for(const [lang,width] of [['zh-CN',1360],['zh-TW',390],['en',320],['en',360],['en',571],['en',900],['en',1200]]){
    await page.setViewportSize({width,height:800});
    await page.selectOption('#language',lang);
    assert(await page.locator('#views').evaluate(el=>el.getBoundingClientRect().left>=0&&el.getBoundingClientRect().right<=innerWidth));
-   await click('[data-cmd=simulate]');await option('source','hold');await tick(3);
+   const [enter,exit]=labels[lang],bounds=await toggle.boundingBox();
+   assert(bounds.x>width/2&&bounds.x+bounds.width<=width);
+   assert(await page.getByRole('button',{name:enter,exact:true}).isVisible());
+   const pressToggle=()=>page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+   await pressToggle();await option('source','hold');await tick(3);
+   assert(await page.getByRole('button',{name:exit,exact:true}).isVisible());
+   assert.deepEqual(await toggle.boundingBox(),bounds);
    await screen(lang+'-'+width);
    for(const selector of ['#sim-head','#tools','#views'])assert(await page.locator(selector).evaluate(el=>{
     const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1;
@@ -92,12 +100,14 @@ async function run(){
     if(width<=830)await click('#'+id+' .closeSide:visible');
    }
    if(lang==='en')assert(!/[\u3400-\u9fff]/.test(await get('.simulator')));
-   await page.keyboard.press('Escape');
+   await pressToggle();
+   assert.equal(await page.locator('#sim-stage').count(),0);
+   assert.deepEqual(await toggle.boundingBox(),bounds);
   }
   url.searchParams.set('sim','overload');url.searchParams.set('simMode','semi');url.searchParams.set('lang','zh-CN');
   await page.goto(url.href);await tick(30);assert.match(await get('#sim-events'),/已烧毁/);
   assert.deepEqual(errors,[]);
-  console.log('OK explicit ratings save + undo, mobile controls, locales, direct simulation links');
+  console.log('OK explicit ratings save + undo, fixed simulation toggle, mobile controls, locales, direct simulation links');
  }catch(err){await screen('error');throw err}
  finally{await browser.close()}
 }

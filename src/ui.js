@@ -149,8 +149,7 @@ function refreshTools(){
   b.disabled=act==='undo'?!undoStack.length:act==='redo'?!redoStack.length:act==='rotate'?(!boardSelection&&!current()&&!types[tool]):act==='paste'?!drawingClip:['trash','clipCopy'].includes(act)&&!boardSelection&&!multi.size&&!current();
  });
  $('tiles').querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',tileActive(b.dataset.kind,b.dataset.model)));
- $('views').innerHTML=drawingViews.map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+tr(s)+'</button>').join('')+
-  '<button data-cmd="simulate" title="'+tr('电路仿真')+'">'+icon('simulate')+tr('仿真')+'</button>';
+ $('views').innerHTML=drawingViews.map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+tr(s)+'</button>').join('');
  $('name').textContent=projectTitle(D);document.title=projectTitle(D)+' · '+tr('面包板工坊');
  $('saved').innerHTML=linkedExample?tr('示例 · 刷新还原'):storageOK?icon('cloud')+tr('本机草稿'):tr('请保存工程');
  $('saved').title=tr(linkedExample?'每次打开示例都会还原原图。要保留修改，请保存工程。':'此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。');

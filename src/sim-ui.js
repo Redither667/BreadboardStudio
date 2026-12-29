@@ -66,10 +66,9 @@ function enterSimulation(initial='current',preferred=null){
  const panel=document.querySelector('main');
  document.body.classList.add('simulating');
  panel.classList.add('simulator');
- document.querySelector('header').insertAdjacentHTML('beforeend','<div id="sim-head">'+
+ $('sim-toggle').insertAdjacentHTML('beforebegin','<div id="sim-head">'+
   '<h2>'+icon('simulate')+tr('电路仿真')+'</h2><select id="sim-source" aria-label="'+tr('选择电路')+'">'+sources+'</select>'+
-  '<button id="sim-edit" hidden title="'+tr('在画布中编辑')+'">'+icon('pencil')+'<span>'+tr('在画布中编辑')+'</span></button>'+
-  '<button id="sim-exit" class="outline">'+icon('close')+tr('退出仿真')+'</button></div>');
+  '<button id="sim-edit" hidden title="'+tr('在画布中编辑')+'">'+icon('pencil')+'<span>'+tr('在画布中编辑')+'</span></button></div>');
  const sideButton=(id,name,ic)=>'<button data-cmd="'+id+'" class="openSide" aria-label="'+tr(name)+'">'+icon(ic)+tr(name)+'</button>';
  $tools.innerHTML=sideButton('library','控制','sliders')+zoomTools()+sideButton('settings','详情','simulate');
  $('views').innerHTML='<div class="sim-transport"><button id="sim-run" class="primary"></button>'+
@@ -127,7 +126,7 @@ function enterSimulation(initial='current',preferred=null){
   zoom=editor.zoom;pan=editor.pan;
   toolbar();redraw();
   $('tiles').scrollTop=editor.tiles;$('inspector').scrollTop=editor.inspector;
-  $('views').querySelector('[data-cmd=simulate]').focus({preventScroll:true});
+  $('sim-toggle').focus({preventScroll:true});
  }
  function stopSound(){
   if(audio){audio.stop();audio=null;last=performance.now();budget=0}
@@ -406,7 +405,7 @@ function enterSimulation(initial='current',preferred=null){
   if(playing)frame=requestAnimationFrame(tick);
  }
  function clicked(b){
-  if(b.id==='sim-exit'){exitSimulation();return}
+  if(b.id==='sim-toggle'){exitSimulation();return}
   if(b.dataset.simMode&&b.dataset.simMode!==mode){
    mode=b.dataset.simMode;try{localStorage.setItem(modeKey,mode)}catch{}
    start();return;

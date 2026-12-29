@@ -120,7 +120,7 @@ function pasteSelection(clip=drawingClip){
 // Use the browser's copy/paste events for cross-window transfer. No reads
 // from the system clipboard on startup, on hover or when a field has focus.
 function drawingShortcut(e){
- return !$dialog.open&&!drag&&!e.target.closest?.('input,textarea,select,[contenteditable]')&&
+ return !simSession&&!$dialog.open&&!drag&&!e.target.closest?.('input,textarea,select,[contenteditable]')&&
   !window.getSelection()?.toString();
 }
 document.addEventListener('copy',e=>{

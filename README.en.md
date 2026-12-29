@@ -10,7 +10,9 @@ The editor starts in the first supported browser language. Switch between Englis
 
 ## Circuit simulation
 
-Select **Simulate** below the canvas to run your drawing or try a separate experiment. Click a part to see readings and the last eight seconds of data. Drag a trimmer horizontally to move the wiper. At 0% it contacts pin 2 and at 100% it contacts pin 3. Click switches, buttons and individual DIP levers on the board. Both illustration styles show their current state. You can pause, change speed or advance by 0.1 s. Changing modes or parameters resets charge, damage and switches.
+Select **Simulate** below the canvas to run your drawing or try a separate experiment on the same canvas. The entire circuit fits in view when you enter simulation or switch circuits. Drag to pan, use the mouse wheel or pinch on a trackpad to zoom, and press **0** to fit the circuit again. Resetting or changing modes keeps your current view. **Exit simulation** restores your editing view.
+
+Use the left panel to adjust switches, knobs and sensors. Click a part to see its readings, the last eight seconds of data and its parameters on the right. On narrow screens, open the panels with **Controls** and **Details** at the top. Drag a trimmer horizontally to move the wiper. At 0% it contacts pin 2 and at 100% it contacts pin 3. Click switches, buttons and individual DIP levers on the board. Both illustration styles show their current state. You can pause, change speed or advance by 0.1 s. Changing modes or parameters resets charge, damage and switches.
 
 - **Ideal** ignores leakage and damage. Run [Capacitor leakage](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=en) for one second and open S1. C1 stays near 9 V.
 - **Semi-ideal** adds a parallel leakage resistance. In [the same circuit](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=en), the 10 μF capacitor discharges through about 5.33 MΩ to 7.46 V ten seconds after opening S1. Compare the [555 flasher](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=en) in both modes too.
@@ -119,7 +121,7 @@ The two built-in styles are drawn in code and inspired by Charles Platt’s *Mak
 
 Import an optional local artwork JSON file via **Drawing style → Part artwork → Import**. Projects and artwork are processed in the browser. The JSON project does not include the artwork pack. Exported SVGs include the rendered shapes and project metadata.
 
-Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/lab.cjs`, `node tests/simulation.cjs`, `node tests/model.cjs`, `node tests/assemblies.cjs`, `node tests/power.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/simulation-ui.cjs`, `tests/browser.cjs`, `tests/bends-ui.cjs`, `tests/boards.cjs`, `tests/gallery.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
+Run `node build.mjs` to regenerate the site and comparison sheets. The build writes `docs/index.html` for GitHub Pages. If an ignored `artwork.local.json` exists, it is embedded only in the separate local HTML file. Run `node tests/lab.cjs`, `node tests/simulation.cjs`, `node tests/model.cjs`, `node tests/assemblies.cjs`, `node tests/power.cjs` and `node tests/experiments.cjs` with Node.js. The browser tests in `tests/simulation-ui.cjs`, `tests/sim-view.cjs`, `tests/browser.cjs`, `tests/bends-ui.cjs`, `tests/boards.cjs`, `tests/gallery.cjs` and `tests/locales.cjs` also require Playwright and Chrome.
 
 Run `node tests/performance.cjs` to measure drag performance and verify that the editor reuses SVG elements. Pass a previous HTML build as the first argument for comparison.
 

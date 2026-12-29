@@ -11,9 +11,10 @@ function persist(){
  if(linkedExample)return;
  try{localStorage.setItem(KEY,snapshot());storageOK=true}catch{storageOK=false}
 }
-function change(fn,fit=false){
- const before=snapshot();fn();remember(before);redraw(fit);
+function commitEdit(fn){
+ const before=snapshot();fn();remember(before);
 }
+function change(fn,fit=false){commitEdit(fn);redraw(fit)}
 function historyStep(back){
  const from=back?undoStack:redoStack,to=back?redoStack:undoStack;
  if(!from.length)return;
@@ -24,9 +25,11 @@ function historyStep(back){
  redrawAnchored();
 }
 function setPosition(anchored=false){
- const b=pageBox(D),W=$stage.clientWidth,H=$stage.clientHeight;
+ const b=simSession?.bounds??pageBox(D),W=$stage.clientWidth,H=$stage.clientHeight;
  const keep=W<570||innerHeight<=760?136:160;
- const base=Math.max(1,Math.min((W-42)/b.w,(H-keep)/b.h));
+ // Widely separated modules can require a subpixel pitch to fit on screen.
+ const fit=Math.min(Math.max(1,W-42)/b.w,Math.max(1,H-keep)/b.h);
+ const base=simSession?fit:Math.max(1,fit);
  if(anchored){
   // The old SVG is still mounted. Keep its world origin and pin pitch
   // in screen pixels, even if this undo changes the bounds of the paper.
@@ -44,7 +47,7 @@ function setPosition(anchored=false){
  if($('scaleBtn').textContent!==percent)$('scaleBtn').textContent=percent;
 }
 function adjustZoom(f,x,y){
- const z=clamp(zoom*f,Math.min(.3,zoom),Math.max(9,zoom));
+ const z=clamp(zoom*f,Math.min(.3,zoom),Math.max(9,zoom,simSession?32*zoom/px:0));
  if(x!==undefined){
   const rect=$stage.getBoundingClientRect(),rel=[x-rect.left-rect.width/2,y-rect.top-rect.height/2];
   pan=minus(rel,scale(minus(rel,pan),z/zoom));
@@ -110,6 +113,7 @@ function handle(pos,which,kind=0){
 }
 let lastFeedback='';
 function feedback(extra=''){
+ if(simSession)return;
  let s=boardOutline();
  for(const p of chosenParts()){
   const el=canvas.body(p.id);
@@ -488,7 +492,7 @@ function action(cmd){
   case 'title':editName(tr('图纸名称'),projectTitle(D),t=>change(()=>{D.title=t;D.defaultTitle=false}),64);break;
   case 'open':$('import').click();break;
   case 'examples':examplesDialog();break;
-  case 'simulate':simulationDialog();break;
+  case 'simulate':enterSimulation();break;
   case 'new':newDialog();break;
   case 'save':download(JSON.stringify(D,null,2),'application/json','.breadboard.json');break;
   case 'help':helpDialog();break;
@@ -580,6 +584,12 @@ $stage.addEventListener('pointerdown',e=>{
  if(e.button===2||drag)return;
  if(viewFrame)flushView();
  closePanels();
+ if(simSession){
+  document.activeElement?.blur();
+  simSession.blockClick=space||e.button===1;
+  if(!simSession.blockClick&&e.target.closest('[data-knob]'))return;
+  grab(e,'pan',{origin:pan});cursor();return;
+ }
  const pos=loc(e);
  if(space||tool==='hand'||e.button===1){grab(e,'pan',{origin:pan});cursor();return}
  if(!canPlace(e,pos)){if(tool==='select')pick(null);return}
@@ -638,7 +648,7 @@ window.addEventListener('pointermove',e=>{
  if(!g){
   if(!$stage.contains(e.target))return;
   hoverPoint=pointerSample(e);
-  if(!viewFrame)hoverCanvas(e);
+  if(!simSession&&!viewFrame)hoverCanvas(e);
   return;
  }
  if(e.pointerId!==g.id)return;
@@ -742,6 +752,10 @@ function finishDrag(e,canceled=false){
   else if(g.frame)moveDrag(g,g.pending);
  }
  drag=null;
+ if(simSession){
+  simSession.blockClick||=g.moved||canceled;
+  cursor();return;
+ }
  if(draggingBend(g))showPosition('');
  const pos=g.kind==='palette'||g.kind==='wire'?loc(e):null;
  $('floating').style.display='none';
@@ -782,11 +796,12 @@ window.addEventListener('pointerup',e=>finishDrag(e));
 window.addEventListener('pointercancel',e=>finishDrag(e,true));
 $stage.addEventListener('pointerleave',()=>{hoverPoint=null;if(!drag){$('position').textContent='';feedback()}});
 $stage.addEventListener('dblclick',e=>{
+ if(simSession)return;
  const el=e.target.closest('[data-part]'),p=current();
  if(!el||!p||p.type==='wire'||Number(el.dataset.part)!==p.id)return;
  editName(formatText(tr('编辑{0}'),tr(types[p.type][0])),p.value,val=>change(()=>p.value=val),48);
 });
-$stage.addEventListener('contextmenu',e=>{e.preventDefault();if(!drag)chooseTool('select')});
+$stage.addEventListener('contextmenu',e=>{e.preventDefault();if(!drag&&!simSession)chooseTool('select')});
 // Browsers report wheels and trackpads through the same event. Keep the
 // preference per browser so it never travels with a drawing or an undo step.
 const scrollKey='breadboard-studio.scroll';
@@ -802,7 +817,7 @@ try{
 function flushView(){
  cancelAnimationFrame(viewFrame);viewFrame=0;
  setPosition();
- if(drag||$dialog.open)return;
+ if(drag||$dialog.open||simSession)return;
  if(tool==='select'||tool==='hand'||!hoverPoint)feedback();
  if(hoverPoint)hoverCanvas(hoverPoint);
 }
@@ -849,6 +864,11 @@ $('category').addEventListener('change',()=>{
 });
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el||$dialog.open||el.disabled)return;
+ if(simSession){
+  if(['minus','plus','fit','library','settings','close'].includes(el.dataset.cmd))action(el.dataset.cmd);
+  else simSession.click(el);
+  return;
+ }
  if(el.dataset.module&&el.closest('#tiles')){addBoard(el.dataset.module);return}
  if(el.dataset.dock){dockBoard(el.dataset.dock);return}
  if(el.dataset.release){splitBoard(el.dataset.release);return}
@@ -865,7 +885,7 @@ function pointerSample(point,keys=point){
 }
 // Toggle precision placement without requiring another pointer movement.
 function updateBendModifiers(e){
- if(e.repeat||$dialog.open||!['Alt','Shift'].includes(e.key))return;
+ if(simSession||e.repeat||$dialog.open||!['Alt','Shift'].includes(e.key))return;
  if(draggingBend(drag)&&drag.moved&&e.key==='Alt'){
   drag.pending=pointerSample(drag.pending,e);
   if(!drag.frame)moveDrag(drag,drag.pending);
@@ -878,6 +898,14 @@ document.addEventListener('keydown',updateBendModifiers);
 document.addEventListener('keyup',updateBendModifiers);
 document.addEventListener('keydown',e=>{
  if($dialog.open)return;
+ if(simSession){
+  if(e.key==='Escape'&&!e.isComposing){e.preventDefault();simSession.close();return}
+  if(e.target.closest('input,select,textarea')||drag||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='Space'&&!e.target.closest('button,summary')){e.preventDefault();space=true;cursor()}
+  const cmd={'0':'fit','+':'plus','=':'plus','-':'minus'}[e.key];
+  if(cmd){e.preventDefault();action(cmd)}
+  return;
+ }
  if(e.target.closest('input,select,textarea')){
   if(e.key==='Enter'&&!e.isComposing)e.target.blur();
   if(e.key==='Escape'){if(e.target.id==='query'){e.target.value='';library()}else if(e.target instanceof HTMLInputElement)e.target.value=e.target.defaultValue;e.target.blur()}
@@ -1152,4 +1180,4 @@ redraw(true);
 if(linkedExample&&!$('saved').offsetWidth)toast($('saved').title,4200);
 else if(!storageOK)toast(tr('浏览器草稿不可用，请用「保存」下载工程'),4500);
 if(queryParams.has('examples'))examplesDialog(queryParams.get('examples'));
-else if(queryParams.has('sim'))simulationDialog(queryParams.get('sim'),queryParams.get('simMode'));
+else if(queryParams.has('sim'))enterSimulation(queryParams.get('sim'),queryParams.get('simMode'));

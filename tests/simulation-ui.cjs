@@ -23,6 +23,11 @@ async function run(){
   await page.goto(url.href);
   const before=await state();
   await click('[data-cmd="simulate"]');await screen('start');
+  assert(!await page.isVisible('dialog'));
+  for(const selector of ['#stage #sheet > #sim-stage','#library .sim-modes','#settings #sim-part','#settings #sim-chart']){
+   assert(await page.isVisible(selector),selector);
+  }
+  for(const selector of ['#drawing','#tiles','#inspector'])assert(!await page.isVisible(selector),selector);
   assert.match(await get('#sim-intro'),/无漏电/);
   assert.equal(await page.locator('#sim-stage [data-lamp]').count(),2);
   await click('#sim-run');await page.waitForFunction(()=>parseFloat(document.querySelector('#sim-clock').textContent)>.05);
@@ -52,7 +57,9 @@ async function run(){
   await editRating('vf','2');assert.match(await get('#sim-amps'),/14\.89/);
   await click('#sim-auto');await screen('led');
   await click('[data-sim-toggle]');assert.equal(await get('#sim-amps'),'0 A');
-  await click('dialog [data-cmd=dismiss]');assert.equal(await state(),before);
+  await click('#sim-exit');assert.equal(await state(),before);
+  assert.equal(await page.locator('#sim-stage').count(),0);
+  for(const selector of ['#drawing','#tiles','#inspector'])assert(await page.isVisible(selector),selector);
   console.log('OK both modes, timer, leakage, switch, power limit, latch, reset and source isolation');
   await click('[data-cmd=simulate]');await page.locator('#sim-part').selectOption({index:1});
   await page.fill('[data-rating=watts]','0.75');await page.press('[data-rating=watts]','Tab');await click('#sim-save');
@@ -75,7 +82,15 @@ async function run(){
    assert(await page.locator('#views').evaluate(el=>el.getBoundingClientRect().left>=0&&el.getBoundingClientRect().right<=innerWidth));
    await click('[data-cmd=simulate]');await option('source','hold');await tick(3);
    await screen(lang+'-'+width);
-   assert(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   for(const selector of ['#sim-head','#tools','#views'])assert(await page.locator(selector).evaluate(el=>{
+    const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1;
+   }),selector+' overflow at '+width);
+   for(const id of ['library','settings']){
+    if(width<=830)await click('#tools [data-cmd="'+id+'"]');
+    const pane=page.locator('#'+id+' .scroll:visible');
+    assert(await pane.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(width<=830)await click('#'+id+' .closeSide:visible');
+   }
    if(lang==='en')assert(!/[\u3400-\u9fff]/.test(await get('.simulator')));
    await page.keyboard.press('Escape');
   }

@@ -58,8 +58,9 @@ const current=()=>D.items.find(p=>p.id===selected);
 const chosenParts=()=>!multi.size&&selected===null?[]:D.items.filter(p=>multi.has(p.id)||p.id===selected);
 const toolTitle=()=>kitTitle(tool,placingModel)||tr(types[tool]?.[0])||'';
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+const zoomTools=()=>btn('minus',tr('缩小 (-)'))+'<button data-cmd="fit" id="scaleBtn" title="'+tr('适合窗口 (0)')+'">100%</button>'+btn('plus',tr('放大 (+)'))+btn('fit',tr('适合窗口 (0)'),'fit','smallhide');
 function toolbar(){
- $tools.innerHTML=btn('library',tr('元件库'),'parts','openSide')+btn('select',tr('选择与移动 (V)'))+btn('hand',tr('平移画布 (H 或按住空格)'))+btn('wire',tr('绘制跳线 (W)'))+btn('text',tr('文字标注 (T)'))+divider+btn('undo',tr('撤销 (⌘Z)'))+btn('redo',tr('重做 (⇧⌘Z)'))+divider+btn('rotate',tr('旋转 (R)'),'rotate','smallhide')+btn('clipCopy',tr('复制 (⌘C)'),'copy','optional')+btn('paste',tr('粘贴 (⌘V)'),'paste','optional')+btn('trash',tr('删除 (Delete)'),'trash','optional')+divider+btn('minus',tr('缩小 (-)'))+'<button data-cmd="fit" id="scaleBtn" title="'+tr('适合窗口 (0)')+'">100%</button>'+btn('plus',tr('放大 (+)'))+btn('fit',tr('适合窗口 (0)'),'fit','smallhide')+btn('settings',tr('图纸设置'),'sliders','openSide');
+ $tools.innerHTML=btn('library',tr('元件库'),'parts','openSide')+btn('select',tr('选择与移动 (V)'))+btn('hand',tr('平移画布 (H 或按住空格)'))+btn('wire',tr('绘制跳线 (W)'))+btn('text',tr('文字标注 (T)'))+divider+btn('undo',tr('撤销 (⌘Z)'))+btn('redo',tr('重做 (⇧⌘Z)'))+divider+btn('rotate',tr('旋转 (R)'),'rotate','smallhide')+btn('clipCopy',tr('复制 (⌘C)'),'copy','optional')+btn('paste',tr('粘贴 (⌘V)'),'paste','optional')+btn('trash',tr('删除 (Delete)'),'trash','optional')+divider+zoomTools()+btn('settings',tr('图纸设置'),'sliders','openSide');
 }
 let toastID;
 function toast(msg,time=2400){
@@ -149,7 +150,7 @@ function refreshTools(){
  });
  $('tiles').querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',tileActive(b.dataset.kind,b.dataset.model)));
  $('views').innerHTML=drawingViews.map(([k,s])=>'<button data-mode="'+k+'" class="'+activate(D.view===k)+'" aria-pressed="'+(D.view===k)+'">'+icon(k)+tr(s)+'</button>').join('')+
-  '<button data-cmd="simulate" aria-haspopup="dialog" title="'+tr('电路仿真')+'">'+icon('simulate')+tr('仿真')+'</button>';
+  '<button data-cmd="simulate" title="'+tr('电路仿真')+'">'+icon('simulate')+tr('仿真')+'</button>';
  $('name').textContent=projectTitle(D);document.title=projectTitle(D)+' · '+tr('面包板工坊');
  $('saved').innerHTML=linkedExample?tr('示例 · 刷新还原'):storageOK?icon('cloud')+tr('本机草稿'):tr('请保存工程');
  $('saved').title=tr(linkedExample?'每次打开示例都会还原原图。要保留修改，请保存工程。':'此浏览器内的自动草稿。更换设备或移动工具文件前，请保存工程。');
@@ -159,6 +160,10 @@ function refreshTools(){
  cursor();
 }
 function cursor(){
+ if(simSession){
+  $stage.className=drag?'busy':space?'space':'';
+  return;
+ }
  $stage.className=['pan','board'].includes(drag?.kind)?'busy':space||tool==='hand'?'space':tool!=='select'?'draw':'';
  let hint=tr('拖入元件，或选中元件后点击孔位放置');
  const p=current();

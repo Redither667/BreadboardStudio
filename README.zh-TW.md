@@ -10,7 +10,9 @@
 
 ## 電路模擬
 
-按畫布下方的 **模擬**，可使用目前圖紙的接線執行，或選擇獨立實驗。按元件查看讀數及最近 8 秒的曲線。左右拖動可變電阻的旋鈕可調整滑動端，0% 和 100% 分別接通端子 2 和 3。按開關、按鈕或單個指撥開關，第二版和第三版的實物圖都會同步顯示狀態。可以暫停、調速或每次前進 0.1 秒。切換模式、修改參數或按「重設」會清除電荷及損壞，開關回到初始位置。
+按畫布下方的 **模擬**，直接在編輯畫布上執行目前的電路或選擇獨立實驗。進入模擬或切換電路時會自動顯示全圖。拖曳畫布可平移，用滾輪或觸控板雙指縮放，按 **0** 重新顯示全圖。重設和切換模式都會保留目前的視角。按 **結束模擬** 可回到原來的編輯視角。
+
+左欄可操作開關、旋鈕和感測器。點選元件，右欄會顯示它的讀數、最近 8 秒的曲線和參數。窄螢幕上可用頂端的 **控制** 和 **詳情** 開啟兩欄。左右拖動可變電阻的旋鈕可調整滑動端，0% 和 100% 分別接通端子 2 和 3。按開關、按鈕或單個指撥開關，第二版和第三版的實物圖都會同步顯示狀態。可以暫停、調速或每次前進 0.1 秒。切換模式、修改參數或按「重設」會清除電荷及損壞，開關回到初始位置。
 
 - **理想模擬**忽略漏電及損壞。試試[電容保壓](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=zh-TW)，執行一秒後斷開 S1，C1 兩端仍維持約 9 V。
 - **半理想模擬**為電容並聯漏電電阻。開啟[同一電路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-TW)，10 μF 的電容透過約 5.33 MΩ 放電，斷開 S1 約 10 秒後剩約 7.46 V。也可以比較 [555 雙燈](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-TW)的閃爍週期。
@@ -119,7 +121,7 @@
 
 選擇「繪圖樣式 → 元件外觀 → 匯入外觀…」可載入本機外觀 JSON。專案與外觀都在瀏覽器內處理。JSON 專案不包含外觀包，匯出的 SVG 則包含已繪製的圖形及專案資料。
 
-執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/lab.cjs`、`node tests/simulation.cjs`、`node tests/model.cjs`、`node tests/assemblies.cjs`、`node tests/power.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/simulation-ui.cjs`、`tests/bends-ui.cjs`、`tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
+執行 `node build.mjs` 更新 GitHub Pages 使用的 `docs/index.html` 和對照圖。若根目錄有 `artwork.local.json`，只有本機版 HTML 會內嵌該檔案。模型測試使用 `node tests/lab.cjs`、`node tests/simulation.cjs`、`node tests/model.cjs`、`node tests/assemblies.cjs`、`node tests/power.cjs` 和 `node tests/experiments.cjs`，瀏覽器測試（包含 `tests/simulation-ui.cjs`、`tests/sim-view.cjs`、`tests/bends-ui.cjs`、`tests/boards.cjs` 和 `tests/gallery.cjs`）另需 Playwright 與 Chrome。
 
 執行 `node tests/performance.cjs` 可量測拖曳效能並檢查 SVG 元素是否重複使用。也可在指令後加上舊版 HTML 的路徑來比較。
 

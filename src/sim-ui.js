@@ -1,5 +1,6 @@
-// The live run owns a separate, read-only rendering of the drawing. The editor,
-// its camera and undo history are touched only by explicit saves.
+// The simulator uses the editor's viewport. Its live SVG layer, controls
+// and camera can be discarded without touching the underlying drawing.
+let simSession=null;
 const simExamples=['current','hold','overload','led','timer','transistors','delay','flyback','unprotected','alarm','counter','light-sound','amplifier','uno'];
 const simTips={
  hold:'运行后断开 S1，观察 C1 的电压。',overload:'观察 R1 的功耗与额定功率。',led:'切换 S1，观察 LED 和电源电流。',
@@ -37,10 +38,9 @@ function simPicture(drawing){
   }
  }
  const glow='<radialGradient id="bb-lit"><stop stop-color="#fff8ad"/><stop offset=".46" stop-color="#ffe86e" stop-opacity=".52"/><stop offset="1" stop-color="#ffb129" stop-opacity="0"/></radialGradient>';
- return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[rect.x-.5,rect.y-.5,rect.w+1,rect.h+1].join(' ')+'">'+
-  namespaced(definitions(s)+'<defs>'+glow+'</defs>'+s+'<g pointer-events="none">'+
+ return namespaced(definitions(s)+'<defs>'+glow+'</defs>'+s+'<g pointer-events="none">'+
    '<rect id="sim-outline" rx=".26" fill="none" stroke="#007863" stroke-width="1.5" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>'+
-   labels+marks+'</g>','sim')+'</svg>';
+   labels+marks+'</g>','sim');
 }
 const simNumber=v=>Number(Math.abs(v)<1e-12?0:v.toPrecision(4)).toString();
 function simUnits(v,unit){
@@ -50,7 +50,12 @@ function simUnits(v,unit){
  const [k,m]=a>=1?[1,'']:a>=.001?[1000,'m']:a>=.000001?[1e6,'µ']:[1e9,'n'];
  return simNumber(v*k)+' '+m+unit;
 }
-function simulationDialog(initial='current',preferred=null){
+function enterSimulation(initial='current',preferred=null){
+ if(simSession||drag||$dialog.open)return;
+ if(viewFrame)flushView();
+ const editor={zoom,pan,tiles:$('tiles').scrollTop,inspector:$('inspector').scrollTop};
+ closePanels();space=false;pinch=hoverPoint=null;
+ $('toast').classList.remove('show');
  const exampleNames=[tr('当前图纸')+' · '+projectTitle(D),tr('电容保压与漏电'),tr('电阻过载'),tr('按钮点亮 LED'),tr('555 双灯交替闪烁'),
   tr('双管交替闪光'),tr('可调延时灯'),tr('继电器 · 有续流二极管'),tr('继电器 · 无续流二极管'),tr('光温报警器'),tr('按键计数器'),tr('光控变调器'),tr('双级音频放大器'),tr('Arduino 与小型面包板')];
  const modeKey='breadboard-studio.sim-mode';
@@ -58,40 +63,72 @@ function simulationDialog(initial='current',preferred=null){
  try{if(localStorage.getItem(modeKey)==='semi')mode='semi'}catch{}
  if(['ideal','semi'].includes(preferred))mode=preferred;
  const sources=simExamples.map((key,i)=>'<option value="'+key+'">'+esc(exampleNames[i])+'</option>').join('');
- const shell='<div class="simulator">'+
-  '<div class="sim-top"><select id="sim-source" aria-label="'+tr('选择电路')+'">'+sources+'</select>'+
-   '<div class="sim-modes"><button data-sim-mode="ideal">'+tr('理想仿真')+'</button><button data-sim-mode="semi">'+tr('半理想仿真')+'</button></div></div>'+
-  '<div class="sim-overview"><div id="sim-intro"></div><button id="sim-edit" hidden>'+tr('在画布中编辑')+'</button></div>'+
-  '<div class="sim-body"><div class="sim-left"><div id="sim-stage"></div>'+
-   '<div class="sim-transport"><button id="sim-run" class="primary"></button>'+
-   '<button id="sim-tick">+0.1 s</button><button id="sim-reset">'+icon('restart')+tr('复位')+'</button>'+
-   '<select id="sim-speed" aria-label="'+tr('仿真速度')+'">'+[.1,1,5,10].map(s=>'<option value="'+s+'" '+(s===1?'selected':'')+'>'+s+'×</option>').join('')+'</select>'+
-   '<button id="sim-listen" hidden aria-pressed="false">'+tr('试听')+'</button>'+
-   '<output id="sim-clock">0.00 s</output></div><div id="sim-switches"></div><div id="sim-tip"></div>'+
+ const panel=document.querySelector('main');
+ document.body.classList.add('simulating');
+ panel.classList.add('simulator');
+ document.querySelector('header').insertAdjacentHTML('beforeend','<div id="sim-head">'+
+  '<h2>'+icon('simulate')+tr('电路仿真')+'</h2><select id="sim-source" aria-label="'+tr('选择电路')+'">'+sources+'</select>'+
+  '<button id="sim-edit" hidden title="'+tr('在画布中编辑')+'">'+icon('pencil')+'<span>'+tr('在画布中编辑')+'</span></button>'+
+  '<button id="sim-exit" class="outline">'+icon('close')+tr('退出仿真')+'</button></div>');
+ const sideButton=(id,name,ic)=>'<button data-cmd="'+id+'" class="openSide" aria-label="'+tr(name)+'">'+icon(ic)+tr(name)+'</button>';
+ $tools.innerHTML=sideButton('library','控制','sliders')+zoomTools()+sideButton('settings','详情','simulate');
+ $('views').innerHTML='<div class="sim-transport"><button id="sim-run" class="primary"></button>'+
+  '<button id="sim-tick">+0.1 s</button><button id="sim-reset" aria-label="'+tr('复位')+'">'+icon('restart')+'<span>'+tr('复位')+'</span></button>'+
+  '<select id="sim-speed" aria-label="'+tr('仿真速度')+'">'+[.1,1,5,10].map(s=>'<option value="'+s+'" '+(s===1?'selected':'')+'>'+s+'×</option>').join('')+'</select>'+
+  '<button id="sim-listen" hidden aria-pressed="false">'+tr('试听')+'</button>'+
+  '<output id="sim-clock" aria-live="off">0.00 s</output></div>';
+ const closeSide=btn('close',tr('收起面板'),'close','closeSide');
+ $('library').insertAdjacentHTML('beforeend','<div class="sim-left scroll">'+
+  '<section class="block">'+configHead(tr('仿真控制'),closeSide)+
+  '<div class="sim-modes"><button data-sim-mode="ideal">'+tr('理想仿真')+'</button><button data-sim-mode="semi">'+tr('半理想仿真')+'</button></div>'+
+  '<p id="sim-intro"></p></section><section class="block"><div id="sim-switches"></div><p id="sim-tip"></p>'+
    '<details id="sim-code" hidden><summary>'+tr('Uno 程序')+'</summary>'+
    '<p>'+tr('支持 pinMode、digitalWrite、analogWrite、delay 和单句 if。用 digitalRead 或 analogRead 判断输入。loop 中至少有一个 delay。')+'</p>'+
    '<textarea id="sim-sketch" aria-label="'+tr('Uno 程序')+'" maxlength="4096" rows="10" spellcheck="false"></textarea>'+
    '<button id="sim-apply" class="primary">'+tr('应用并复位')+'</button><button id="sim-store">'+tr('保存程序到图纸')+'</button>'+
-   '<button id="sim-blink">'+tr('载入闪烁程序')+'</button></details></div>'+
-   '<div class="sim-right"><div id="sim-error" role="alert" hidden></div>'+
-   '<div id="sim-data"><div class="sim-supply"><span>'+tr('电源电流')+'</span><strong id="sim-amps"></strong></div>'+
-    '<select id="sim-part" aria-label="'+tr('测量元件')+'"></select>'+
-    '<div id="sim-values"></div><div id="sim-chart"></div><div id="sim-load"></div>'+
-    '<div id="sim-params"></div><div id="sim-events" role="status"></div></div></div></div>'+
-  '<details class="sim-info"><summary>'+tr('支持范围与模型假设')+'</summary>'+
+   '<button id="sim-blink">'+tr('载入闪烁程序')+'</button></details></section>'+
+  '<details class="block sim-info"><summary>'+tr('支持范围与模型假设')+'</summary>'+
   '<p>'+tr('使用一对直流电源线、一组电池或一块 USB 供电的 Uno。支持阻容、开关、二极管、LED、555、三极管、继电器、光敏与热敏器件。未建模的器件会停止计算。')+'</p>'+
   '<p>'+tr('数字模型包括 4011、4069、4013、4017、4026B 和共阴数码管。模拟模型包括 LM339、LM741、LM386、78xx 和 ULN2003。忽略门延迟及芯片内部损耗。')+'</p>'+
   '<p>'+tr('话筒与有源蜂鸣器使用合成信号。半理想模式计入扬声器音圈电感。波形显示端电压，试听按音圈电流以 48 kHz、1× 播放。试听音量不影响电路。Uno 使用简化的指令解释器和 500 Hz PWM，不访问硬件。')+'</p>'+
   '<p>'+tr('半理想模式估算三极管增益、漏电和线圈电感。断电尖峰超过三极管耐压时按开路处理，尖峰幅度和失效时间仅作示意。')+'</p>'+
   '<p>'+tr('两种模式都采用理想电源、近似恒压降二极管和简化的 555。半理想模式按手册限值估算电容漏电和二极管反向电流。用功率比、正向电流比和电压比的平方中最大的一项计算负荷。电解电容反向限值假定为 1 V。')+'</p>'+
   '<p>'+tr('点击参考型号可查看手册。漏电按测试点线性折算，不代表典型值。硅二极管正向压降近似取 0.7 V，未模拟反向击穿曲线。')+'</p>'+
-  '<p>'+tr('应力按 4 秒时间常数积累和衰减，达到 100% 后按开路处理。参数和失效时间仅供教学，不能用于判断实物安全。复位会清除电荷、损坏和开关状态。')+'</p></details></div>';
- dialog(tr('电路仿真'),shell,'',clicked);
- const panel=$dialog.querySelector('.simulator'),source=$('sim-source'),stage=$('sim-stage'),part=$('sim-part');
+  '<p>'+tr('应力按 4 秒时间常数积累和衰减，达到 100% 后按开路处理。参数和失效时间仅供教学，不能用于判断实物安全。复位会清除电荷、损坏和开关状态。')+'</p></details></div>');
+ $('settings').insertAdjacentHTML('beforeend','<div class="sim-right scroll"><section class="block">'+
+  configHead(tr('元件详情'),closeSide)+'<div id="sim-error" role="alert" hidden></div>'+
+  '<div id="sim-data"><div class="sim-supply"><span>'+tr('电源电流')+'</span><strong id="sim-amps"></strong></div>'+
+  '<select id="sim-part" aria-label="'+tr('测量元件')+'"></select>'+
+  '<div id="sim-values"></div><div id="sim-chart"></div><div id="sim-load"></div>'+
+  '<div id="sim-params"></div><div id="sim-events" role="status"></div></div></section></div>');
+ const stage=document.createElementNS($sheet.namespaceURI,'g');
+ stage.id='sim-stage';$sheet.append(stage);
+ const source=$('sim-source'),part=$('sim-part');
  const q=s=>panel.querySelector(s);
+ const elements=new Map();
  let drawing,sim,selected,playing=false,frame=0,last=0,budget=0,history=[],nextSample=0,program;
  const listen=$('sim-listen'),sketch=$('sim-sketch'),speed=$('sim-speed');
  let audio=null,level=55;
+ simSession={click:clicked,close:exitSimulation};
+ $('workspace').setAttribute('aria-label',tr('电路仿真'));
+ $('hint').innerHTML=icon('info')+tr(scrollPans()?'拖动或双指滑动平移，捏合缩放，按 0 适合窗口':'拖动画布平移，滚轮缩放，按 0 适合窗口');
+ showPosition('');cursor();
+ function exitSimulation(){
+  playback(false);
+  if(drag)finishDrag({pointerId:drag.id},true);
+  cancelAnimationFrame(viewFrame);viewFrame=0;pinch=hoverPoint=null;space=false;
+  closePanels();
+  simSession=null;
+  stage.remove();$('sim-head').remove();
+  q('.sim-left').remove();q('.sim-right').remove();
+  panel.classList.remove('simulator');document.body.classList.remove('simulating');
+  $('workspace').setAttribute('aria-label',tr('编辑画布'));
+  $('toast').classList.remove('show');
+  zoom=editor.zoom;pan=editor.pan;
+  toolbar();redraw();
+  $('tiles').scrollTop=editor.tiles;$('inspector').scrollTop=editor.inspector;
+  $('views').querySelector('[data-cmd=simulate]').focus({preventScroll:true});
+ }
  function stopSound(){
   if(audio){audio.stop();audio=null;last=performance.now();budget=0}
   listen.setAttribute('aria-pressed','false');listen.textContent=tr('试听');
@@ -119,6 +156,7 @@ function simulationDialog(initial='current',preferred=null){
   playback(false);
   $('sim-error').hidden=false;
   $('sim-error').textContent=err.message;
+  if(innerWidth<=830)toast(err.message,4500);
   $('sim-run').disabled=$('sim-tick').disabled=true;
   $('sim-data').hidden=true;
   $('sim-switches').replaceChildren();
@@ -127,22 +165,37 @@ function simulationDialog(initial='current',preferred=null){
   sim=null;
  }
  function openSource(){
+  $('toast').classList.remove('show');
   drawing=source.value==='current'?D:simulationExample(source.value);
   $('sim-edit').hidden=source.value==='current';
   $('sim-code').hidden=!drawing.boards?.some(m=>m.kind==='uno');
   $('sim-code').open=false;
   $('sim-store').hidden=source.value!=='current';
   sketch.value=program=drawing.sketch??blinkSketch;
-  selected=null;changes.clear();
-  start();
+  selected=source.value==='current'?current()?.id:null;changes.clear();
+  document.title=exampleNames[source.selectedIndex]+' · '+tr('电路仿真');
+  q('.sim-left').scrollTop=q('.sim-right').scrollTop=0;
+  start(true);
  }
- function start(){
+ function start(fit=false){
   playback(false);
   for(const b of panel.querySelectorAll('[data-sim-mode]'))b.setAttribute('aria-pressed',b.dataset.simMode===mode);
   $('sim-intro').textContent=tr(mode==='ideal'?'无漏电，不模拟损坏。切换模式会复位。':'计入漏电和过载损坏。切换模式会复位。');
   $('sim-tip').textContent=tr(simTips[source.value==='unprotected'?'flyback':source.value]||'点击图中的元件查看读数。');
-  stage.innerHTML=simPicture(drawing);
-  stage.style.background=paperColor({...drawing,bg:screenBackground(drawing)});
+  // Resetting the solver doesn't change the wiring. Reuse the mounted
+  // boards and controls, even when the drawing contains thousands of holes.
+  if(fit||!sim){
+   stage.innerHTML=simPicture(drawing);
+   elements.clear();
+   for(const el of stage.querySelectorAll('[data-sim-item]'))elements.set(+el.dataset.simItem,el);
+  }
+  if(fit){
+   // Measure once, including labels, flying leads and off-board components.
+   const {x,y,width:w,height:h}=stage.getBBox();
+   simSession.bounds={x,y,w,h};
+   $('workspace').style.setProperty('--paper-color',paperColor(drawing,screenBackground(drawing)));
+   fitView();
+  }
   $('sim-clock').textContent='0.00 s';
   $('sim-events').textContent='';
   $('sim-error').hidden=true;
@@ -164,11 +217,11 @@ function simulationDialog(initial='current',preferred=null){
   selectPart(currentPart()||initial);
   switches();
   for(const c of list){
-   c.element=q('[data-sim-item="'+c.p.id+'"]');
+   c.element=elements.get(c.p.id);
    if(c.type==='trimmer')c.dial=c.element.querySelector('[data-dial]');
    if(c.type==='dipswitch')c.levers=c.element.querySelectorAll('[data-lever] rect');
-   c.lamp=q('[data-lamp="'+c.p.id+'"]');
-   c.fault=q('[data-fault="'+c.p.id+'"]');
+   c.lamp=stage.querySelector('[data-lamp="'+c.p.id+'"]');
+   c.fault=stage.querySelector('[data-fault="'+c.p.id+'"]');
    if(c.type==='display')c.lights=stage.querySelectorAll('[data-segment="'+c.p.id+'"]');
    c.element.classList.add('measurable');
   }
@@ -194,7 +247,7 @@ function simulationDialog(initial='current',preferred=null){
    if(t==='thermistor')return slider('temp','温度',-20,100,1,' °C');
    if(t==='microphone')return slider('micMv','输入幅度',0,10,.1,' mV')+
     slider('micHz','输入频率',Math.min(20,c.micHz),Math.max(4000,c.micHz),Number.isInteger(c.micHz)?1:'any',' Hz');
-   if(t==='trimmer')return '<label title="'+tr('左右拖动图中的旋钮也可调节。')+'">'+esc(p.ref)+' <input type="range" min="0" max="100" data-wiper="'+p.id+'" value="'+Math.round(c.wiper*100)+'"><output></output></label>';
+   if(t==='trimmer')return '<label title="'+tr('左右拖动图中的旋钮也可调节。')+'">'+esc(p.ref)+' · '+tr('电位器')+' <input type="range" min="0" max="100" data-wiper="'+p.id+'" value="'+Math.round(c.wiper*100)+'"><output></output></label>';
    return '';
   }).join('');
   if(!listen.hidden)$('sim-switches').insertAdjacentHTML('beforeend','<label>'+tr('试听音量')+
@@ -204,9 +257,15 @@ function simulationDialog(initial='current',preferred=null){
  function selectPart(c){
   selected=c.p.id;part.value=selected;
   history=[];nextSample=sim.time;record();
-  const b=q('[data-sim-item="'+selected+'"]').getBBox(),outline=$('sim-outline');
+  const b=elements.get(selected).getBBox(),outline=$('sim-outline');
   for(const [name,x] of Object.entries({x:b.x-.22,y:b.y-.22,width:b.width+.44,height:b.height+.44}))outline.setAttribute(name,x);
   parameters(c);
+ }
+ function revealPart(){
+  const frame=$stage.getBoundingClientRect(),box=$('sim-outline').getBoundingClientRect();
+  if(box.left>=frame.left&&box.right<=frame.right&&box.top>=frame.top+65&&box.bottom<=frame.bottom-65)return;
+  pan=plus(pan,[frame.left+frame.width/2-box.left-box.width/2,frame.top+frame.height/2-box.top-box.height/2]);
+  setPosition();
  }
  function referenceInfo(c){
   const {name,url,defaults,testMa,ratedUa,signal,outside}=c.reference;
@@ -336,7 +395,7 @@ function simulationDialog(initial='current',preferred=null){
   return done;
  }
  function tick(now){
-  if(!$dialog.open||!playing||!panel.isConnected)return;
+  if(!playing||!stage.isConnected)return;
   if(audio){
    if(now-last>=32){render();last=now}
   }else{
@@ -347,6 +406,7 @@ function simulationDialog(initial='current',preferred=null){
   if(playing)frame=requestAnimationFrame(tick);
  }
  function clicked(b){
+  if(b.id==='sim-exit'){exitSimulation();return}
   if(b.dataset.simMode&&b.dataset.simMode!==mode){
    mode=b.dataset.simMode;try{localStorage.setItem(modeKey,mode)}catch{}
    start();return;
@@ -357,13 +417,13 @@ function simulationDialog(initial='current',preferred=null){
    if(!copy.title||source.value==='unprotected'||source.value==='flyback')copy.title=exampleNames[source.selectedIndex];
    for(const p of copy.items)if(changes.has(p.id))p.sim={...changes.get(p.id)};
    if(sim?.uno)copy.sketch=program;
-   playback(false);$dialog.close();loadDrawing(copy);return;
+   exitSimulation();loadDrawing(copy);return;
   }
   if(b.id==='sim-blink')sketch.value=blinkSketch;
   if(['sim-apply','sim-store','sim-blink'].includes(b.id)){
    program=sketch.value;start();
    if(sim&&b.id==='sim-store'&&source.value==='current'){
-    change(()=>D.sketch=program);
+    commitEdit(()=>D.sketch=program);
     drawing=D;
    }
    return;
@@ -391,7 +451,7 @@ function simulationDialog(initial='current',preferred=null){
    refreshControls();
   }
   if(b.id==='sim-save'){
-   change(()=>{for(const p of D.items)if(changes.has(p.id)){
+   commitEdit(()=>{for(const p of D.items)if(changes.has(p.id)){
     const edits=changes.get(p.id);
     if(Object.keys(edits).length)p.sim={...edits};
     else delete p.sim;
@@ -400,22 +460,26 @@ function simulationDialog(initial='current',preferred=null){
   }
  }
  source.onchange=openSource;
- part.onchange=()=>{selectPart(sim.components.find(c=>c.p.id===+part.value));render()};
+ part.onchange=()=>{selectPart(sim.components.find(c=>c.p.id===+part.value));revealPart();render()};
  stage.onclick=e=>{
   const item=e.target.closest('[data-sim-item]');
-  if(!sim||!item)return;
+  if(!sim||!item||simSession.blockClick)return;
   const c=sim.components.find(c=>c.p.id===+item.dataset.simItem);
   if(!c)return;
   const bit=e.target.closest('[data-sim-bit]')?.dataset.simBit;
   if(bit!==undefined)clicked(q('[data-dip="'+c.p.id+'"][data-bit="'+bit+'"]'));
   else if(simSwitch(c.type)||c.type==='pushbutton')clicked(q('[data-sim-toggle="'+c.p.id+'"]'));
-  else if($('sim-error').hidden){selectPart(c);render()}
+  else if($('sim-error').hidden){selectPart(c);q('.sim-right').scrollTop=0;render()}
  };
  // Keep a temporary short at an end stop recoverable without losing the controls.
  function refreshControls(){
   let error;
   try{sim.refresh()}catch(err){error=err;playback(false)}
   $('sim-error').textContent=error?.message||'';
+  if(innerWidth<=830){
+   if(error)toast(error.message,4000);
+   else $('toast').classList.remove('show');
+  }
   $('sim-error').hidden=!error;
   $('sim-data').hidden=$('sim-run').disabled=$('sim-tick').disabled=listen.disabled=!!error;
   if(!error){render();return}
@@ -442,7 +506,7 @@ function simulationDialog(initial='current',preferred=null){
  let dragDial;
  stage.onpointerdown=e=>{
   const knob=e.target.closest('[data-knob]');
-  if(!sim||!knob||e.button!==0||!e.isPrimary)return;
+  if(!sim||!knob||space||e.button!==0||!e.isPrimary)return;
   const id=knob.closest('[data-sim-item]').dataset.simItem;
   const el=q('[data-wiper="'+id+'"]');
   dragDial={id:e.pointerId,el,x:e.clientX,value:el.valueAsNumber};
@@ -465,9 +529,5 @@ function simulationDialog(initial='current',preferred=null){
   changes.set(selected,{...currentPart().custom,[name]:e.target.valueAsNumber});
   start();
  };
- $dialog.addEventListener('close',()=>{
-  cancelAnimationFrame(frame);stopSound();
-  if(!$dialog.open){$dialog.replaceChildren();$dialog.onclick=null}
- },{once:true});
  openSource();
 }

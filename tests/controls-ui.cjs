@@ -20,7 +20,7 @@ async function compareArtwork(page,ids){
  // Both renderers share coordinates. Compare only the actual parts, with
  // the same viewport and resolution, omitting editor tools and meter marks.
  return page.evaluate(async ids=>{
-  const stage=document.querySelector('#sim-stage svg'),view=stage.getAttribute('viewBox');
+  const stage=document.querySelector('#sheet > #sim-stage'),view=stage.ownerSVGElement.getAttribute('viewBox');
   async function pixels(root,selector){
    const parts=ids.map(id=>{
     const el=root.querySelector('['+selector+'="'+id+'"]:not([data-label])');

@@ -58,7 +58,7 @@ async function run(){
   assert(await page.isVisible('#sim-error'));
   await click('#sim-blink');await check();
   await open('counter');await click('#sim-edit');
-  assert(!await page.isVisible('dialog'));
+  assert(!await page.isVisible('#sim-stage'));
   assert.equal(await page.locator('#drawing [data-part]:not([data-label])').count()>20,true);
   await click('[data-cmd=undo]');
   url.searchParams.set('sim','uno');await page.goto(url.href);await check();await click('#sim-edit');
@@ -81,8 +81,14 @@ async function run(){
    await page.setViewportSize({width,height:820});await page.goto(url.href);
    for(const key of ['transistors','delay','unprotected','counter','alarm','light-sound','amplifier','uno']){
     await open(key);
+    if(width<=830)await click('#tools [data-cmd=library]');
     if(key==='uno')await click('#sim-code summary');
-    assert(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1),lang+' '+key);
+    for(const id of ['library','settings']){
+     if(id==='settings'&&width<=830)await click('#tools [data-cmd=settings]');
+     assert(await page.locator('#'+id+' .scroll:visible').evaluate(el=>el.scrollWidth<=el.clientWidth+1),lang+' '+key+' '+id);
+     if(width<=830)await click('#'+id+' .closeSide:visible');
+    }
+    assert(await page.locator('#views').evaluate(el=>el.getBoundingClientRect().width<=innerWidth),lang+' '+key);
     if(lang==='en')assert(!/[\u3400-\u9fff]/.test(await get('.simulator')),key);
    }
   }

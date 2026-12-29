@@ -12,7 +12,9 @@
 
 ## 电路仿真
 
-点击画布下方的 **仿真**，可用当前图纸的接线运行，也可以选择独立实验。点元件看读数和最近 8 秒的曲线。在实物图上左右拖动电位器旋钮可调节滑片，0% 和 100% 分别接通端子 2 和 3。点开关、按钮或单个拨码，第二版和第三版的实物图都会同步显示状态。可以暂停、调速或每次前进 0.1 秒。切换模式、修改参数或点「复位」会清除电荷和损坏，开关回到初始位置。
+点击画布下方的 **仿真**，直接在编辑画布上运行当前图纸或选择独立实验。进入仿真或切换电路时会自动显示全图。拖动画布可平移，用滚轮或触控板捏合缩放，按 **0** 重新显示全图。复位和切换模式都会保留当前视角。点击 **退出仿真** 可回到原来的编辑视角。
+
+左栏可以操作开关、旋钮和传感器。点击元件，右栏会显示它的读数、最近 8 秒的曲线和参数。窄屏上可用顶部的 **控制** 和 **详情** 打开两栏。在实物图上左右拖动电位器旋钮可调节滑片，0% 和 100% 分别接通端子 2 和 3。点开关、按钮或单个拨码，第二版和第三版的实物图都会同步显示状态。可以暂停、调速或每次前进 0.1 秒。切换模式、修改参数或点「复位」会清除电荷和损坏，开关回到初始位置。
 
 - **理想仿真**忽略漏电和损坏。试试[电容保压](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=ideal&lang=zh-CN)，运行一秒后断开 S1，C1 两端仍保持约 9 V。
 - **半理想仿真**给电容并联漏电电阻。打开[同一电路](https://redither667.github.io/BreadboardStudio/?sim=hold&simMode=semi&lang=zh-CN)，10 μF 电容通过约 5.33 MΩ 放电，断开 S1 约 10 秒后剩约 7.46 V。还可以比较 [555 双灯](https://redither667.github.io/BreadboardStudio/?sim=timer&simMode=semi&lang=zh-CN)的闪烁周期。
@@ -202,6 +204,7 @@ node tests/lab.cjs
 node tests/lab-ui.cjs
 node tests/controls-ui.cjs
 node tests/simulation-ui.cjs
+node tests/sim-view.cjs
 node tests/assemblies.cjs
 node tests/power.cjs
 node tests/experiments.cjs

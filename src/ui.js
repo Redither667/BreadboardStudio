@@ -131,7 +131,7 @@ function mini(k,model=''){
  return '<svg viewBox="'+[-height*.88,-height/2,height*1.76,height].join(' ')+'">'+namespaced(definitions(body)+body,'m'+k+model.replace(/[^a-z0-9-]/gi,'_'))+'</svg>';
 }
 function styleThumbnail(ed){
- const d={...blank(),ed,rows:7,rails:D.rails,marks:D.marks};
+ const d={...blank(),ed,rows:7,rails:D.rails,marks:D.stripMarks?.[0]??D.marks};
  const l=pageBox(d).l;
  const add=(...args)=>d.items.push(makePart(d,...args));
  add('wire',[-4,1],[1,1],{color:'red'});
@@ -194,10 +194,11 @@ const railSwitch=()=>row(tr('电源轨'),choices('rails',D.rails,[[1,tr('单列'
 function styles(){
  return '<section class="block">'+configHead(tr('绘图样式'),btn('close',tr('收起面板'),'close','closeSide'))+
  '<div class="grid">'+[2,3].map(n=>'<button data-set="ed" data-val="'+n+'" aria-pressed="'+(D.ed===n)+'" class="edition'+activate(D.ed===n)+'">'+styleThumbnail(n)+'<span>'+(n===2?tr('第二版'):tr('第三版'))+'</span>'+(D.ed===n?'<i class="check">'+icon('check')+'</i>':'')+'</button>').join('')+'</div>'+
- artworkPicker()+(D.boards?'':railSwitch())+row(tr('电源轨色线'),choose('marks',D.marks,[['auto',tr('跟随版式')],['on',tr('显示')],['off',tr('隐藏')]]))+'</section>';
+ artworkPicker()+(D.boards?'':railSwitch())+'</section>';
 }
 function boardSettings(){
  return '<section class="block">'+configHead(tr('画板设置'))+
+ (!D.boards&&!boardSelection?railMarkPicker(D.rails===2,D.stripMarks?'':D.marks):'')+
  (D.boards?(boardSelection?'':boardChooser(D,'')):row(tr('孔位行数'),'<div class="number">'+btn('fewer',tr('减少一行'),'minus')+'<input aria-label="'+tr('孔位行数')+'" data-field="rows" type="number" value="'+D.rows+'" min="6" max="100">'+btn('more',tr('增加一行'),'plus')+'</div>'))+
  row(tr('元件标签'),choose('labels',D.labels,[['auto',tr('跟随版式')],['show',tr('元件参数')],['ref',tr('元件位号')],['hide',tr('隐藏')]]))+
  '</section><section class="block">'+configHead(tr('画布背景'))+backgroundPicker(false)+'</section>'+(!boardSelection&&drawingClip?clipboardButtons(false):'');
@@ -353,7 +354,7 @@ function inspect(){
   powerControls(null)+'<p class="note">'+tr('放到孔位会自动吸附，也可以放在空白处。按住 ⌥ / Alt 可关闭吸附。')+'</p></section>':'';
  // The two SVG style thumbnails depend on the style and artwork, not on
  // which component is selected. Keep them mounted across edits.
- const panel=$('inspector'),key=[language,D.ed,D.rails,!!D.boards,D.marks,artworkActive].join();
+ const panel=$('inspector'),key=[language,D.ed,D.rails,!!D.boards,D.stripMarks?.[0]??D.marks,artworkActive].join();
  if(key!==styleKey||styleKit!==customArtwork){
   panel.innerHTML=styles();
   styleNode=panel.firstElementChild;styleKey=key;styleKit=customArtwork;

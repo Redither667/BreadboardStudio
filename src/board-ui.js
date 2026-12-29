@@ -44,7 +44,7 @@ function setBoards(next,id,fit=true){
 function addBoard(key,rows=D.rows,replace=false,mode){
  if(replace){
   const d=freshBoard(key,rows,mode);
-  Object.assign(d,{ed:D.ed,bg:D.bg,labels:D.labels,marks:D.marks,view:D.view});
+  Object.assign(d,{ed:D.ed,bg:D.bg,labels:D.labels,view:D.view});
   setBoards(d,1);
  }else{
   const d={...workspace(D)},box=extent(d.boards);
@@ -97,6 +97,11 @@ function railTargets(d,m){
  return d.joints.filter(j=>j.includes(m.id)).map(j=>byId(d,j.find(id=>id!==m.id)))
   .filter(n=>isStrip(n)&&sameLength(m,n)&&localNormal(m,touchingSide(m,n))[0]&&localNormal(n,touchingSide(n,m))[0]);
 }
+function railMarkPicker(dual,mode){
+ const options=[['auto',tr(dual?'默认显示':'默认隐藏')],['on',tr('显示')],['off',tr('隐藏')]];
+ if(!mode)options.unshift(['',tr('各轨不同')]);
+ return row(tr('电源轨色线'),choose('marks',mode,options));
+}
 function railInspector(d,m){
  const targets=railTargets(d,m);
  if(!targets.length)return '';
@@ -104,7 +109,9 @@ function railInspector(d,m){
  const cuts=lists[0],mixed=lists.some(list=>list.join()!==cuts.join());
  const mode=mixed?'':cuts.length?'split':'continuous';
  const n=railGroups(first);
- let s='<h3>'+tr('电源轨连接')+'</h3>';
+ let s=railMarkPicker(isStrip(first),commonMarks(targets));
+ if(targets.length>1)s+='<p class="note">'+tr('两侧同步设置，点选电源轨可单独调整。')+'</p>';
+ s+='<h3>'+tr('电源轨连接')+'</h3>';
  if(n===1)return s+'<p class="note">'+tr('不分段')+'</p>';
  s+=choices('railMode',mode,[['continuous',tr('不分段')],['split',tr('分段')]],'full');
  if(mixed)return s+'<p class="note">'+tr('各轨断点不同。选择上方选项可统一设置。')+'</p>';
@@ -167,6 +174,12 @@ function moduleOption(key,v){
  if(key==='module'){v?selectBoard(Number(v)):pick(null);return}
  if(key==='dock'){dockTarget=Number(v);inspect();return}
  if(key==='boardRot'){turnSelection(Number(v)-(byId(d,id).rot||0));return}
+ if(key==='marks'){
+  if(!validMarks(v)||D.boards&&!id)return;
+  const targets=railTargets(d,byId(d,id??1));
+  if(targets.length)change(()=>D=setRailMarks(D,targets,v));
+  return;
+ }
  if(key==='railMode'||key==='railGap'){
   const targets=railTargets(d,byId(d,id));
   const boards=d.boards.map(m=>{

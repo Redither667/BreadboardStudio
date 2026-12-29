@@ -151,7 +151,7 @@ function panelArt(d,m,active,sides=connectorEdges(d,m)){
   }
   for(const {a,b,on} of lines.values())s+=line(a,b,on?'#ff9c15':'#90551d',.49,'square');
  }else{
-  if((d.marks==='on'||d.marks==='auto'&&!old&&isStrip(m))&&!(old&&parts)){
+  if(moduleStripes(d,m)&&!(old&&parts)){
    const cols=isStrip(m)?[railOrigin(m)[0]-.63,railOrigin(m)[0]+1.63]:isSyb(m)?[w-.66,.66]:m.kind==='single'?[.35,16.65]:[];
    cols.forEach((x,i)=>{
     const color=i?(old?'#6da5e3':'#81d4f5'):(old?'#ed6977':'#f673bf');

@@ -53,13 +53,55 @@ async function run(){
   await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.lastClip=t}}}));
   await page.goto(url.href);assert.equal(await $('#category').inputValue(),'130');
   await click('#addBoard');await shot('cards');
-  const stripes=root=>page.locator(root+' :is([stroke="#f673bf"],[stroke="#81d4f5"])').count();
+  const ink=':is([stroke="#f673bf"],[stroke="#81d4f5"],[stroke="#ed6977"],[stroke="#6da5e3"])';
+  const stripes=root=>page.locator(root+' '+ink).count();
+  const counts=()=>page.locator('#drawing [data-board]').evaluateAll((boards,ink)=>
+   boards.map(g=>g.querySelectorAll(ink).length),ink);
   for(const key of ['syb120','syb130'])assert.equal(await stripes('dialog [data-module="'+key+'"]'),0);
   assert(await stripes('dialog [data-module="full"]')>0);
   assert.equal(await $('dialog [data-module="syb130"] .rail-spec').textContent(),'20 + 15 + 20');
   await page.selectOption('#newRails','split');
   assert.equal(await $('dialog [data-module="full"] .rail-spec').textContent(),'25 + 25');
   await click('dialog [data-cmd=dismiss]');
+  // An appearance-only change must leave a single-board drawing in place.
+  await blank();await opt('ed',2);
+  const initial=await pos([0,0]);
+  assert.equal(await stripes('#drawing'),4);
+  await tap([-4,4]);await prop('marks','off');
+  assert.equal(await stripes('#drawing'),2);
+  assert.equal((await draft()).version,1);assert.deepEqual(await pos([0,0]),initial);
+  await tap([5.5,3]);assert.equal(await $('[data-field=marks]').inputValue(),'');
+  await prop('marks','auto');assert.equal(await stripes('#drawing'),4);
+  await opt('rails',1);assert.equal(await stripes('#drawing'),0);
+  await prop('marks','on');assert.equal(await stripes('#drawing'),2);
+  await opt('rails',2);
+
+  // A new board starts from its own rail type even after an explicit choice.
+  await fresh('half');
+  assert.deepEqual(await counts(),[0,2,2]);
+  await prop('module',2);await prop('marks','off');
+  assert.deepEqual(await counts(),[0,0,2]);
+  await checkCamera('undo');assert.deepEqual(await counts(),[0,2,2]);
+  await checkCamera('redo');assert.deepEqual(await counts(),[0,0,2]);
+  await click('#addBoard');await click('dialog [data-module="single"]');
+  assert.deepEqual(await counts(),[0,0,2,0]);
+  await prop('marks','on');await opt('ed',3);
+  assert.deepEqual(await counts(),[0,0,2,2]);
+  await prop('module',1);assert.equal(await $('[data-field=marks]').inputValue(),'');
+  await shot('independent-rail-stripes');
+  await nativePaste(await nativeCopy());assert.deepEqual(await counts(),[0,0,2,2,0,0,2]);
+  await prop('marks','off');assert.deepEqual(await counts(),[0,0,2,2,0,0,0]);
+  await prop('marks','auto');assert.deepEqual(await counts(),[0,0,2,2,0,2,2]);
+  await page.reload();assert.deepEqual(await counts(),[0,0,2,2,0,2,2]);
+  const exporting=page.waitForEvent('download');
+  await cmd('export');await page.selectOption('#fmt','svg');await click('#exportNow');
+  const railSvg=fs.readFileSync(await (await exporting).path());
+  assert.equal((railSvg.toString().match(/stroke="#(f673bf|81d4f5)"/g)||[]).length,8);
+  await fresh('mini');assert.equal(await page.locator('[data-field=marks]').count(),0);
+  await page.setInputFiles('#import',{name:'rails.svg',mimeType:'image/svg+xml',buffer:railSvg});
+  await page.waitForFunction(()=>document.querySelectorAll('#drawing [data-board]').length===7);
+  assert.deepEqual(await counts(),[0,0,2,2,0,2,2]);
+  console.log('OK local and grouped rail stripes, board defaults, history, clipboard, reload and editable SVG');
   await fresh('syb130','continuous');assert.equal((await draft()).boards[0].cuts,undefined);
   for(const key of ['syb120','full']){
    await fresh(key,'split');

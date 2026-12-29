@@ -144,7 +144,7 @@ function boardFit(p){
  return fits(D,p)&&(D.boards||!p.via||p.via.every(h=>inside(project(D,h))));
 }
 function setOption(key,raw){
- if(['module','dock','railMode','railGap','moduleRows','assemblyRails','boardRot','connectors'].includes(key)){moduleOption(key,raw);return}
+ if(['module','dock','marks','railMode','railGap','moduleRows','assemblyRails','boardRot','connectors'].includes(key)){moduleOption(key,raw);return}
  if(key==='artwork'){changeArtwork(raw);return}
  if(key==='snapBends'){snapBends=raw==='true';inspect();return}
  const p=current();
@@ -183,8 +183,9 @@ function setOption(key,raw){
   const out=D.items.find(q=>!fits(reduced,q)||q.via?.some(h=>h[1]>v-.1));
   if(out){toast(formatText(tr('{0} 会超出画板，请先移动该元件'),out.ref));inspect();return}
  }
- if(['ed','rails','view','marks','labels','rows','bg'].includes(key)){
+ if(['ed','rails','view','labels','rows','bg'].includes(key)){
   const next={...D,[key]:v};
+  if(key==='rails'&&v===1)delete next.stripMarks;
   if(key==='rails'&&!D.boards)next.items=D.items.map(q=>{
    // Preserve world positions when the physical rail spacing changes.
    if(singleLead(q)&&q.free)return {...q,a:unproject(next,project(D,q.a)).map(round)};
@@ -1023,7 +1024,7 @@ function examplesDialog(initial=linkedExample?.id){
 }
 function newDialog(){
  const options=[blank(),...basicExamples.map(e=>e.create())];
- Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows,bg:D.bg});
+ Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,rows:D.rows,bg:D.bg});
  const preview=(d,i)=>svgText(d,false,'tpl'+i)+'<span>'+esc(projectTitle(d))+'</span>';
  const basics=options.map((d,i)=>'<button class="template" data-template="'+i+'">'+preview(d,i)+'</button>').join('');
  const books=bookExamples.map(e=>{

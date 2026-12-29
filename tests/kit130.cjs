@@ -3,11 +3,11 @@ const src=['locale','model','boards','artwork','profiles','render','more','kit13
  f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const {freshBoard,boardPoint,readProject,makePart,socketsOf,svgText,hasRails,withCuts,railLengths,railCuts,
  rotateBoard,contacts,fits,slide,kitTerminals,kitGroups,preset,types,bookModels,newPower,blank,workspace,
- adjustableAssembly,changeRails,panelArt,railRows,bodyOffset,center,plus,createBoard,release,
+ adjustableAssembly,changeRails,setRailMarks,panelArt,railRows,bodyOffset,center,plus,createBoard,release,
  transistorLayout,moveTransistorPin,turn,project,dock}=Function(src+
  '\nreturn {freshBoard,boardPoint,readProject,makePart,socketsOf,svgText,hasRails,withCuts,railLengths,railCuts,'+
  'rotateBoard,contacts,fits,slide,kitTerminals,kitGroups,preset,types,bookModels,newPower,blank,workspace,'+
- 'adjustableAssembly,changeRails,panelArt,railRows,bodyOffset,center,plus,createBoard,release,'+
+ 'adjustableAssembly,changeRails,setRailMarks,panelArt,railRows,bodyOffset,center,plus,createBoard,release,'+
  'transistorLayout,moveTransistorPin,turn,project,dock}')();
 const roundtrip=d=>assert.deepEqual(readProject(JSON.parse(JSON.stringify(d))),d);
 for(const [key,n,split] of [['syb120',700,[25,25]],['syb130',760,[20,15,20]],['full',830,[25,25]],['half',400,[10,15]]]){
@@ -31,7 +31,7 @@ for(const [key,n,split] of [['syb120',700,[25,25]],['syb130',760,[20,15,20]],['f
    for(const ed of [2,3])for(const marks of ['on','off','auto']){
     const art=panelArt({...d,ed,marks},m,new Set());
     assert.equal((art.match(/#62656a/g)||[]).length,4*(sizes.length-1));
-    const visible=marks==='on'||marks==='auto'&&ed===3&&!key.startsWith('syb');
+    const visible=marks==='on'||marks==='auto'&&!key.startsWith('syb');
     for(const color of ed===3?['#f673bf','#81d4f5']:['#ed6977','#6da5e3']){
      assert.equal(art.includes('stroke="'+color+'"'),visible,[key,mode,ed,marks,color].join(' '));
     }
@@ -59,6 +59,55 @@ for(const [key,n,split] of [['syb120',700,[25,25]],['syb130',760,[20,15,20]],['f
   }
  }
 }
+// Stripe visibility belongs to the physical rail. Its marks must survive
+// changes to the assembly without affecting the electrical nets.
+{
+ const count=svg=>(svg.match(/stroke="#(?:ed6977|6da5e3|f673bf|81d4f5)"/g)||[]).length;
+ const stripes=d=>d.boards.filter(hasRails).map(m=>count(panelArt(d,m,new Set())));
+ for(const ed of [2,3]){
+  const original={...blank(),ed};
+  assert.equal(count(svgText(original)),4);
+  assert.equal(count(svgText({...original,rails:1})),0);
+  assert.equal(count(svgText({...original,rails:1,marks:'on'})),2);
+  const mixed=setRailMarks(original,[workspace(original).boards[1]],'off');
+  roundtrip(mixed);assert.equal(count(svgText(mixed)),2);
+  const converted=workspace(mixed);
+  roundtrip(converted);assert.deepEqual(stripes(converted),[0,2]);
+  assert.deepEqual(setRailMarks(mixed,[converted.boards[1]],'auto'),original);
+  assert.throws(()=>readProject({...mixed,stripMarks:['off','invalid']}));
+  const d={...freshBoard('half',20,'split'),ed};
+  createBoard(d,'single',30,0);createBoard(d,'rail',55,0);
+  const a=setRailMarks(d,[d.boards[1]],'off');
+  const b=setRailMarks(a,[a.boards[3]],'on');
+  roundtrip(b);assert.deepEqual(stripes(d),[4,4,0,2]);assert.deepEqual(stripes(b),[0,4,2,2]);
+  assert.equal(svgText({...d,view:'xray'},false),svgText({...b,view:'xray'},false));
+  const apart=release(b,2,1).next;
+  roundtrip(apart);assert.deepEqual(stripes(apart),[0,4,2,2]);
+  const turned=rotateBoard(apart,2);
+  roundtrip(turned);assert.deepEqual(stripes(turned),[0,4,2,2]);
+  for(const [index,value] of [[1,'invalid'],[0,'off']]){
+   const bad=structuredClone(b);bad.boards[index].marks=value;
+   assert.throws(()=>readProject(bad));
+  }
+ }
+ for(const marks of ['on','off']){
+  const legacy={...freshBoard('full'),marks};
+  createBoard(legacy,'single',30,0);
+  const loaded=readProject(legacy);
+  createBoard(loaded,'rail',55,0);createBoard(loaded,'single',65,0);
+  assert.deepEqual(stripes(loaded),marks==='on'?[2,2,2,2,0]:[0,0,0,2,0]);
+  roundtrip(loaded);
+ }
+ for(const marks of ['auto','off','on']){
+  const d=workspace({...blank(),marks});
+  const single=changeRails(d,adjustableAssembly(d,d.boards[0]),1).next;
+  const dual=changeRails(single,adjustableAssembly(single,single.boards[0]),2).next;
+  assert.deepEqual(stripes(single),marks==='on'?[2]:[0]);
+  assert.deepEqual(stripes(dual),marks==='off'?[0,0]:[2,2]);
+  roundtrip(single);roundtrip(dual);
+ }
+}
+console.log('OK independent rail stripes in both editions, legacy settings, split, detached and rotated strips');
 const standard=freshBoard('full',20,'split');
 const detached=release(standard,2,1).next;
 roundtrip(detached);assert.deepEqual(detached.boards.find(m=>m.id===2).cuts,[[5],[5]]);

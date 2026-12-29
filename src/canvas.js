@@ -52,7 +52,7 @@ const canvas=(()=>{
  function background(d,b,dragging=false){
   if(!d.boards){
    if(modules.size){sync(modules,boards,[]);put(details,'');put(stamp,'')}
-   const key=JSON.stringify([d.ed,d.rails,d.rows,d.view,d.bg,d.marks,b.x,b.y,b.w,b.h]);
+   const key=JSON.stringify([d.ed,d.rails,d.rows,d.view,d.bg,d.marks,d.stripMarks,b.x,b.y,b.w,b.h]);
    if(key!==singleKey||d.view==='xray')put(sheet,board(d));
    singleKey=key;
    return;
@@ -73,7 +73,7 @@ const canvas=(()=>{
   for(const m of d.boards){
    const node=element(modules,boards,m.id);
    const sides=connectorEdges(d,m);
-   const key=[d.ed,d.view,d.marks,m.kind,m.rows,m.profile,JSON.stringify(m.cuts),!!m.standard,!!m.right,!!m.shared,...sides].join();
+   const key=[d.ed,d.view,moduleStripes(d,m),m.kind,m.rows,m.profile,JSON.stringify(m.cuts),!!m.standard,!!m.right,!!m.shared,...sides].join();
    // A rigid translation preserves the local copper strips in X-ray mode.
    const active=tracks.get(m.id);
    if(node.panelKey!==key||xray&&!dragging&&node.active!==active){

@@ -508,7 +508,12 @@ function readProject(obj){
  const pt=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<(obj.version===2?4096:400))?v:bad();
  const d=blank(); d.title=str(obj.title,64);d.defaultTitle=obj.defaultTitle===true; d.ed=one(obj.ed,[2,3]);d.rails=one(obj.rails,[1,2]);
  d.view=one(obj.view,['board','xray','parts']);d.bg=one(obj.bg,['blue','white','clear']);
- d.marks=one(obj.marks,['auto','on','off']);d.labels=one(obj.labels,['auto','show','hide','ref']);
+ if(!validMarks(obj.marks))bad();
+ d.marks=obj.marks;d.labels=one(obj.labels,['auto','show','hide','ref']);
+ if(obj.stripMarks!==undefined){
+  if(obj.version!==1||d.rails!==2||!Array.isArray(obj.stripMarks)||obj.stripMarks.length!==2||!obj.stripMarks.every(validMarks))bad();
+  d.stripMarks=obj.stripMarks.slice();
+ }
  if(!Number.isInteger(obj.rows)||obj.rows<6||obj.rows>100)bad();d.rows=obj.rows;
  if(obj.version===2)readModules(d,obj,bad);
  if(obj.sketch!==undefined){

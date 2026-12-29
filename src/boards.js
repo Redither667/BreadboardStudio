@@ -197,6 +197,40 @@ const ispSignals=['MISO','5V','SCK','MOSI','RESET','GND'];
 // end. Empty positions alone don't split a bus. Keep the two columns
 // separate so removing or restoring a strip never merges their layouts.
 const hasRails=m=>isStrip(m)||m.kind==='single'||isSyb(m);
+// A detachable strip carries two columns. Single and SYB boards have
+// one column per side. The edition changes the ink, not its visibility.
+const validMarks=value=>['auto','on','off'].includes(value);
+const showMarks=(mode,dual)=>mode==='on'||mode==='auto'&&dual;
+const moduleStripes=(d,m)=>hasRails(m)&&showMarks(m.marks??d.marks,isStrip(m));
+function withMarks(m,mode='auto'){
+ const q={...m};
+ if(mode==='auto')delete q.marks;
+ else q.marks=mode;
+ return q;
+}
+function commonMarks(targets){
+ const mode=targets[0].marks??'auto';
+ return targets.every(m=>(m.marks??'auto')===mode)?mode:'';
+}
+// Older drawings had one switch for the whole page. Transfer its value
+// to the existing rails only, so new boards always start at their defaults.
+function localizeMarks(d){
+ if(d.marks==='auto'&&!d.stripMarks)return;
+ d.boards=d.boards.map(m=>hasRails(m)?withMarks(m,m.marks??d.stripMarks?.[m.right?1:0]??d.marks):m);
+ d.marks='auto';delete d.stripMarks;
+}
+function setRailMarks(d,targets,mode){
+ if(d.boards)return {...d,boards:d.boards.map(m=>targets.includes(m)?withMarks(m,mode):m)};
+ // Preserve the original single-board geometry until a structural edit.
+ const next={...d,marks:mode};
+ delete next.stripMarks;
+ if(d.rails===2&&targets.length===1){
+  const pair=d.stripMarks?.slice()??[d.marks,d.marks];
+  pair[targets[0].right?1:0]=mode;
+  if(pair[0]!==pair[1]){next.marks='auto';next.stripMarks=pair}
+ }
+ return next;
+}
 const railGroups=m=>Math.ceil(railRows(m).length/5);
 const railCuts=(m,side=0)=>m.cuts?.[side]||[];
 function defaultCuts(m){
@@ -340,6 +374,10 @@ function readModules(d,obj,bad){
   }
   if(src.right){if(!isStrip(m))bad();m.right=true}
   if(src.shared){if(!isStrip(m)||m.profile)bad();m.shared=true}
+  if(src.marks!==undefined){
+   if(!hasRails(m)||!validMarks(src.marks))bad();
+   m.marks=src.marks;
+  }
   if(src.cuts!==undefined){
    if(!hasRails(m)||!Array.isArray(src.cuts)||src.cuts.length!==2)bad();
    const n=railGroups(m);
@@ -350,6 +388,7 @@ function readModules(d,obj,bad){
   if(src.supply&&!['single','rail'].includes(kind))bad();
   return m;
  });
+ localizeMarks(d);
  for(const j of obj.joints){
   if(!Array.isArray(j)||j.length!==2||!j.every(x=>ids.has(x))||groupOf(d,j[0]).has(j[1]))bad();
   d.joints.push(j.slice());
@@ -383,6 +422,7 @@ function workspace(source){
  }
  d.version=2;d.boards=[];d.joints=[];
  addModule(d,d.rails===2?'dual':'single',d.rails===2?-5.5:-3,-1,d.rows);
+ localizeMarks(d);
  return d;
 }
 function moduleAt(d,[x,y]){
@@ -759,12 +799,14 @@ function changeRails(d,unit,mode){
   }
   const conflict=d.items.find(p=>contacts(p).some(h=>shifts.get(h.join())===null));
   if(conflict)return {conflict};
-  next.boards.push(withCuts(piece(id,'single',-1.5),railCuts(left,0),railCuts(right,1)));
+  const single=withCuts(piece(id,'single',-1.5),railCuts(left,0),railCuts(right,1));
+  next.boards.push(withMarks(single,commonMarks([left,right])||'auto'));
  }else{
   for(const pin of socketsOf(core))if(!pin.main)shifts.set(pin.at.join(),boardVector(core,[pin.bus.startsWith('P0')?-2:2,0]));
   const start=Math.max(...d.boards.map(q=>q.id))+1;
-  next.boards.push(piece(id,'core',1.5),withCuts(piece(start,'rail',-2.5,{profile:'grid'}),railCuts(core,0)),
-   withCuts(piece(start+1,'rail',15.5,{profile:'grid',right:true}),railCuts(core,1)));
+  const strip=(m,side)=>withMarks(withCuts(m,railCuts(core,side)),core.marks);
+  next.boards.push(piece(id,'core',1.5),strip(piece(start,'rail',-2.5,{profile:'grid'}),0),
+   strip(piece(start+1,'rail',15.5,{profile:'grid',right:true}),1));
   next.joints.push([id,start],[id,start+1]);
  }
  next.items=d.items.map(p=>unpinned(p)?p:repositionPart(d,p,h=>shifts.get(h.join())||[0,0]));

@@ -343,6 +343,7 @@ dialog:has(.gallery){width:min(910px,96vw);padding:18px 20px 20px;max-height:95d
 .assembly .subtools button{gap:4px;white-space:normal}
 .assembly .subtools button:first-child:not([data-dock]){color:var(--green)}
 .assembly .note{overflow-wrap:anywhere}
+.assembly h3{margin-top:14px}
 .fresh{display:flex;gap:7px;align-items:center;margin-top:10px;font-size:13px}
 .fresh input[type=checkbox]{height:16px;width:16px;accent-color:var(--green)}
 @media(max-width:830px){.assembly{padding-top:16px}}
@@ -938,6 +939,10 @@ const messages={
  "外壳尺寸": ["外殼尺寸","Case size"],
  "引脚布局": ["接腳配置","Leads"],
  "电源轨色线": ["電源軌色線","Rail stripes"],
+ "默认显示": ["預設顯示","Default (on)"],
+ "默认隐藏": ["預設隱藏","Default (off)"],
+ "各轨不同": ["各軌不同","Mixed"],
+ "两侧同步设置，点选电源轨可单独调整。": ["兩側同步設定，點選電源軌可單獨調整。","This sets both sides. Select a strip to change one side."],
  "元件标签": ["元件標籤","Part labels"],
  "标签": ["標籤","Label"],
  "引脚数": ["接腳數","Pin count"],
@@ -1684,7 +1689,12 @@ function readProject(obj){
  const pt=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<(obj.version===2?4096:400))?v:bad();
  const d=blank(); d.title=str(obj.title,64);d.defaultTitle=obj.defaultTitle===true; d.ed=one(obj.ed,[2,3]);d.rails=one(obj.rails,[1,2]);
  d.view=one(obj.view,['board','xray','parts']);d.bg=one(obj.bg,['blue','white','clear']);
- d.marks=one(obj.marks,['auto','on','off']);d.labels=one(obj.labels,['auto','show','hide','ref']);
+ if(!validMarks(obj.marks))bad();
+ d.marks=obj.marks;d.labels=one(obj.labels,['auto','show','hide','ref']);
+ if(obj.stripMarks!==undefined){
+  if(obj.version!==1||d.rails!==2||!Array.isArray(obj.stripMarks)||obj.stripMarks.length!==2||!obj.stripMarks.every(validMarks))bad();
+  d.stripMarks=obj.stripMarks.slice();
+ }
  if(!Number.isInteger(obj.rows)||obj.rows<6||obj.rows>100)bad();d.rows=obj.rows;
  if(obj.version===2)readModules(d,obj,bad);
  if(obj.sketch!==undefined){
@@ -1975,6 +1985,40 @@ const ispSignals=['MISO','5V','SCK','MOSI','RESET','GND'];
 // end. Empty positions alone don't split a bus. Keep the two columns
 // separate so removing or restoring a strip never merges their layouts.
 const hasRails=m=>isStrip(m)||m.kind==='single'||isSyb(m);
+// A detachable strip carries two columns. Single and SYB boards have
+// one column per side. The edition changes the ink, not its visibility.
+const validMarks=value=>['auto','on','off'].includes(value);
+const showMarks=(mode,dual)=>mode==='on'||mode==='auto'&&dual;
+const moduleStripes=(d,m)=>hasRails(m)&&showMarks(m.marks??d.marks,isStrip(m));
+function withMarks(m,mode='auto'){
+ const q={...m};
+ if(mode==='auto')delete q.marks;
+ else q.marks=mode;
+ return q;
+}
+function commonMarks(targets){
+ const mode=targets[0].marks??'auto';
+ return targets.every(m=>(m.marks??'auto')===mode)?mode:'';
+}
+// Older drawings had one switch for the whole page. Transfer its value
+// to the existing rails only, so new boards always start at their defaults.
+function localizeMarks(d){
+ if(d.marks==='auto'&&!d.stripMarks)return;
+ d.boards=d.boards.map(m=>hasRails(m)?withMarks(m,m.marks??d.stripMarks?.[m.right?1:0]??d.marks):m);
+ d.marks='auto';delete d.stripMarks;
+}
+function setRailMarks(d,targets,mode){
+ if(d.boards)return {...d,boards:d.boards.map(m=>targets.includes(m)?withMarks(m,mode):m)};
+ // Preserve the original single-board geometry until a structural edit.
+ const next={...d,marks:mode};
+ delete next.stripMarks;
+ if(d.rails===2&&targets.length===1){
+  const pair=d.stripMarks?.slice()??[d.marks,d.marks];
+  pair[targets[0].right?1:0]=mode;
+  if(pair[0]!==pair[1]){next.marks='auto';next.stripMarks=pair}
+ }
+ return next;
+}
 const railGroups=m=>Math.ceil(railRows(m).length/5);
 const railCuts=(m,side=0)=>m.cuts?.[side]||[];
 function defaultCuts(m){
@@ -2118,6 +2162,10 @@ function readModules(d,obj,bad){
   }
   if(src.right){if(!isStrip(m))bad();m.right=true}
   if(src.shared){if(!isStrip(m)||m.profile)bad();m.shared=true}
+  if(src.marks!==undefined){
+   if(!hasRails(m)||!validMarks(src.marks))bad();
+   m.marks=src.marks;
+  }
   if(src.cuts!==undefined){
    if(!hasRails(m)||!Array.isArray(src.cuts)||src.cuts.length!==2)bad();
    const n=railGroups(m);
@@ -2128,6 +2176,7 @@ function readModules(d,obj,bad){
   if(src.supply&&!['single','rail'].includes(kind))bad();
   return m;
  });
+ localizeMarks(d);
  for(const j of obj.joints){
   if(!Array.isArray(j)||j.length!==2||!j.every(x=>ids.has(x))||groupOf(d,j[0]).has(j[1]))bad();
   d.joints.push(j.slice());
@@ -2161,6 +2210,7 @@ function workspace(source){
  }
  d.version=2;d.boards=[];d.joints=[];
  addModule(d,d.rails===2?'dual':'single',d.rails===2?-5.5:-3,-1,d.rows);
+ localizeMarks(d);
  return d;
 }
 function moduleAt(d,[x,y]){
@@ -2537,12 +2587,14 @@ function changeRails(d,unit,mode){
   }
   const conflict=d.items.find(p=>contacts(p).some(h=>shifts.get(h.join())===null));
   if(conflict)return {conflict};
-  next.boards.push(withCuts(piece(id,'single',-1.5),railCuts(left,0),railCuts(right,1)));
+  const single=withCuts(piece(id,'single',-1.5),railCuts(left,0),railCuts(right,1));
+  next.boards.push(withMarks(single,commonMarks([left,right])||'auto'));
  }else{
   for(const pin of socketsOf(core))if(!pin.main)shifts.set(pin.at.join(),boardVector(core,[pin.bus.startsWith('P0')?-2:2,0]));
   const start=Math.max(...d.boards.map(q=>q.id))+1;
-  next.boards.push(piece(id,'core',1.5),withCuts(piece(start,'rail',-2.5,{profile:'grid'}),railCuts(core,0)),
-   withCuts(piece(start+1,'rail',15.5,{profile:'grid',right:true}),railCuts(core,1)));
+  const strip=(m,side)=>withMarks(withCuts(m,railCuts(core,side)),core.marks);
+  next.boards.push(piece(id,'core',1.5),strip(piece(start,'rail',-2.5,{profile:'grid'}),0),
+   strip(piece(start+1,'rail',15.5,{profile:'grid',right:true}),1));
   next.joints.push([id,start],[id,start+1]);
  }
  next.items=d.items.map(p=>unpinned(p)?p:repositionPart(d,p,h=>shifts.get(h.join())||[0,0]));
@@ -2965,12 +3017,12 @@ function board(d){
    }
    s+=box(l,-1,.28,height,'#c4c3c2')+box(r-.28,-1,.28,height,'#969594');
   }
-  const lines=d.marks==='on'||(d.marks==='auto'&&!old&&dual);
-  if(lines&&!(parts&&old)){
+  if(!(parts&&old)){
    const xs=dual?[[-4.63,1],[-2.37,0],[13.37,1],[15.63,0]]:[[-2.65,1],[13.65,0]];
-   for(const [xp,pos] of xs)s+=line([xp,-.33],[xp,d.rows-.45],pos?(old?'#ed6977':'#f673bf'):(old?'#6da5e3':'#81d4f5'),old?.14:.2);
-  }
-  if(!(old&&parts)){
+   for(const [xp,pos] of xs){
+    if(!showMarks(d.stripMarks?.[xp<0?0:1]??d.marks,dual))continue;
+    s+=line([xp,-.33],[xp,d.rows-.45],pos?(old?'#ed6977':'#f673bf'):(old?'#6da5e3':'#81d4f5'),old?.14:.2);
+   }
    const stamp=parts?box(-.17,-.17,.34,.34,'#eee'):
     box(-.335,-.335,.67,.67,old?'#cfcfcf':'#dedddd')+path('M-.335 .335V-.335H.335L-.335 .335Z',old?'#8c8e93':'#b2b0b0','none')+
     box(-.17,-.17,.34,.34,old?'#3b3c41':'#918f8f');
@@ -3947,7 +3999,7 @@ function panelArt(d,m,active,sides=connectorEdges(d,m)){
   }
   for(const {a,b,on} of lines.values())s+=line(a,b,on?'#ff9c15':'#90551d',.49,'square');
  }else{
-  if((d.marks==='on'||d.marks==='auto'&&!old&&isStrip(m))&&!(old&&parts)){
+  if(moduleStripes(d,m)&&!(old&&parts)){
    const cols=isStrip(m)?[railOrigin(m)[0]-.63,railOrigin(m)[0]+1.63]:isSyb(m)?[w-.66,.66]:m.kind==='single'?[.35,16.65]:[];
    cols.forEach((x,i)=>{
     const color=i?(old?'#6da5e3':'#81d4f5'):(old?'#ed6977':'#f673bf');
@@ -5259,7 +5311,7 @@ function mini(k,model=''){
  return '<svg viewBox="'+[-height*.88,-height/2,height*1.76,height].join(' ')+'">'+namespaced(definitions(body)+body,'m'+k+model.replace(/[^a-z0-9-]/gi,'_'))+'</svg>';
 }
 function styleThumbnail(ed){
- const d={...blank(),ed,rows:7,rails:D.rails,marks:D.marks};
+ const d={...blank(),ed,rows:7,rails:D.rails,marks:D.stripMarks?.[0]??D.marks};
  const l=pageBox(d).l;
  const add=(...args)=>d.items.push(makePart(d,...args));
  add('wire',[-4,1],[1,1],{color:'red'});
@@ -5322,10 +5374,11 @@ const railSwitch=()=>row(tr('电源轨'),choices('rails',D.rails,[[1,tr('单列'
 function styles(){
  return '<section class="block">'+configHead(tr('绘图样式'),btn('close',tr('收起面板'),'close','closeSide'))+
  '<div class="grid">'+[2,3].map(n=>'<button data-set="ed" data-val="'+n+'" aria-pressed="'+(D.ed===n)+'" class="edition'+activate(D.ed===n)+'">'+styleThumbnail(n)+'<span>'+(n===2?tr('第二版'):tr('第三版'))+'</span>'+(D.ed===n?'<i class="check">'+icon('check')+'</i>':'')+'</button>').join('')+'</div>'+
- artworkPicker()+(D.boards?'':railSwitch())+row(tr('电源轨色线'),choose('marks',D.marks,[['auto',tr('跟随版式')],['on',tr('显示')],['off',tr('隐藏')]]))+'</section>';
+ artworkPicker()+(D.boards?'':railSwitch())+'</section>';
 }
 function boardSettings(){
  return '<section class="block">'+configHead(tr('画板设置'))+
+ (!D.boards&&!boardSelection?railMarkPicker(D.rails===2,D.stripMarks?'':D.marks):'')+
  (D.boards?(boardSelection?'':boardChooser(D,'')):row(tr('孔位行数'),'<div class="number">'+btn('fewer',tr('减少一行'),'minus')+'<input aria-label="'+tr('孔位行数')+'" data-field="rows" type="number" value="'+D.rows+'" min="6" max="100">'+btn('more',tr('增加一行'),'plus')+'</div>'))+
  row(tr('元件标签'),choose('labels',D.labels,[['auto',tr('跟随版式')],['show',tr('元件参数')],['ref',tr('元件位号')],['hide',tr('隐藏')]]))+
  '</section><section class="block">'+configHead(tr('画布背景'))+backgroundPicker(false)+'</section>'+(!boardSelection&&drawingClip?clipboardButtons(false):'');
@@ -5481,7 +5534,7 @@ function inspect(){
   powerControls(null)+'<p class="note">'+tr('放到孔位会自动吸附，也可以放在空白处。按住 ⌥ / Alt 可关闭吸附。')+'</p></section>':'';
  // The two SVG style thumbnails depend on the style and artwork, not on
  // which component is selected. Keep them mounted across edits.
- const panel=$('inspector'),key=[language,D.ed,D.rails,!!D.boards,D.marks,artworkActive].join();
+ const panel=$('inspector'),key=[language,D.ed,D.rails,!!D.boards,D.stripMarks?.[0]??D.marks,artworkActive].join();
  if(key!==styleKey||styleKit!==customArtwork){
   panel.innerHTML=styles();
   styleNode=panel.firstElementChild;styleKey=key;styleKit=customArtwork;
@@ -5599,7 +5652,7 @@ function setBoards(next,id,fit=true){
 function addBoard(key,rows=D.rows,replace=false,mode){
  if(replace){
   const d=freshBoard(key,rows,mode);
-  Object.assign(d,{ed:D.ed,bg:D.bg,labels:D.labels,marks:D.marks,view:D.view});
+  Object.assign(d,{ed:D.ed,bg:D.bg,labels:D.labels,view:D.view});
   setBoards(d,1);
  }else{
   const d={...workspace(D)},box=extent(d.boards);
@@ -5652,6 +5705,11 @@ function railTargets(d,m){
  return d.joints.filter(j=>j.includes(m.id)).map(j=>byId(d,j.find(id=>id!==m.id)))
   .filter(n=>isStrip(n)&&sameLength(m,n)&&localNormal(m,touchingSide(m,n))[0]&&localNormal(n,touchingSide(n,m))[0]);
 }
+function railMarkPicker(dual,mode){
+ const options=[['auto',tr(dual?'默认显示':'默认隐藏')],['on',tr('显示')],['off',tr('隐藏')]];
+ if(!mode)options.unshift(['',tr('各轨不同')]);
+ return row(tr('电源轨色线'),choose('marks',mode,options));
+}
 function railInspector(d,m){
  const targets=railTargets(d,m);
  if(!targets.length)return '';
@@ -5659,7 +5717,9 @@ function railInspector(d,m){
  const cuts=lists[0],mixed=lists.some(list=>list.join()!==cuts.join());
  const mode=mixed?'':cuts.length?'split':'continuous';
  const n=railGroups(first);
- let s='<h3>'+tr('电源轨连接')+'</h3>';
+ let s=railMarkPicker(isStrip(first),commonMarks(targets));
+ if(targets.length>1)s+='<p class="note">'+tr('两侧同步设置，点选电源轨可单独调整。')+'</p>';
+ s+='<h3>'+tr('电源轨连接')+'</h3>';
  if(n===1)return s+'<p class="note">'+tr('不分段')+'</p>';
  s+=choices('railMode',mode,[['continuous',tr('不分段')],['split',tr('分段')]],'full');
  if(mixed)return s+'<p class="note">'+tr('各轨断点不同。选择上方选项可统一设置。')+'</p>';
@@ -5722,6 +5782,12 @@ function moduleOption(key,v){
  if(key==='module'){v?selectBoard(Number(v)):pick(null);return}
  if(key==='dock'){dockTarget=Number(v);inspect();return}
  if(key==='boardRot'){turnSelection(Number(v)-(byId(d,id).rot||0));return}
+ if(key==='marks'){
+  if(!validMarks(v)||D.boards&&!id)return;
+  const targets=railTargets(d,byId(d,id??1));
+  if(targets.length)change(()=>D=setRailMarks(D,targets,v));
+  return;
+ }
  if(key==='railMode'||key==='railGap'){
   const targets=railTargets(d,byId(d,id));
   const boards=d.boards.map(m=>{
@@ -5886,7 +5952,7 @@ const canvas=(()=>{
  function background(d,b,dragging=false){
   if(!d.boards){
    if(modules.size){sync(modules,boards,[]);put(details,'');put(stamp,'')}
-   const key=JSON.stringify([d.ed,d.rails,d.rows,d.view,d.bg,d.marks,b.x,b.y,b.w,b.h]);
+   const key=JSON.stringify([d.ed,d.rails,d.rows,d.view,d.bg,d.marks,d.stripMarks,b.x,b.y,b.w,b.h]);
    if(key!==singleKey||d.view==='xray')put(sheet,board(d));
    singleKey=key;
    return;
@@ -5907,7 +5973,7 @@ const canvas=(()=>{
   for(const m of d.boards){
    const node=element(modules,boards,m.id);
    const sides=connectorEdges(d,m);
-   const key=[d.ed,d.view,d.marks,m.kind,m.rows,m.profile,JSON.stringify(m.cuts),!!m.standard,!!m.right,!!m.shared,...sides].join();
+   const key=[d.ed,d.view,moduleStripes(d,m),m.kind,m.rows,m.profile,JSON.stringify(m.cuts),!!m.standard,!!m.right,!!m.shared,...sides].join();
    // A rigid translation preserves the local copper strips in X-ray mode.
    const active=tracks.get(m.id);
    if(node.panelKey!==key||xray&&!dragging&&node.active!==active){
@@ -6868,7 +6934,7 @@ function boardFit(p){
  return fits(D,p)&&(D.boards||!p.via||p.via.every(h=>inside(project(D,h))));
 }
 function setOption(key,raw){
- if(['module','dock','railMode','railGap','moduleRows','assemblyRails','boardRot','connectors'].includes(key)){moduleOption(key,raw);return}
+ if(['module','dock','marks','railMode','railGap','moduleRows','assemblyRails','boardRot','connectors'].includes(key)){moduleOption(key,raw);return}
  if(key==='artwork'){changeArtwork(raw);return}
  if(key==='snapBends'){snapBends=raw==='true';inspect();return}
  const p=current();
@@ -6907,8 +6973,9 @@ function setOption(key,raw){
   const out=D.items.find(q=>!fits(reduced,q)||q.via?.some(h=>h[1]>v-.1));
   if(out){toast(formatText(tr('{0} 会超出画板，请先移动该元件'),out.ref));inspect();return}
  }
- if(['ed','rails','view','marks','labels','rows','bg'].includes(key)){
+ if(['ed','rails','view','labels','rows','bg'].includes(key)){
   const next={...D,[key]:v};
+  if(key==='rails'&&v===1)delete next.stripMarks;
   if(key==='rails'&&!D.boards)next.items=D.items.map(q=>{
    // Preserve world positions when the physical rail spacing changes.
    if(singleLead(q)&&q.free)return {...q,a:unproject(next,project(D,q.a)).map(round)};
@@ -7747,7 +7814,7 @@ function examplesDialog(initial=linkedExample?.id){
 }
 function newDialog(){
  const options=[blank(),...basicExamples.map(e=>e.create())];
- Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,marks:D.marks,rows:D.rows,bg:D.bg});
+ Object.assign(options[0],{title:tr('空白画板'),ed:D.ed,rails:D.rails,rows:D.rows,bg:D.bg});
  const preview=(d,i)=>svgText(d,false,'tpl'+i)+'<span>'+esc(projectTitle(d))+'</span>';
  const basics=options.map((d,i)=>'<button class="template" data-template="'+i+'">'+preview(d,i)+'</button>').join('');
  const books=bookExamples.map(e=>{

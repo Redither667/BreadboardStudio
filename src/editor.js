@@ -1045,7 +1045,7 @@ function examplesDialog(initial=linkedExample?.id){
    event.preventDefault();show(drawingViews[Number(event.key)-1][0]);
   }
  };
- // Do not keep eight SVG thumbnails and their event handlers in a hidden dialog.
+ // Do not keep the SVG thumbnails and their event handlers in a hidden dialog.
  $dialog.addEventListener('close',()=>{
   if(!$dialog.open){$dialog.replaceChildren();$dialog.onclick=$dialog.onkeydown=null}
  },{once:true});

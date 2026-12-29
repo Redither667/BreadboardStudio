@@ -38,6 +38,27 @@ async function run(){
    await screen(id);
   }
   console.log('OK transistor instruments, delay relay and flyback comparison');
+  await open('dice');
+  const lamps=()=>page.locator('#sim-stage [data-lamp]').evaluateAll(els=>els.map(el=>+(+el.style.opacity>.1)).join(''));
+  assert.equal(await lamps(),'11101111110111');
+  const controls=page.locator('#sim-switches [data-sim-toggle]');
+  assert.equal(await controls.count(),2);
+  const s1=controls.first(),s2=controls.last();
+  const id=await s1.getAttribute('data-sim-toggle');
+  const timer=await page.locator('#sim-part option').evaluateAll(options=>options.find(o=>o.text.includes('555')).value);
+  await page.selectOption('#sim-part',timer);
+  await click('#sim-run');await click('[data-sim-item="'+id+'"]');
+  await page.waitForTimeout(90);await check();
+  assert.equal(await s1.getAttribute('aria-pressed'),'true');
+  assert.match(await get('#sim-values'),/4804 Hz/);
+  await s1.click();await click('#sim-run');
+  assert.equal(await s1.getAttribute('aria-pressed'),'false');
+  const stopped=await lamps();await tick(3);assert.equal(await lamps(),stopped);
+  await click('#sim-reset');await s2.click();await s1.click();
+  await tick(24);assert.equal(await lamps(),'00010001110111');
+  assert.match(await get('#sim-values'),/47\d.* mHz/);
+  await s1.click();await check();await screen('dice');
+  console.log('OK 14 LEDs driven by the standard board and sidebar switches at both rates');
   await open('counter');await toggle();await toggle();await toggle();
   assert.match(await get('#sim-values'),/计数\s*2/);
   assert.equal(await page.locator('[data-segment]:visible').count(),5);await screen('counter');
@@ -79,7 +100,7 @@ async function run(){
   for(const [lang,width] of [['zh-TW',390],['en',360],['en',1080]]){
    url.searchParams.set('lang',lang);url.searchParams.set('sim','transistors');
    await page.setViewportSize({width,height:820});await page.goto(url.href);
-   for(const key of ['transistors','delay','unprotected','counter','alarm','light-sound','amplifier','uno']){
+   for(const key of ['transistors','delay','unprotected','counter','dice','alarm','light-sound','amplifier','uno']){
     await open(key);
     if(width<=830)await click('#tools [data-cmd=library]');
     if(key==='uno')await click('#sim-code summary');

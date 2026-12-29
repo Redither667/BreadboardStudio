@@ -35,6 +35,10 @@ function kitRows(...types){
  return types.flatMap(type=>kitValues[type].map(([v])=>[type,v]));
 }
 const logicPins={
+ '74HC393':'1CP 1MR 1QA 1QB 1QC 1QD GND 2QD 2QC 2QB 2QA 2MR 2CP VCC',
+ '74HC08':'1A 1B 1Y 2A 2B 2Y GND 3Y 3A 3B 4Y 4A 4B VCC',
+ '74HC32':'1A 1B 1Y 2A 2B 2Y GND 3Y 3A 3B 4Y 4A 4B VCC',
+ '74HC27':'1A 1B 2A 2B 2C 2Y GND 3Y 3A 3B 3C 1Y 1C VCC',
  '4011':'A1 B1 Y1 Y2 A2 B2 VSS A3 B3 Y3 Y4 A4 B4 VDD',
  '4013':'Q1 /Q1 CP1 R1 D1 S1 VSS S2 D2 R2 CP2 /Q2 Q2 VDD',
  '4017':'Q5 Q1 Q0 Q2 Q6 Q7 Q3 VSS Q8 Q4 Q9 CO EN CP RST VDD',

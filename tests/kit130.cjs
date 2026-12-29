@@ -124,7 +124,7 @@ assert(pin('A1')[1]<pin('J1')[1]);assert(pin('X1')[0]<pin('X65')[0]);
 const relay=makePart(d,'relay4100',pin('F5'),null,{rot:3});
 assert.deepEqual(contacts(relay),['F5','E5','F6','E6','F10','E10'].map(pin));
 assert.deepEqual(kitTerminals(relay),['NC','NO','COIL 1','COIL 2','COM','COM']);
-assert.equal(Object.values(bookModels).flat().length,52);
+assert.equal(Object.values(bookModels).flat().length,54);
 for(const [t,v=''] of kitGroups.flatMap(g=>g[1])){
  const p=makePart(d,t,pin(types[t][3]?'B6':'F6'),types[t][3]?pin('J6'):null,{rot:3,...preset(t,v)});
  if(t==='transistor')p.baseOffset=-1;

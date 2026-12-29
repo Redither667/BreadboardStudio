@@ -63,4 +63,4 @@ for(const t of ['microphone','reed','battery','buzzer']){
  const anchor=d=>plus(center(d,d.items[0]),bodyOffset(d,d.items[0]));
  assert.deepEqual(anchor(next),anchor(two));
 }
-console.log('OK 13 More Electronics parts, 52 presets, package validation, legacy pitch and cross-board leads');
+console.log('OK 13 More Electronics parts, 54 presets, package validation, legacy pitch and cross-board leads');

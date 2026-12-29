@@ -6,6 +6,7 @@ const bookModels={
   ['LM339',14,'comparator 比较器'],['LM741',8,'op amp opamp 运算放大器 运放'],
   ['LM386',8,'audio amplifier 音频功放'],
   ['74HC08',14,'AND 与门'],['74HC32',14,'OR 或门'],['74HC86',14,'XOR 异或'],
+  ['74HC27',14,'triple 3-input NOR 三输入或非门'],['74HC393',14,'dual binary counter 双四位二进制计数器'],
   ['74HC11',14,'AND 与门'],['74HC02',14,'NOR 或非'],['74HC30',14,'NAND 与非'],
   ['74HC4075',14,'OR 或门'],['74HC4002',14,'NOR 或非'],['74HC7266',14,'XNOR 同或'],
   ['74HC4078',14,'OR NOR 或非'],['4078B',14,'CD4078B OR NOR 或非'],

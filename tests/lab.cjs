@@ -180,10 +180,55 @@ function dip(kind,high=[],low=[],inputs=false){
  return makeSimulation(readProject(d),'semi');
 }
 for(const [id,high,low,out,expected] of [
+ ['74HC08',[1,2],[],2,true],['74HC08',[4],[5],5,false],
+ ['74HC32',[12],[13],10,true],['74HC32',[],[9,10],7,false],
+ ['74HC27',[],[1,2,13],11,true],['74HC27',[5],[3,4],5,false],
  ['4011',[1,2],[],2,false],['4011',[2],[1],2,true],
  ['4069',[],[1],1,true],['4069',[1],[],1,false]
 ]){
  const s=dip(id,high,low);assert.equal(get(s,'chip').logic[out],expected);
+}
+for(const half of [0,1]){
+ const clock=half?13:1,s=dip('74HC393',[],[2,12],clock),chip=get(s,'chip');
+ for(let i=0;i<16;i++){
+  input(s,'button',true);assert.equal(chip.counts[half],i);
+  input(s,'button',false);assert.equal(chip.counts[half],(i+1)%16);
+  assert.equal(chip.counts[1-half],0);
+ }
+}
+for(const mode of ['ideal','semi']){
+ const drawing=simulationExample('dice'),s=makeSimulation(readProject(drawing),mode);
+ const [run,slow]=s.components.filter(c=>c.type==='button');
+ const count=s.components.find(c=>c.kind==='74HC393'),leds=s.components.filter(c=>c.type==='led');
+ assert.equal(leds.length,14);assert(leds.every(c=>c.p.mm===3));
+ const patterns=['1110111','0001000','0100010','0101010','1100011','1101011'];
+ const lamps=()=>leds.map(c=>Number(c.i>.00005)).join('');
+ const press=(c,closed)=>{c.closed=closed;s.refresh()};
+ assert.equal(lamps(),patterns[0].repeat(2));near(get(s,'regulator').v,5,.01);
+ press(run,true);near(s.clock.frequency,4800,30);
+ s.step(.00017);assert.deepEqual(count.counts,[0,0]);
+ s.step(.00008);assert.deepEqual(count.counts,[1,0]);
+ s.step(.013);assert(leds.every(c=>c.meanI>0));
+ press(run,false);const stopped=lamps();s.step(.3);assert.equal(lamps(),stopped);
+ s.reset();press(slow,true);press(run,true);
+ near(s.clock.frequency,.48,.01);
+ const seen=new Set();
+ for(let i=0;i<=36;i++){
+  if(i)s.step(i===1?2.5:1/s.clock.frequency);
+  const a=i%6,b=Math.floor(i/6)%6;
+  assert.deepEqual(count.counts,[a,b]);
+  assert.equal(lamps(),patterns[a]+patterns[b]);
+  seen.add(lamps());
+ }
+ assert.equal(seen.size,36);assert.deepEqual(s.events,[]);
+ press(run,false);const frozen=lamps();s.step(6);assert.equal(lamps(),frozen);
+ // Changing the timing parts or removing the cascade wire must change the result.
+ drawing.items.find(p=>p.ref==='C5').value='0.02μF';
+ drawing.items=drawing.items.filter(p=>!(p.type==='wire'&&p.a.join()==='3,17'&&p.b.join()==='8,14'));
+ const edit=makeSimulation(readProject(drawing),mode);input(edit,'button',true);
+ near(edit.clock.frequency,2400,20);edit.step(.0032);
+ assert.deepEqual(edit.components.find(c=>c.counts).counts,[1,0]);
+ console.log('OK '+mode+' Nice Dice, 36 LED patterns, both rates, release and modified wiring');
 }
 const ff=dip('4013',[5],[4,6],3);
 assert(!get(ff,'chip').logic[0]);input(ff,'button',true);input(ff,'button',false);

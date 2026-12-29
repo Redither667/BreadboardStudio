@@ -4,7 +4,7 @@
 
 面包板工坊是一个离线可用的面包板插图编辑器。打开网站即可编辑 555 双灯示例，或通过「新建」选择空白画板和其他示例。离线使用时下载 [docs/index.html](docs/index.html) 并用浏览器打开即可，无需安装依赖。
 
-点击顶部的[查看示例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-CN)，可以预览 3 个书中实验和 5 个基础示例。按 **1**、**2**、**3** 切换接线图、透视图和取值图。选择「在新标签页编辑」会打开示例原图，当前画布和撤销记录都会保留。示例页刷新后会还原。要保留修改，请先点「保存」下载 JSON 工程。
+点击顶部的[查看示例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-CN)，可以预览 4 个书中实验和 5 个基础示例。按 **1**、**2**、**3** 切换接线图、透视图和取值图。选择「在新标签页编辑」会打开示例原图，当前画布和撤销记录都会保留。示例页刷新后会还原。要保留修改，请先点「保存」下载 JSON 工程。
 
 右上角可切换简体中文、繁体中文和英文。首次访问按浏览器偏好选择，之后记住你的选择。切换语言会保留画布、撤销记录和自定义文字。可用链接直接指定 [简体中文](https://redither667.github.io/BreadboardStudio/?lang=zh-CN)、[繁體中文](https://redither667.github.io/BreadboardStudio/?lang=zh-TW) 或 [English](https://redither667.github.io/BreadboardStudio/?lang=en)。
 
@@ -49,16 +49,17 @@
 
 在「新建 → 书中实验」打开可编辑的接线图。下方直达链接每次都打开原图，不读写主画布的草稿。按 **2** 追踪铜条，按 **3** 查看元件参数，按 **1** 回到接线图。
 
-| [可调延时灯](https://redither667.github.io/BreadboardStudio/?example=delay) | [光控变调器](https://redither667.github.io/BreadboardStudio/?example=light-sound) | [双级音频放大器](https://redither667.github.io/BreadboardStudio/?example=amplifier) |
-| --- | --- | --- |
-| [![9 V 可调延时灯](docs/examples/delay.svg)](https://redither667.github.io/BreadboardStudio/?example=delay) | [![5 V 光控变调器](docs/examples/light-sound.svg)](https://redither667.github.io/BreadboardStudio/?example=light-sound) | [![9 V 双级音频放大器](docs/examples/amplifier.svg)](https://redither667.github.io/BreadboardStudio/?example=amplifier) |
-| Charles Platt，*Make: Electronics* 第三版，实验 10，第 96 页图 10-21、10-22。[可编辑 SVG](docs/examples/delay.svg) | Charles Platt，*Make: More Electronics*，实验 3，第 18 页图 3-2 和附录 B 第 343–344 页。[可编辑 SVG](docs/examples/light-sound.svg) | Charles Platt，*Make: More Electronics*，实验 12，第 88–89 页图 12-2、12-3。[可编辑 SVG](docs/examples/amplifier.svg) |
+| [可调延时灯](https://redither667.github.io/BreadboardStudio/?example=delay) | [光控变调器](https://redither667.github.io/BreadboardStudio/?example=light-sound) | [双级音频放大器](https://redither667.github.io/BreadboardStudio/?example=amplifier) | [电子双骰子](https://redither667.github.io/BreadboardStudio/?example=dice) |
+| --- | --- | --- | --- |
+| [![9 V 可调延时灯](docs/examples/delay.svg)](https://redither667.github.io/BreadboardStudio/?example=delay) | [![5 V 光控变调器](docs/examples/light-sound.svg)](https://redither667.github.io/BreadboardStudio/?example=light-sound) | [![9 V 双级音频放大器](docs/examples/amplifier.svg)](https://redither667.github.io/BreadboardStudio/?example=amplifier) | [![电子双骰子接线图](docs/examples/dice.svg)](https://redither667.github.io/BreadboardStudio/?example=dice) |
+| Charles Platt，*Make: Electronics* 第三版，实验 10，第 96 页图 10-21、10-22。[可编辑 SVG](docs/examples/delay.svg) | Charles Platt，*Make: More Electronics*，实验 3，第 18 页图 3-2 和附录 B 第 343–344 页。[可编辑 SVG](docs/examples/light-sound.svg) | Charles Platt，*Make: More Electronics*，实验 12，第 88–89 页图 12-2、12-3。[可编辑 SVG](docs/examples/amplifier.svg) | Charles Platt，*Make: Electronics* 第三版，实验 23，第 225–226 页图 23-14、23-15。[可编辑 SVG](docs/examples/dice.svg) |
 
+- **[电子双骰子](https://redither667.github.io/BreadboardStudio/?sim=dice&lang=zh-CN)** 直接在板上显示点数。点「运行」，再点右侧 S1 启动 555，再点一次 S1 停住。先点左侧 S2 接入 100 μF 电容，可以慢速观察 14 颗 LED。74HC08 让 74HC393 的两组计数器分别数到 6 就清零，74HC27 和 74HC32 把各组的 0 至 5 译成 6、1、2、3、4、5 点。第一组的 C 输出接到第二组的时钟输入，循环覆盖全部 36 种组合。
 - **可调延时灯**用第三版双列电源轨。从开关中脚经 1K 电阻找到 10K 电位器的滑动端。再沿电位器下方的黄色跳线，找到与 1000 μF 电容正极相连的 2N3904 基极。按住 Alt 拖动管壳，观察引脚怎样保持在原来的孔里。
 - **光控变调器**把原理图排成第二版单列接线图。绿色跳线接通 555 的 2、6 脚。PT334-6C 光敏三极管的短脚标为 C，长脚接 5 脚的控制电压节点。采用图 3-2 的 100 Ω 串联电阻和清单中的 50 Ω 扬声器。图 3-3 照片采用 63 Ω 扬声器，省略了这颗电阻。
 - **双级音频放大器**按图 12-3 从上往下排列驻极体麦克风、LM741 前置放大器、10 kΩ 音量电位器和 LM386 功率放大器。按 **2**，沿两根橙色跳线找出 LM741 的 100 kΩ 反馈电阻，再沿绿色跳线从电位器滑动端找到 LM386 的 3 脚。照片只露出扬声器引线，接线图按图 12-2 补全输出支路，扬声器选用附录 B 第 345 页建议的最低阻抗 50 Ω。
 
-三张接线图均可直接仿真，也可以改线、切换版式、导出元件清单和图片。试试[可调延时灯](https://redither667.github.io/BreadboardStudio/?sim=delay&simMode=semi&lang=zh-CN)、[光控变调器](https://redither667.github.io/BreadboardStudio/?sim=light-sound&simMode=semi&lang=zh-CN)和[双级音频放大器](https://redither667.github.io/BreadboardStudio/?sim=amplifier&simMode=semi&lang=zh-CN)。
+四张接线图均可直接仿真，也可以改线、切换版式、导出元件清单和图片。试试[可调延时灯](https://redither667.github.io/BreadboardStudio/?sim=delay&simMode=semi&lang=zh-CN)、[光控变调器](https://redither667.github.io/BreadboardStudio/?sim=light-sound&simMode=semi&lang=zh-CN)和[双级音频放大器](https://redither667.github.io/BreadboardStudio/?sim=amplifier&simMode=semi&lang=zh-CN)。
 
 ## 《Make: More Electronics》元件
 
@@ -74,7 +75,7 @@
 
 - 在右侧按数字设置拨码位置。排针或排母可设 1–40 针，须有连续可用的孔位。开关位置只影响图示。霍尔传感器和编码器可按住 Option / Alt 单独挪动外壳。
 - 选中传感器后可核对端子与孔位。光耦的 A、K、C、E 参照图 31-4。磁保持继电器按图 7-4 的俯视方向标出线圈与触点。插图按孔距简化，替代型号的引脚顺序可能不同。
-- 52 个型号预设包括 30 款芯片、19 款三极管和 3 款稳压器。搜索 `LM741`、`74HC164` 或 `4067B` 可直接放置，也可选中后更换预设。24 脚预设使用宽体封装。引脚数和排距可单独修改，旧工程按保存的封装打开。
+- 54 个型号预设包括 32 款芯片、19 款三极管和 3 款稳压器。搜索 `LM741`、`74HC164` 或 `4067B` 可直接放置，也可选中后更换预设。24 脚预设使用宽体封装。引脚数和排距可单独修改，旧工程按保存的封装打开。
 
 部分外形尺寸对照了 [Everlight ITR9606-F](https://en.everlight.com/wp-content/plugins/ItemRelationship/product_files/pdf/DRX-0000176_ITR9606-F_Datasheet_V5.pdf)、[Bourns ECW](https://www.bourns.com/docs/product-datasheets/ecw.pdf) 和 [Lite-On LTL-2000 系列](https://media.digikey.com/pdf/Data%20Sheets/Lite-On%20PDFs/LTL-2000_Series.pdf) 的资料。元件图均由工坊的 SVG 绘图代码生成。
 

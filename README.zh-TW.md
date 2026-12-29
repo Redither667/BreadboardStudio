@@ -4,7 +4,7 @@
 
 在瀏覽器繪製麵包板接線圖。首次開啟會顯示可編輯的 555 雙燈範例，按「新增」可以選擇空白畫板或其他範例。下載 [docs/index.html](docs/index.html) 後可直接離線使用。
 
-按上方的[檢視範例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-TW)，可預覽 3 個書中實驗和 5 個基礎範例。按 **1**、**2**、**3** 切換接線圖、透視圖和取值圖。選擇「在新分頁編輯」會開啟範例原圖，並保留原本的畫布和復原紀錄。重新整理範例頁會還原原圖。要保留修改，請先按「儲存」下載 JSON 專案。
+按上方的[檢視範例](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=zh-TW)，可預覽 4 個書中實驗和 5 個基礎範例。按 **1**、**2**、**3** 切換接線圖、透視圖和取值圖。選擇「在新分頁編輯」會開啟範例原圖，並保留原本的畫布和復原紀錄。重新整理範例頁會還原原圖。要保留修改，請先按「儲存」下載 JSON 專案。
 
 首次使用時會依照瀏覽器偏好選擇語言。右上角可切換繁體中文、簡體中文與英文，並保留畫布、復原紀錄和自訂文字。網址指定的語言優先。
 
@@ -47,15 +47,16 @@
 
 在「新增 → 書中實驗」開啟可編輯的接線圖。下方連結每次都會開啟原圖，不會讀寫主畫布的草稿。按 **2** 追蹤銅條，按 **3** 查看元件參數，按 **1** 回到接線圖。
 
+- [電子雙骰子](https://redither667.github.io/BreadboardStudio/?example=dice&lang=zh-TW) · [可編輯 SVG](docs/examples/dice.svg) · [執行模擬](https://redither667.github.io/BreadboardStudio/?sim=dice&lang=zh-TW)。Charles Platt，*Make: Electronics* 第三版，實驗 23，第 225–226 頁圖 23-14、23-15。按「執行」，再按右側 S1 擲骰，再按一次 S1 停住。按左側 S2 接入 100 μF 電容，讓 555 減速。74HC08 讓 74HC393 的兩組計數器分別在數到 6 時歸零，74HC27 和 74HC32 將 36 種組合顯示在板上的 14 顆 LED 上。
 - [可調延時燈](https://redither667.github.io/BreadboardStudio/?example=delay&lang=zh-TW) · [可編輯 SVG](docs/examples/delay.svg)。Charles Platt，*Make: Electronics* 第三版，實驗 10，第 96 頁圖 10-21、10-22。在 9 V 雙列電源軌板上，從 10K 可變電阻的滑動端追蹤到 1000 μF 電容及 2N3904 基極。按住 Alt 拖動電晶體外殼，接腳仍留在原孔位。
 - [光控變調器](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=zh-TW) · [可編輯 SVG](docs/examples/light-sound.svg)。Charles Platt，*Make: More Electronics*，實驗 3，第 18 頁圖 3-2 及附錄 B 第 343–344 頁。用第二版單列畫法呈現 5 V 電路。綠色跳線連接 555 的第 2、6 腳。PT334-6C 光電晶體的短腳為集極 C，長腳接第 5 腳。採用原理圖的 100 Ω 串聯電阻及 50 Ω 揚聲器。圖 3-3 的照片改用 63 Ω 揚聲器並省略這顆電阻。
 - [雙級音訊放大器](https://redither667.github.io/BreadboardStudio/?example=amplifier&lang=zh-TW) · [可編輯 SVG](docs/examples/amplifier.svg)。Charles Platt，*Make: More Electronics*，實驗 12，第 88–89 頁圖 12-2、12-3。這塊 9 V 單列電源軌板由上往下排列麥克風、LM741 前置放大器、10 kΩ 音量可變電阻與 LM386 功率放大器。按 **2**，沿橘色跳線找出 100 kΩ 回授電阻，再沿綠色跳線從滑動端找到 LM386 的第 3 腳。照片只露出揚聲器引線，接線圖依圖 12-2 補全輸出支路，揚聲器選用附錄 B 第 345 頁建議的最低阻抗 50 Ω。
 
-三張接線圖都能直接模擬，也能改線及匯出元件清單和圖片。試試[可調延時燈](https://redither667.github.io/BreadboardStudio/?sim=delay&simMode=semi&lang=zh-TW)、[光控變調器](https://redither667.github.io/BreadboardStudio/?sim=light-sound&simMode=semi&lang=zh-TW)和[雙級音訊放大器](https://redither667.github.io/BreadboardStudio/?sim=amplifier&simMode=semi&lang=zh-TW)。
+四張接線圖都能直接模擬，也能改線及匯出元件清單和圖片。試試[可調延時燈](https://redither667.github.io/BreadboardStudio/?sim=delay&simMode=semi&lang=zh-TW)、[光控變調器](https://redither667.github.io/BreadboardStudio/?sim=light-sound&simMode=semi&lang=zh-TW)和[雙級音訊放大器](https://redither667.github.io/BreadboardStudio/?sim=amplifier&simMode=semi&lang=zh-TW)。
 
 ## 《Make: More Electronics》元件
 
-[開啟 13 種新增元件](https://redither667.github.io/BreadboardStudio/?library=more&lang=zh-TW) · [瀏覽 52 個型號預設](https://redither667.github.io/BreadboardStudio/?library=models&lang=zh-TW) · [兩版外觀對照](docs/examples/more-components.svg)
+[開啟 13 種新增元件](https://redither667.github.io/BreadboardStudio/?library=more&lang=zh-TW) · [瀏覽 54 個型號預設](https://redither667.github.io/BreadboardStudio/?library=models&lang=zh-TW) · [兩版外觀對照](docs/examples/more-components.svg)
 
 元件庫上方可篩選清單，切換時會保留畫布。新增元件參考 Charles Platt 的 *Make: More Electronics* 第一版附錄 B 第 343–350 頁與各實驗插圖。
 
@@ -63,7 +64,7 @@
 - 開關與調節包括 4 或 8 位指撥開關、DPDT 雙刀按鈕、SPDT 撥桿開關、磁簧開關、DS1E 磁保持繼電器及 ECW1J 旋轉編碼器。點選編號可改變指撥開關的圖示位置。
 - 另有 LED 光條、1–40 針的排針與排母、帶引線的 9V 電池。外形依孔距簡化，替代型號的接腳順序可能不同。
 
-搜尋 `LM741`、`74HC164` 或 `4067B` 可直接放置，選取元件後也能更換型號預設。預設涵蓋 30 款晶片、19 款電晶體和 3 款穩壓器。24 腳預設採用寬體封裝，可手動更改接腳數和兩排間距，舊專案保留原有封裝。
+搜尋 `LM741`、`74HC164` 或 `4067B` 可直接放置，選取元件後也能更換型號預設。預設涵蓋 32 款晶片、19 款電晶體和 3 款穩壓器。24 腳預設採用寬體封裝，可手動更改接腳數和兩排間距，舊專案保留原有封裝。
 
 ## 《麵包板電子製作130例》與分段電源軌
 

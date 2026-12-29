@@ -23,10 +23,10 @@ async function check(){
   await press('title');await page.fill('#edit','My drawing');await page.keyboard.press('Enter');
   const main=await draft();
   await shot('header');await press('examples');await shot('gallery');
-  assert.equal(await menu.inputValue(),'amplifier');
-  assert.equal(await page.locator('.gallery-list [data-preview]').count(),8);
+  assert.equal(await menu.inputValue(),'dice');
+  assert.equal(await page.locator('.gallery-list [data-preview]').count(),9);
   const names=new Map();
-  for(const id of ['external','uno','button','transistors','flasher','delay','light-sound','amplifier']){
+  for(const id of ['dice','external','uno','button','transistors','flasher','delay','light-sound','amplifier']){
    await page.locator('[data-preview="'+id+'"]').click();
    assert.equal(await menu.inputValue(),id);
    const link=new URL(await page.locator('#galleryEdit').evaluate(a=>a.href));
@@ -102,7 +102,7 @@ async function check(){
   assert.equal(await menu.inputValue(),'light-sound');
   await page.keyboard.press('Escape');
   assert.equal(await draft(),main);assert.deepEqual(errors,[]);
-  console.log('OK all 8 previews, 3 views, languages, mobile layouts, direct link, separate editor tabs, drafts and undo');
+  console.log('OK all 9 previews, 3 views, languages, mobile layouts, direct link, separate editor tabs, drafts and undo');
  }finally{await browser.close()}
 }
 check().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,8 +1,9 @@
 // The simulator uses the editor's viewport. Its live SVG layer, controls
 // and camera can be discarded without touching the underlying drawing.
 let simSession=null;
-const simExamples=['current','hold','overload','led','timer','transistors','delay','flyback','unprotected','alarm','counter','light-sound','amplifier','uno'];
+const simExamples=['current','hold','overload','led','timer','transistors','flyback','unprotected','alarm','counter','uno',...bookExamples.map(e=>e.id)];
 const simTips={
+ ...Object.fromEntries(bookExamples.map(e=>[e.id,e.simTip])),
  hold:'运行后断开 S1，观察 C1 的电压。',overload:'观察 R1 的功耗与额定功率。',led:'切换 S1，观察 LED 和电源电流。',
  delay:'运行约 15 秒，观察 K1 吸合。将 S1 切到 2–3，观察释放过程。',
  flyback:'用半理想模式闭合 S1，前进 0.1 秒再断开。比较有无续流二极管时 Q1 的耐压。',
@@ -57,7 +58,8 @@ function enterSimulation(initial='current',preferred=null){
  closePanels();space=false;pinch=hoverPoint=null;
  $('toast').classList.remove('show');
  const exampleNames=[tr('当前图纸')+' · '+projectTitle(D),tr('电容保压与漏电'),tr('电阻过载'),tr('按钮点亮 LED'),tr('555 双灯交替闪烁'),
-  tr('双管交替闪光'),tr('可调延时灯'),tr('继电器 · 有续流二极管'),tr('继电器 · 无续流二极管'),tr('光温报警器'),tr('按键计数器'),tr('光控变调器'),tr('双级音频放大器'),tr('Arduino 与小型面包板')];
+  tr('双管交替闪光'),tr('继电器 · 有续流二极管'),tr('继电器 · 无续流二极管'),tr('光温报警器'),tr('按键计数器'),tr('Arduino 与小型面包板'),
+  ...bookExamples.map(e=>projectTitle(e.create()))];
  const modeKey='breadboard-studio.sim-mode';
  let mode='ideal';
  try{if(localStorage.getItem(modeKey)==='semi')mode='semi'}catch{}
@@ -88,7 +90,7 @@ function enterSimulation(initial='current',preferred=null){
    '<button id="sim-blink">'+tr('载入闪烁程序')+'</button></details></section>'+
   '<details class="block sim-info"><summary>'+tr('支持范围与模型假设')+'</summary>'+
   '<p>'+tr('使用一对直流电源线、一组电池或一块 USB 供电的 Uno。支持阻容、开关、二极管、LED、555、三极管、继电器、光敏与热敏器件。未建模的器件会停止计算。')+'</p>'+
-  '<p>'+tr('数字模型包括 4011、4069、4013、4017、4026B 和共阴数码管。模拟模型包括 LM339、LM741、LM386、78xx 和 ULN2003。忽略门延迟及芯片内部损耗。')+'</p>'+
+  '<p>'+tr('数字模型包括 74HC08、74HC27、74HC32、74HC393、4011、4069、4013、4017、4026B 和共阴数码管。模拟模型包括 LM339、LM741、LM386、78xx 和 ULN2003。忽略门延迟及芯片内部损耗。')+'</p>'+
   '<p>'+tr('话筒与有源蜂鸣器使用合成信号。半理想模式计入扬声器音圈电感。波形显示端电压，试听按音圈电流以 48 kHz、1× 播放。试听音量不影响电路。Uno 使用简化的指令解释器和 500 Hz PWM，不访问硬件。')+'</p>'+
   '<p>'+tr('半理想模式估算三极管增益、漏电和线圈电感。断电尖峰超过三极管耐压时按开路处理，尖峰幅度和失效时间仅作示意。')+'</p>'+
   '<p>'+tr('两种模式都采用理想电源、近似恒压降二极管和简化的 555。半理想模式按手册限值估算电容漏电和二极管反向电流。用功率比、正向电流比和电压比的平方中最大的一项计算负荷。电解电容反向限值假定为 1 V。')+'</p>'+
@@ -330,9 +332,10 @@ function enterSimulation(initial='current',preferred=null){
   $('sim-amps').textContent=simUnits(sim.source.i,'A');
   for(const item of sim.components){
    if(item.lamp){
-    const light=Math.min(1,Math.sqrt(Math.max(0,item.i)/.02));
+    const current=playing&&sim.clock?.frequency>60?(item.meanI??item.i):item.i;
+    const light=Math.min(1,Math.sqrt(Math.max(0,current)/.02));
     item.lamp.style.opacity=light;
-    item.element.style.filter=light?'brightness('+(1+light*.42)+')':'';
+    item.element.style.filter=light?'brightness('+(1+light*.42)+')':'brightness(.45)';
    }
    if(item.fault)item.fault.style.display=item.failed?'':'none';
    syncMechanism(item);
@@ -359,6 +362,8 @@ function enterSimulation(initial='current',preferred=null){
   if(c.kind==='ldr'||c.kind==='thermistor')report+=value('阻值',simUnits(c.ohm,'Ω'));
   if(sim.audio.includes(c))report+=value('频率',simUnits(c.tone,'Hz'));
   if(c.type==='speaker')report+=value('RMS',simUnits(Math.sqrt(c.rms2),'V'));
+  if(c.kind==='74HC393')report+=c.counts.map((n,i)=>value(tr('计数')+' '+(i+1),n.toString(2).padStart(4,'0'))).join('');
+  if(sim.clock&&c===sim.clock.timer)report+=value('频率',simUnits(sim.clock.frequency,'Hz'));
   if(['4017','4026'].includes(c.kind))report+=value('计数',c.digit);
   if(c.kind==='display')report+=value('点亮段',Array.from('abcdefg·').filter((_,i)=>c.segments&(1<<i)).join(' ')||'—');
   if(c.kind==='UNO')report+=c.io.map((io,i)=>io.mode==='OUTPUT'?value(unoNames[i]+' · OUTPUT',io.pwm==null?io.level?'HIGH':'LOW':Math.round(100*io.pwm)+'% PWM'):'').join('');
@@ -429,6 +434,16 @@ function enterSimulation(initial='current',preferred=null){
   }
   if(!sim)return;
   if(b.id==='sim-listen')playSound();
+  if(playing&&!audio&&(b.dataset.dip||b.dataset.simToggle)){
+   // Sample the old contacts at the event time, including the fractional
+   // step. Quantizing every edge to 5 ms aliases high-frequency clocks.
+   const now=performance.now();
+   const elapsed=budget*5+Math.max(0,now-last)*Number(speed.value);
+   last=now;
+   budget=Math.max(0,Math.floor(elapsed/5)-5);
+   const seconds=(elapsed-budget*5)/1000;
+   if(seconds>0)try{sim.step(seconds)}catch(err){fail(err);return}
+  }
   if(b.dataset.dip){
    const c=sim.components.find(c=>c.p.id===+b.dataset.dip);
    c.bits^=1<<Number(b.dataset.bit);

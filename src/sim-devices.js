@@ -2,7 +2,7 @@
 // assembled network. All operating state belongs to one run.
 const isRelay=c=>c.type==='relay'||c.type==='relay4100';
 const simSampleRate=48000;
-const logicICs=['4011','4069','4013','4017','4026'];
+const logicICs=['4011','4069','4013','4017','4026','74HC08','74HC27','74HC32','74HC393'];
 function deviceKind(p){
  if(p.type==='chip'){
   const chip=labChip(p);
@@ -37,6 +37,7 @@ function resetDevice(c){
   logic:[],lastClock:[false,false],memory:[false,false],digit:0,bits:c.p.bits||0,
   segments:0,illuminated:0,clip:0,active:false,sourcing:false});
  if(c.kind==='microphone')Object.assign(c,{micHz:c.rating.toneHz,phase:0});
+ if(c.kind==='74HC393')c.counts=[0,0];
  if(c.kind==='speaker'||c.kind==='buzzer')Object.assign(c,{
   rms2:0,tone:0,voiceI:0,sampleArea:0,terminalArea:0,dc:0,prevV:0,armed:false,
   crossing:0,period:0,trace:new Float32Array(simSampleRate*.008),sampleIndex:0,record:[]});
@@ -263,6 +264,47 @@ function counterDemo(){
  put('resistor',[11,12],[10,26],{value:'470',body:[1.2,1.3],lab:'hide'});
  return rotateBoard(workspace(d),1,3);
 }
+// Resolve individual edges of a standard two-resistor 555 oscillator.
+// A 5 ms display sample may span many clocks. Only reduce the isolated
+// timing network. Loaded or modulated timing pins use the general solver.
+function astableClock(sim){
+ if(sim.fast||sim.timers.length!==1)return;
+ const timer=sim.timers[0],[g,trig,,reset,control,cap,dis,vcc]=timer.nodes;
+ if(g!==-2||cap<0||cap!==trig||dis<0||control<0)return;
+ const connected=node=>sim.components.filter(c=>!c.failed&&c!==timer&&!simSwitch(c.type)&&c.nodes.includes(node));
+ const bypass=c=>simCap(c.type)&&c.nodes[1]===g;
+ const pair=connected(dis),rb=pair.find(c=>c.nodes.includes(cap)),ra=pair.find(c=>c!==rb);
+ if(pair.length!==2||!pair.every(c=>c.type==='resistor'&&c.value>0)||!rb)return;
+ const supply=ra.nodes.find(i=>i!==dis);
+ if(supply!==reset||!connected(control).every(bypass))return;
+ if(vcc!==supply&&(vcc<0||connected(vcc).length))return;
+ const caps=connected(cap).filter(c=>c!==rb);
+ if(!caps.length||!caps.every(bypass))return;
+ const reg=sim.devices.find(c=>c.kind==='78xx'&&c.nodes[0]===-1&&c.nodes[1]===g&&c.nodes[2]===supply);
+ const volts=supply===-1?sim.source.v:reg?Math.min(regulatedVoltage(reg),sim.source.v-(sim.semi?2:0)):0;
+ if(!(volts>=2))return;
+ const farads=caps.reduce((sum,c)=>sum+c.value,0);
+ const leak=sim.semi?caps.reduce((sum,c)=>sum+1e-6/c.rating.leakM,0):0;
+ // Pin 7 has the same 10 ohm on resistance as the stamped discharge switch.
+ const phase=(target,r,threshold)=>{
+  const k=1/(1+r*leak);
+  return {target:target*k,tau:r*k*farads,threshold};
+ };
+ const up=phase(volts,ra.value+rb.value,2*volts/3);
+ const down=phase(volts*10/(ra.value+10),rb.value+10*ra.value/(ra.value+10),volts/3);
+ if(Math.min(up.tau,down.tau)<1e-5)return;
+ // Closing a parallel-capacitor switch conserves the stored charge.
+ const initial=caps.reduce((sum,c)=>sum+c.chargeV*c.value,0)/farads;
+ for(const c of caps)c.chargeV=initial;
+ const on=vcc===supply;
+ timer.high=on&&(initial<=down.threshold||timer.high&&initial<up.threshold);
+ const duration=(p,v)=>{
+  const ratio=(p.threshold-p.target)/(v-p.target);
+  return ratio>0&&ratio<=1?-p.tau*Math.log(ratio):Infinity;
+ };
+ const period=duration(up,down.threshold)+duration(down,up.threshold);
+ return {timer,caps,on,frequency:on?1/period:0,up,down,duration};
+}
 function stampDigital(c,put){
  const q=c.nodes;
  if(c.kind==='display'){
@@ -287,7 +329,23 @@ function updateDigital(c,v){
  const out=[],set=(p,on)=>{out[p-1]=!!on};
  c.output=0;
  if(supply>=2){
-  if(c.kind==='4011'){
+  if(c.kind==='74HC393'){
+   for(const [i,cp,reset,a,dir] of [[0,1,2,3,1],[1,13,12,11,-1]]){
+    const clock=input(cp);
+    if(input(reset))c.counts[i]=0;
+    else if(!clock&&c.lastClock[i])c.counts[i]=(c.counts[i]+1)&15;
+    c.lastClock[i]=clock;
+    for(let bit=0;bit<4;bit++)set(a+dir*bit,c.counts[i]&(1<<bit));
+   }
+   c.output=2;
+  }else if(c.kind==='74HC08'||c.kind==='74HC32'){
+   for(const [a,b,o] of [[1,2,3],[4,5,6],[9,10,8],[12,13,11]])
+    set(o,c.kind==='74HC08'?input(a)&&input(b):input(a)||input(b));
+   c.output=2;
+  }else if(c.kind==='74HC27'){
+   for(const [a,b,d,o] of [[1,2,13,12],[3,4,5,6],[9,10,11,8]])set(o,!(input(a)||input(b)||input(d)));
+   c.output=5;
+  }else if(c.kind==='4011'){
    for(const [a,b,o] of [[1,2,3],[5,6,4],[8,9,10],[12,13,11]])set(o,!(input(a)&&input(b)));
    c.output=2;
   }else if(c.kind==='4069'){
@@ -313,12 +371,13 @@ function updateDigital(c,v){
     set(4,input(3));set(5,c.digit<5);set(14,c.digit!==2);c.output=9;
    }
   }
- }else{c.digit=0;c.memory.fill(false);c.lastClock.fill(false)}
+ }else{c.digit=0;c.memory.fill(false);c.lastClock.fill(false);c.counts?.fill(0)}
  const change=q.some((_,i)=>out[i]!==c.logic[i]);
  c.logic=out;return change;
 }
 // Output/input(+)/input(-), zero-based pins of the DIP-14 comparator.
 const comparatorPins=[[1,4,3],[0,6,5],[13,8,7],[12,10,9]];
+const regulatedVoltage=c=>/33$/.test(c.p.value)?3.3:/06$/.test(c.p.value)?6:5;
 function stampAnalog(c,sim,put){
  const q=c.nodes,t=c.kind,semi=sim.semi;
  if(t==='LM339'){
@@ -364,7 +423,7 @@ function updateAnalog(c,sim,v){
  }
  if(t==='78xx'){
   const was=c.active;
-  c.goal=/33$/.test(c.p.value)?3.3:/06$/.test(c.p.value)?6:5;
+  c.goal=regulatedVoltage(c);
   const available=p(0)-p(1)-(sim.semi?2:0);
   c.active=available>0;c.clip=available<c.goal;
   return old!==c.clip||was!==c.active;

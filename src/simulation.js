@@ -146,15 +146,23 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
  sim.hasBjt=sim.devices.some(c=>c.kind==='BJT');
  sim.relays=components.filter(isRelay);
  sim.audio=components.filter(c=>['speaker','buzzer'].includes(c.type));
+ sim.leds=components.filter(c=>c.type==='led');
  sim.fast=sim.audio.length>0||components.some(c=>c.type==='microphone');
  sim.timers=components.filter(c=>c.timer);
- sim.maxStep=sim.fast?1/simSampleRate:sim.relays.length?.0005:sim.hasBjt?.001:.005;
+ sim.baseStep=sim.fast?1/simSampleRate:sim.relays.length?.0005:sim.hasBjt?.001:.005;
  sim.reset=()=>{
+  sim.maxStep=sim.baseStep;
   sim.time=0;sim.sampleTime=0;sim.events=[];
   for(const c of components)Object.assign(c,{heat:0,failed:null,chargeV:0,capI:0,closed:!!c.p.bits,
    wiper:.5,region:0,high:false,v:0,i:0,power:0,leak:0});
   for(const c of sim.devices)resetDevice(c);
   sim.size=simNodes(parts,source);
+  // Start bypass capacitors on a directly powered regulator at its DC
+  // voltage. A time-zero readout should not include an inrush impulse.
+  for(const r of sim.devices)if(r.kind==='78xx'&&r.nodes[0]===-1&&r.nodes[1]===-2&&r.nodes[2]>=0){
+   for(const c of components)if(simCap(c.type)&&c.nodes[0]===r.nodes[2]&&c.nodes[1]===-2)
+    c.chargeV=Math.max(0,Math.min(regulatedVoltage(r),source.v-(sim.semi?2:0)));
+  }
   seedOscillator(sim);
   // Bound the timer step by its actual timing network. DC and long
   // experiments keep their larger step. Audio has its own sample clock.
@@ -164,10 +172,13 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
    if(cap&&resistor)sim.maxStep=Math.min(sim.maxStep,Math.max(1/48000,cap.value*resistor.value/30));
   }
   sim.fastFor=0;
+  sim.normalStep=sim.maxStep;
   sim.refresh();
  };
  sim.refresh=()=>{
   sim.size=simNodes(parts,source);
+  sim.clock=astableClock(sim);
+  sim.maxStep=sim.clock?sim.baseStep:sim.normalStep;
   if(sim.fast&&sim.timers.length)for(const c of components)if(simCap(c.type)){
    c.timing=sim.timers.some(({nodes:q})=>q[1]===q[5]&&c.nodes.includes(q[5])&&c.nodes.includes(q[0]));
   }
@@ -182,12 +193,25 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
  };
  sim.step=dt=>{
   if(!(dt>0&&Number.isFinite(dt)))throw Error('dt');
+  // Integrate LED current over this sample instead of aliasing a fast
+  // counter to the single pattern present at the end of each screen frame.
+  const average=sim.clock?.frequency>60;
+  if(average)for(const c of sim.leds)c.meanI=0;
   let left=dt;
   while(left>1e-12){
    let h=Math.min(left,sim.fastFor>0?.000005:sim.maxStep);
    if(sim.fast)h=Math.min(h,1/simSampleRate-sim.sampleTime);
    if(sim.uno)h=Math.min(h,unoStep(sim.uno,sim.time));
    let edge=null;
+   if(sim.clock?.on){
+    const {timer,caps,up,down,duration}=sim.clock;
+    const phase=timer.high?up:down;
+    const until=duration(phase,caps[0].chargeV);
+    if(until<=h){
+     h=Math.max(1e-12,until);
+     edge={timer,high:!timer.high};
+    }
+   }
    if(sim.dynamic){
     // Back up only discrete Newton regions. History, heat and clocks are
     // committed after convergence, so failed attempts consume no time.
@@ -210,6 +234,7 @@ function makeSimulation(drawing,mode='ideal',overrides=new Map(),program=drawing
      }
     }
    }
+   if(average)for(const c of sim.leds)c.meanI+=Math.max(0,c.i)*h/dt;
    sim.time+=h;left-=h;sim.fastFor-=h;
    // Relay, PWM and threshold events can split one audio sample into
    // several solves. Only completed sample periods go to the sound card.
@@ -307,7 +332,12 @@ function simSolve(sim,dt,edge=null){
     if(a>=0||b>=0){
      // Trapezoidal integration for the astable timing ramp. At a switch
      // the zero-time solve supplies a fresh derivative on the new branch.
-     const ramp=dt&&c.timing,g=ramp?2*r/h:r/h;
+     const ramp=dt&&c.timing;
+     // Exact exponential companion for an isolated RC interval ending
+     // at the next clock edge, including parallel capacitors and leakage.
+     const clock=dt&&sim.clock?.on&&sim.clock.caps.includes(c)?sim.clock:null;
+     const tau=clock&&(clock.timer.high?clock.up:clock.down).tau;
+     const g=tau?r/tau/Math.expm1(h/tau):ramp?2*r/h:r/h;
      branch(c,a,b,g,c.chargeV+(ramp?c.capI/g:0),null,'storage');
     }
     if(semi)branch(c,a,b,1e-6/c.rating.leakM);
@@ -349,7 +379,7 @@ function simSolve(sim,dt,edge=null){
     const region=forward?1:reverse?(c.reference.signal&&dv< -20?-2:-1):0;
     if(region!==c.region){c.region=region;changed=true}
    }
-   if(c.timer){
+   if(c.timer&&!sim.clock){
     const pin=k=>v(q[k-1])-v(q[0]);
     const high=pin(8)<=0||pin(4)<.7?false:pin(2)<pin(5)/2?true:pin(6)>pin(5)?false:c.high;
     c.nextHigh=high;

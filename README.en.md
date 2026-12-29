@@ -4,7 +4,7 @@
 
 Draw solderless breadboard layouts in your browser. Start with the editable 555 LED flasher or choose **New** for a blank board or another example. For offline use, download [docs/index.html](docs/index.html) and open it in a browser.
 
-Select [Examples](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=en) in the top bar to preview three book experiments and five basic circuits. Press **1**, **2** or **3** for wiring, X-ray or values. **Edit in new tab** opens a fresh copy and leaves your current drawing and undo history intact. Reloading restores the original example. Use **Save** to download a JSON project before leaving if you want to keep your edits.
+Select [Examples](https://redither667.github.io/BreadboardStudio/?examples=amplifier&lang=en) in the top bar to preview four book experiments and five basic circuits. Press **1**, **2** or **3** for wiring, X-ray or values. **Edit in new tab** opens a fresh copy and leaves your current drawing and undo history intact. Reloading restores the original example. Use **Save** to download a JSON project before leaving if you want to keep your edits.
 
 The editor starts in the first supported browser language. Switch between English, Simplified Chinese and Traditional Chinese using the menu in the top right. Your drawing, custom labels and undo history stay in place. A language specified in the URL takes priority.
 
@@ -47,6 +47,7 @@ Semi-ideal mode picks reference parts by capacitance, part number, LED color and
 
 Open **New → Book experiments** to choose a circuit. Every direct link starts with the original circuit and leaves your main draft untouched. Press **2** for X-ray, **3** for values and **1** to return to wiring.
 
+- [Nice Dice](https://redither667.github.io/BreadboardStudio/?example=dice&lang=en) · [Editable SVG](docs/examples/dice.svg) · [Run the circuit](https://redither667.github.io/BreadboardStudio/?sim=dice&lang=en). Charles Platt, *Make: Electronics*, third edition, experiment 23, pp. 225–226, Figs. 23-14 and 23-15. Select **Run**, then click S1 on the right to roll. Click S1 again to stop. Toggle S2 on the left to add 100 μF and slow down the 555. The two halves of the 74HC393 count through all 36 combinations. The 74HC08 resets each counter at six. The 74HC27 and 74HC32 decode the patterns on the 14 board LEDs.
 - [Adjustable delay light](https://redither667.github.io/BreadboardStudio/?example=delay&lang=en) · [Editable SVG](docs/examples/delay.svg). Charles Platt, *Make: Electronics*, third edition, experiment 10, p. 96, Figs. 10-21 and 10-22. On this 9 V board, trace the 10K trimmer wiper to the 1000 μF capacitor and 2N3904 base. Hold Alt and move the transistor body to leave its leads in place.
 - [Light-controlled tone](https://redither667.github.io/BreadboardStudio/?example=light-sound&lang=en) · [Editable SVG](docs/examples/light-sound.svg). Charles Platt, *Make: More Electronics*, experiment 3, p. 18, Fig. 3-2 and Appendix B, pp. 343–344. This 5 V layout uses the second-edition style. Follow the green jumper from 555 pin 2 to 6 and the PT334-6C emitter to pin 5. The short collector lead is marked C. The layout keeps the 100 Ω resistor from the schematic in series with a 50 Ω speaker. The 63 Ω speaker in the photo in Fig. 3-3 omits the resistor.
 - [Two-stage audio amplifier](https://redither667.github.io/BreadboardStudio/?example=amplifier&lang=en) · [Editable SVG](docs/examples/amplifier.svg). Charles Platt, *Make: More Electronics*, experiment 12, pp. 88–89, Figs. 12-2 and 12-3. On this 9 V board, follow the microphone signal through the LM741 preamp, 10 kΩ volume control and LM386 power amp. Press **2** to trace the orange jumpers to the 100 kΩ feedback resistor and the green jumper from the wiper to LM386 pin 3. The photo shows only the speaker wires. The drawing includes the full output branch from Fig. 12-2 and uses a 50 Ω speaker, the minimum impedance listed in Appendix B, p. 345.
@@ -55,7 +56,7 @@ All drawings use editable built-in parts. Run the [delay light](https://redither
 
 ## Parts from Make: More Electronics
 
-[Open the 13 new parts](https://redither667.github.io/BreadboardStudio/?library=more&lang=en) · [Browse 52 presets](https://redither667.github.io/BreadboardStudio/?library=models&lang=en) · [Compare the two styles](docs/examples/more-components.svg)
+[Open the 13 new parts](https://redither667.github.io/BreadboardStudio/?library=more&lang=en) · [Browse 54 presets](https://redither667.github.io/BreadboardStudio/?library=models&lang=en) · [Compare the two styles](docs/examples/more-components.svg)
 
 The filter above the search field changes only the parts list. The additions follow Appendix B, pp. 343–350 of Charles Platt's *Make: More Electronics* and the component illustrations in the experiments.
 
@@ -63,7 +64,7 @@ The filter above the search field changes only the parts list. The additions fol
 - Controls include 4- and 8-position DIP switches, a DPDT button, an SPDT toggle, a reed switch, a DS1E latching relay and an ECW1J rotary encoder. Select a switch number to set its illustrated position.
 - The LED light bar, 1–40 pin headers or sockets and a wired 9V battery cover display, connections and power. Parts are drawn to the breadboard grid. Pin functions can vary between models.
 
-Search for a model such as `LM741`, `74HC164` or `4067B`, or use **Presets** in the inspector. There are 30 chip models, 19 transistors and three regulators. The 24-pin presets start with the wide body. Pin count and row spacing remain editable. Existing projects retain their saved footprints.
+Search for a model such as `LM741`, `74HC164` or `4067B`, or use **Presets** in the inspector. There are 32 chip models, 19 transistors and three regulators. The 24-pin presets start with the wide body. Pin count and row spacing remain editable. Existing projects retain their saved footprints.
 
 ## 130 Projects and split rails
 

@@ -359,12 +359,12 @@ async function test(){
   await click('dialog [data-module=mini]');await act('settings');await shot('mobile-settings');
   assert.equal((await draft()).boards.length,3);assert.deepEqual(errors,[]);
   await act('new');await shot('books-mobile');
-  assert.equal(await page.locator('dialog [data-example]').count(),3);
+  assert.equal(await page.locator('dialog [data-example]').count(),4);
   assert(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
   await click('[data-example=amplifier]');
   assert.equal(await page.locator('#name').innerText(),'雙級音訊放大器');
   await page.setViewportSize({width:1440,height:920});await page.selectOption('#language','zh-CN');
-  for(const [id,name,ed] of [['delay','可调延时灯',3],['light-sound','光控变调器',2],['amplifier','双级音频放大器',3]]){
+  for(const [id,name,ed] of [['delay','可调延时灯',3],['light-sound','光控变调器',2],['amplifier','双级音频放大器',3],['dice','电子双骰子',3]]){
    await act('new');await shot('books');
    await click('[data-example="'+id+'"]');
    const original=await draft();
